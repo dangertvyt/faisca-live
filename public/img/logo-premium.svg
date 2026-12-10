@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="outer" x1="40" y1="15" x2="214" y2="235" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff0b4"/><stop offset=".28" stop-color="#ffd166"/><stop offset=".62" stop-color="#ff795a"/><stop offset="1" stop-color="#eb336e"/>
+    </linearGradient>
+    <linearGradient id="core" x1="70" y1="27" x2="178" y2="218" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff7d6"/><stop offset=".36" stop-color="#ffbb68"/><stop offset="1" stop-color="#ff456f"/>
+    </linearGradient>
+  </defs>
+  <path d="M128 13 231 72v112l-103 59L25 184V72L128 13Z" fill="#16101f" fill-opacity=".88" stroke="url(#outer)" stroke-width="5"/>
+  <path d="M128 25 220 78v100l-92 53-92-53V78L128 25Z" stroke="#ffc079" stroke-opacity=".16" stroke-width="2"/>
+  <path d="M132 37 62 139h57L103 219l92-112h-61l37-70h-39Z" fill="url(#core)"/>
+  <path d="m132 37-70 102h57l-16 80 31-96H90l58-85Z" fill="#fff4b9" fill-opacity=".35"/>
+  <path d="m205 37 4 14 14 4-14 4-4 14-4-14-14-4 14-4 4-14ZM42 187l3 10 10 3-10 3-3 10-3-10-10-3 10-3 3-10Z" fill="#ffd166"/>
+</svg>

@@ -46,11 +46,14 @@ const ICONS = {
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
 const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['fest', 'LIVE Fest'], ['overlays', 'Overlays'], ['config', 'Configurações']];
-$('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
+$('#nav').innerHTML = TABS.map(([id, label]) => `${({inicio:'CONTROLE',regras:'INTERAÇÃO',overlays:'ESTÚDIO'})[id] ? '<div class="nav-label">'+({inicio:'CONTROLE',regras:'INTERAÇÃO',overlays:'ESTÚDIO'})[id]+'</div>' : ''}<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
   $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + id));
+  const title = $('#workspace-title');
+  if (title) title.textContent = id === 'inicio' ? 'Visão geral' : (TABS.find(([key]) => key === id)?.[1] || 'Painel');
+  $$('.nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === id ? 'page' : 'false'));
   store.set('faisca_tab', id);
   if (id === 'pontos') loadPoints();
   refreshPreviews();
@@ -111,7 +114,7 @@ function toggleConnect() { connStatus === 'desconectado' ? connect() : disconnec
 const fmt = n => Number(n || 0).toLocaleString('pt-BR');
 function renderStats(s) {
   const items = [['👀', s.viewers, 'assistindo'], ['❤️', s.likes, 'curtidas'], ['💎', s.diamonds, 'diamantes'], ['🎁', s.gifts, 'presentes'], ['➕', s.follows, 'seguidores'], ['🔁', s.shares, 'compartilhamentos'], ['💬', s.messages, 'mensagens']];
-  $('#stats').innerHTML = items.map(([e, v, l]) => `<div class="stat"><b>${fmt(v)}</b><span>${e} ${l}</span></div>`).join('');
+  $('#stats').innerHTML = items.map(([e, v, l], i) => `<div class="stat stat-${i}"><div class="stat-top"><span>${l}</span><span class="stat-icon" aria-hidden="true">${e}</span></div><b>${fmt(v)}</b></div>`).join('');
   lastStats = s;
   renderGoalProgress();
 }

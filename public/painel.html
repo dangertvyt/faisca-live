@@ -4,18 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel — Faísca Live</title>
-<link rel="icon" href="/img/logo.svg">
+<link rel="icon" href="/img/logo-premium.png">
 <link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/premium.css">
+<meta name="theme-color" content="#100d17">
 </head>
-<body>
+<body class="dashboard-page">
 <div class="app">
   <aside class="side">
-    <div class="brand"><img src="/img/logo.svg" alt=""><span>Faísca Live</span></div>
+    <div class="brand"><img src="/img/logo-premium.png" alt=""><span>FAÍSCA<span class="brand-live">LIVE</span><small>CREATOR STUDIO</small></span></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot">Logado como <b id="me-login">…</b><br><a href="#" onclick="logout();return false">Sair</a></div>
+    <div class="side-foot"><div class="profile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></div><div class="profile-info"><small>SUA CONTA</small><b id="me-login">…</b></div><a class="logout-link" aria-label="Sair da conta" title="Sair da conta" href="#" onclick="logout();return false">↗</a></div>
   </aside>
 
   <main class="main">
+    <div class="workspace-heading"><div><div class="eyebrow"><span></span> FAÍSCA LIVE / ESTÚDIO</div><h1 id="workspace-title">Visão geral</h1></div><div class="studio-tag"><span></span> PAINEL DO CRIADOR</div></div>
     <div class="topbar">
       <div class="row tight" style="align-items:center;gap:10px">
         <span class="pill" id="conn-pill"><span class="dot"></span><span id="conn-text">desconectado</span></span>
@@ -35,6 +38,7 @@
 
     <!-- ===================== INÍCIO ===================== -->
     <section class="tab" id="tab-inicio">
+      <div class="studio-hero"><div><div class="eyebrow"><span></span> CENTRO DE CONTROLE</div><h2>Sua live, <em>suas regras.</em></h2><p>Gerencie eventos, acompanhe seu público e teste suas interações em tempo real.</p></div><img src="/img/logo-premium.png" alt="" aria-hidden="true"></div>
       <div class="banner info" id="setup-banner" hidden>
         👋 Primeiro, coloque seu @ do TikTok e clique em Conectar. Você precisa estar ao vivo para receber eventos, mas pode testar tudo agora com o simulador abaixo.
       </div>
@@ -49,7 +53,7 @@
         <div class="hint">Quando você não está ao vivo, o Faísca fica esperando e conecta sozinho assim que a live começar. Deixe esta aba ou um overlay aberto.</div>
       </div>
 
-      <div class="stats" id="stats"></div>
+      <div class="dashboard-section-heading"><h3>Estatísticas da live</h3><span class="muted">Em tempo real</span></div><div class="stats" id="stats"></div>
 
       <div class="grid2">
         <div class="card">
