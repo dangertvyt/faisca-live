@@ -177,6 +177,29 @@
   .counter .n.bump { animation: bump .45s var(--spring); color: var(--gold); }
   .counter small { font-size: 14px; opacity: .75; font-weight: 600; }
 
+  /* ---------- LIVE Fest (painel fixo) ---------- */
+  #fest { padding: 20px; }
+  .fest { position: relative; width: min(420px, 94vw); border-radius: 24px; padding: 3px; overflow: hidden; animation: pop .7s var(--spring) both; box-shadow: 0 14px 40px rgba(0,0,0,.4); }
+  .fest::before { content: ''; position: absolute; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; background: conic-gradient(var(--fc), var(--gold), var(--pink), #8338ec, var(--fc)); animation: spinc 5s linear infinite; }
+  .fest-in { position: relative; background: #15101d; border-radius: 21px; padding: 16px 18px 14px; }
+  .fest-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .fest-head .star { font-size: 30px; display: inline-block; animation: floaty 1.8s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(255, 209, 102, .7)); }
+  .fest-head h4 { margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 25px; letter-spacing: .01em; background: linear-gradient(90deg, #fff, var(--gold), #fff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: textshine 3s linear infinite; }
+  @keyframes textshine { to { background-position: -200% 0; } }
+  .fest-total { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 10px; }
+  .fest-total .n { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 46px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; display: inline-block; }
+  .fest-total .n.bump { animation: bump .5s var(--spring); }
+  .fest-total small { font-size: 16px; font-weight: 700; opacity: .8; }
+  .fest .goal { animation: none; margin-bottom: 10px; }
+  .fest .goal .top { font-size: 15px; margin-bottom: 5px; }
+  .fest .goal .bar { height: 24px; }
+  .fest .rank { width: auto; background: none; padding: 0; box-shadow: none; animation: none; backdrop-filter: none; }
+  .fest-last { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); font-size: 15px; font-weight: 700; min-height: 46px; }
+  .fest-last .avw { width: 30px; height: 30px; --cs: 16px; }
+  .fest-last .lbl { opacity: .7; font-weight: 600; }
+  .fest-last .who { animation: popin .5s var(--spring); display: inline-flex; align-items: center; gap: 8px; }
+  .fest-last .plus { color: var(--gold); }
+
   .offline { position: absolute; left: 10px; top: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; z-index: 99; }
 
   @media (prefers-reduced-motion: reduce) { .rays, .ring, .t-box::before { animation: none !important; } }
@@ -193,6 +216,13 @@
 <div class="w" id="emojis"></div>
 <div class="w" id="ranking"><div class="rank"><h4><span class="ic">👑</span> Top presentes</h4><div id="rank-gifts"></div></div></div>
 <div class="w" id="pontos"><div class="rank"><h4><span class="ic">🏆</span> Top pontos</h4><div id="rank-points"></div></div></div>
+<div class="w" id="fest"><div class="fest" id="fest-box"><div class="fest-in">
+  <div class="fest-head"><span class="star">⭐</span><h4 id="fest-title">LIVE Fest</h4></div>
+  <div class="fest-total"><span class="n" id="fest-n">0</span><small>votos</small></div>
+  <div class="goal" id="fest-goal"><div class="top shadow"><span>Meta</span><span><span class="num" id="fest-gn">0</span> / <span id="fest-gt">0</span></span></div><div class="bar"><div class="fill" id="fest-fill"></div><div class="pct" id="fest-pct"></div></div></div>
+  <div class="rank"><div id="rank-fest"></div></div>
+  <div class="fest-last" id="fest-last"></div>
+</div></div></div>
 <div class="w" id="contador"><div class="counters" id="counters"></div></div>
 <div class="w" id="audio"></div>
 
@@ -530,6 +560,29 @@ function renderRanking() {
     box.querySelectorAll('.n').forEach(n => countTo(n, stats[n.dataset.k]));
   }
 }
+let festLastT = 0, festGoalDone = false;
+function renderFest() {
+  if (W !== 'fest' || !cfg) return;
+  const F = cfg.fest || {}, f = stats.fest || { total: 0, top: [], last: null };
+  $('fest-box').style.setProperty('--fc', F.color || '#ff7a59');
+  $('fest-title').textContent = F.title || 'LIVE Fest';
+  countTo($('fest-n'), f.total);
+  const target = Math.max(1, Number(F.target) || 1), pct = Math.min(100, f.total / target * 100);
+  $('fest-goal').style.display = F.showGoal === false ? 'none' : '';
+  countTo($('fest-gn'), f.total); $('fest-gt').textContent = fmt(target);
+  $('fest-fill').style.width = pct + '%'; $('fest-fill').style.backgroundColor = F.color || '#ff7a59';
+  $('fest-pct').textContent = Math.floor(pct) + '%';
+  $('fest-goal').classList.toggle('done', pct >= 100);
+  if (pct >= 100 && !festGoalDone) { festGoalDone = true; if (!PREVIEW) confettiFrom($('fest-goal'), 120); } else if (pct < 100) festGoalDone = false;
+  renderRank($('rank-fest'), (f.top || []).map(v => ({ key: v.uniqueId || v.nickname, avatar: v.avatar, name: v.nickname, value: v.votes, suffix: ' votos' })), { crown: true, empty: 'Mande seu voto! ⭐' });
+  const last = $('fest-last');
+  last.style.display = F.showLast === false ? 'none' : '';
+  if (f.last && f.last.t !== festLastT) {
+    const isNew = festLastT !== 0; festLastT = f.last.t;
+    last.innerHTML = `<span class="lbl">Último voto:</span><span class="who">${avatarHTML(f.last, isTop(f.last) || (f.top[0] && (f.top[0].uniqueId || f.top[0].nickname) === (f.last.uniqueId || f.last.nickname)))}${esc(f.last.nickname)} <span class="plus">+${fmt(f.last.votes)}</span></span>`;
+    if (isNew && !PREVIEW) confettiFrom(last, 30);
+  } else if (!f.last) last.innerHTML = '<span class="lbl">Último voto: ninguém ainda</span>';
+}
 function renderPoints(list) {
   if (W !== 'pontos') return;
   renderRank($('rank-points'), list.slice(0, 5).map(p => ({ key: p.uniqueId || p.nickname, avatar: p.avatar, name: p.nickname, sub: `Nv ${p.level}`, value: p.points })), { crown: false, empty: 'Ainda sem pontos ✨' });
@@ -541,8 +594,8 @@ const socket = io({ auth: { overlay: KEY } });
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { if (!PREVIEW) $('offline').style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
-socket.on('config', c => { cfg = c; FaiscaAudio.setTts(c.tts); renderGoals(); if (PREVIEW) demo(); });
-socket.on('stats', s => { if (PREVIEW && demoStats) return; stats = s; renderGoals(); renderRanking(); });
+socket.on('config', c => { cfg = c; FaiscaAudio.setTts(c.tts); renderGoals(); renderFest(); if (PREVIEW) demo(); });
+socket.on('stats', s => { if (PREVIEW && demoStats) return; stats = s; renderGoals(); renderRanking(); renderFest(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);
 socket.on('alert', a => { if (a.show !== false) showAlert(a); if (PLAY_AUDIO) FaiscaAudio.alert(a); });
@@ -568,6 +621,7 @@ function demo() {
   if (W === 'roleta') { $('roleta').classList.add('show'); $('w-title').textContent = cfg.wheel.title; drawWheel(cfg.wheel.items, -Math.PI / 2 - Math.PI / Math.max(1, cfg.wheel.items.length)); }
   if (W === 'emojis') setInterval(() => rain(['🔥', '😂', '❤️', '😍', '🎉'].slice(0, 2 + Math.floor(Math.random() * 3))), 1500);
   if (W === 'ranking') renderRanking();
+  if (W === 'fest' && !(stats.fest && stats.fest.total)) { stats = { ...stats, fest: { total: 640, top: [{ uniqueId: 'ana', nickname: 'Ana', votes: 320 }, { uniqueId: 'lucas', nickname: 'Lucas', votes: 210 }, { uniqueId: 'bia', nickname: 'Bia', votes: 110 }], last: { uniqueId: 'lucas', nickname: 'Lucas', votes: 10, t: 1 } } }; demoStats = true; renderFest(); }
   if (W === 'pontos') renderPoints([{ uniqueId: 'ana', nickname: 'Ana', points: 2400, level: 25 }, { uniqueId: 'pedro', nickname: 'Pedro', points: 860, level: 9 }, { uniqueId: 'duda', nickname: 'Duda', points: 310, level: 4 }]);
 }
 </script>

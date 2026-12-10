@@ -268,6 +268,44 @@
       </div>
     </section>
 
+    <!-- ===================== LIVE FEST ===================== -->
+    <section class="tab" id="tab-fest">
+      <div class="row" style="align-items:center;margin-bottom:14px">
+        <div style="flex:3"><h2>LIVE Fest</h2><p class="muted" style="margin:0">Um painel fixo na tela com o total de votos, a meta e o ranking de quem mais votou. Os votos ficam salvos até você zerar.</p></div>
+        <div style="flex:0 0 auto" class="row tight"><button class="btn" onclick="sim('gift',{giftName:($('#fest-sim').value.split(',')[0].trim()||simGift.value),count:3})">🧪 Simular voto</button><button class="btn danger" onclick="resetFest()">Zerar votos</button></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>Como contar os votos</h3>
+          <div class="field"><label>Título</label><input type="text" data-bind="fest.title"></div>
+          <div class="field"><label>Presentes que valem voto (separe por vírgula)</label><input type="text" data-bind="fest.giftNames" list="fest-gifts" id="fest-sim" placeholder="Voto do Fest (vazio = todos os presentes contam)"><datalist id="fest-gifts"></datalist>
+            <div class="hint">Escreva o nome do presente de voto do LIVE Fest como aparece no TikTok. A lista mostra os presentes que já chegaram na sua live.</div></div>
+          <div class="field"><label>Clique no presente que é o voto</label>
+            <div class="gift-pick" id="fest-pick"></div>
+            <div class="hint">Aparecem aqui os presentes que já chegaram na sua live. Quando alguém mandar o voto (o ingresso rosa), clique nele para marcar. Pode marcar mais de um.</div></div>
+          <div class="field"><label>Cada voto vale</label><select data-bind="fest.mode"><option value="count">1 voto por presente enviado</option><option value="diamonds">1 voto por diamante</option></select></div>
+          <div class="row">
+            <div class="field"><label>Meta de votos</label><input type="number" data-bind="fest.target" min="1"></div>
+            <div class="field"><label>Quantos no ranking</label><input type="number" data-bind="fest.topN" min="1" max="20"></div>
+            <div class="field" style="flex:0 0 auto"><label>Cor</label><input type="color" data-bind="fest.color"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="fest.showGoal"> Mostrar a meta</label></div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="fest.showLast"> Mostrar o último voto</label></div>
+          </div>
+          <div class="overlay-link"><input type="text" readonly id="fest-link"><button class="btn sm" data-copy>Copiar link</button></div>
+          <div class="hint">No TikTok LIVE Studio: Adicionar fonte → Link. No OBS: Fonte → Navegador (1280×720).</div>
+        </div>
+        <div>
+          <div class="card"><div class="wpreview"><iframe data-preview="fest" title="Prévia do LIVE Fest"></iframe></div></div>
+          <div class="card">
+            <div class="row" style="align-items:center;margin-bottom:6px"><h3 style="margin:0">Quem mais votou</h3><div style="flex:0 0 auto" class="muted">Total: <b id="fest-total">0</b></div></div>
+            <div style="max-height:360px;overflow-y:auto"><table class="table" id="fest-table"></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================== OVERLAYS ===================== -->
     <section class="tab" id="tab-overlays">
       <h2>Overlays</h2>

@@ -40,11 +40,12 @@ const ICONS = {
   metas: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
   roleta: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
+  fest: '<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>',
   pontos: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/>',
   overlays: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['overlays', 'Overlays'], ['config', 'Configurações']];
+const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['fest', 'LIVE Fest'], ['overlays', 'Overlays'], ['config', 'Configurações']];
 $('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
@@ -294,7 +295,7 @@ function deleteRule() {
 }
 
 // ---------- Metas ----------
-const GOAL_TYPES = { likes: 'Curtidas', follows: 'Seguidores', diamonds: 'Diamantes', shares: 'Compartilhamentos', gifts: 'Presentes', messages: 'Mensagens' };
+const GOAL_TYPES = { festVotes: 'Votos do LIVE Fest', likes: 'Curtidas', follows: 'Seguidores', diamonds: 'Diamantes', shares: 'Compartilhamentos', gifts: 'Presentes', messages: 'Mensagens' };
 function renderGoals() {
   $('#goals').innerHTML = cfg.goals.map((g, i) => `
     <div class="card" data-goal="${i}">
@@ -381,6 +382,7 @@ const WIDGETS = [
   ['emojis', '✨ Chuva de emojis', 'Emojis do chat e corações das curtidas.'],
   ['ranking', '🥇 Ranking de presentes', 'Quem mais mandou presentes nesta live.'],
   ['pontos', '🏆 Ranking de pontos', 'Os espectadores com mais pontos.'],
+  ['fest', '⭐ LIVE Fest', 'Painel fixo com os votos, a meta e quem mais votou.'],
   ['contador', '📊 Contadores', 'Espectadores, curtidas e diamantes.'],
   ['audio', '🔊 Só áudio', 'Toca sons e a voz sem mostrar nada (para o LIVE Studio capturar o áudio).']
 ];
@@ -468,7 +470,7 @@ socket.on('conn', renderConn);
 socket.on('stats', renderStats);
 socket.on('event', addFeed);
 socket.on('log', addLog);
-socket.on('gifts', g => { gifts = g; renderSimGifts(); });
+socket.on('gifts', g => { gifts = g; renderSimGifts(); renderFest(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; });
 socket.on('alert', a => { if (audioHere.checked) FaiscaAudio.alert(a); });
 socket.on('speak', s => { if (audioHere.checked) FaiscaAudio.say(s.text); });
@@ -488,7 +490,7 @@ function renderSimGifts() {
 function renderAll() {
   bindFields();
   FaiscaAudio.setTts(cfg.tts);
-  renderRules(); renderGoals(); renderWheel(); renderSounds(); renderVoices(); renderOverlays();
+  renderRules(); renderGoals(); renderWheel(); renderSounds(); renderVoices(); renderOverlays(); renderFest();
   $('#setup-banner').hidden = !!cfg.username;
 }
 
@@ -511,3 +513,40 @@ window.rSound = R('sound'); window.rVolume = R('volume');
   showTab(store.get('faisca_tab', 'inicio'));
   checkAudioBanner();
 })();
+
+// ---------- LIVE Fest ----------
+function renderFest() {
+  const link = $('#fest-link'); if (link) link.value = overlayUrl('fest');
+  $('#fest-gifts').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${g.diamonds} 💎</option>`).join('');
+  renderFestPick();
+  renderFestTable();
+}
+function renderFestTable() {
+  const f = lastStats.fest; if (!f || !$('#fest-table')) return;
+  $('#fest-total').textContent = fmt(f.total);
+  $('#fest-table').innerHTML = `<tr><th>#</th><th>Pessoa</th><th>Votos</th></tr>` + (f.top.map((v, i) => `<tr><td>${i === 0 ? '👑' : i + 1}</td><td><img src="${esc(v.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(v.nickname)}</td><td>${fmt(v.votes)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nenhum voto ainda.</td></tr>');
+}
+async function resetFest() { if (!confirm('Zerar todos os votos do LIVE Fest?')) return; await api('/api/fest/reset', {}); toast('Votos zerados'); }
+socket.on('stats', () => renderFestTable());
+
+const festNames = () => String(cfg.fest.giftNames || '').split(',').map(x => x.trim()).filter(Boolean);
+function renderFestPick() {
+  const box = $('#fest-pick'); if (!box || !cfg) return;
+  const chosen = festNames().map(x => x.toLowerCase());
+  // só presentes reais (com imagem do TikTok); os de teste do simulador ficam de fora
+  const real = gifts.filter(g => g.image && !g.image.startsWith('/img/'));
+  box.innerHTML = real.length ? real.map(g => `<button type="button" class="${chosen.includes(g.name.toLowerCase()) ? 'on' : ''}" data-gname="${esc(g.name)}" title="${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span><small>${g.diamonds} 💎</small></button>`).join('')
+    : '<div class="empty">Nenhum presente chegou ainda. Conecte na sua live e, assim que alguém mandar o voto, ele aparece aqui para você clicar.</div>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#fest-pick button[data-gname]'); if (!b) return;
+  const name = b.dataset.gname;
+  let list = festNames();
+  const i = list.findIndex(x => x.toLowerCase() === name.toLowerCase());
+  if (i >= 0) list.splice(i, 1); else list.push(name);
+  cfg.fest.giftNames = list.join(', ');
+  const inp = $('#fest-sim'); if (inp) inp.value = cfg.fest.giftNames;
+  renderFestPick(); scheduleSave();
+  toast(i >= 0 ? `${name} não conta mais como voto` : `${name} agora conta como voto ✓`);
+});
+document.addEventListener('input', e => { if (e.target.id === 'fest-sim') renderFestPick(); });

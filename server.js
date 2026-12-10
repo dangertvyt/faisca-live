@@ -34,7 +34,7 @@ const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').
 // ---------------------------------------------------------------------------
 function defaultConfig() {
   return {
-    v: 2,
+    v: 3,
     username: '',
     signApiKey: '',
     tts: {
@@ -67,6 +67,7 @@ function defaultConfig() {
       ]
     },
     points: { enabled: true, perChat: 1, perLike: 0.1, perFollow: 50, perShare: 20, perDiamond: 2, perJoin: 0, pointsPerLevel: 100, command: '!pontos' },
+    fest: { title: 'LIVE Fest', giftNames: 'Voto do Fest', mode: 'count', target: 1000, topN: 5, color: '#ff7a59', showGoal: true, showLast: true },
     chat: { maxMessages: 8, showAvatars: true, hideAfterSeconds: 0, showEvents: true, showLevels: true },
     emojis: { enabled: true, likesHearts: true, maxPerMessage: 6 },
     obs: { enabled: false, url: 'ws://127.0.0.1:4455', password: '' }
@@ -153,7 +154,13 @@ class Channel {
       for (const r of this.config.rules) if (r.trigger?.type === 'gift' && r.overlay?.image === 'gift') r.overlay.image = 'both';
       this.config.v = 2;
     }
+    // v3: o voto do LIVE Fest ("Voto do Fest") passa a ser o presente padrão dos votos
+    if (this.config.v < 3) {
+      if (!String(this.config.fest?.giftNames || '').trim()) this.config.fest.giftNames = 'Voto do Fest';
+      this.config.v = 3;
+    }
     this.points = acc.points || {};
+    this.fest = acc.fest && typeof acc.fest === 'object' ? acc.fest : { total: 0, voters: {}, last: null }; // votos do LIVE Fest (ficam salvos)
     this.room = 'c:' + acc.id;
     this.adminRoom = 'a:' + acc.id;
     this.connection = null;
@@ -176,7 +183,35 @@ class Channel {
   emptyStats() { return { viewers: 0, likes: 0, sessionLikes: 0, diamonds: 0, follows: 0, shares: 0, gifts: 0, subscribes: 0, joins: 0, messages: 0, topGifters: {} }; }
   publicStats() {
     const top = Object.values(this.stats.topGifters).sort((a, b) => b.diamonds - a.diamonds).slice(0, 10);
-    return { ...this.stats, topGifters: top };
+    return { ...this.stats, topGifters: top, festVotes: this.fest.total, fest: this.festPublic() };
+  }
+  festPublic() {
+    const n = Math.max(1, Math.min(20, Number(this.config.fest?.topN) || 5));
+    const top = Object.values(this.fest.voters).sort((a, b) => b.votes - a.votes).slice(0, n);
+    return { total: this.fest.total, top, last: this.fest.last };
+  }
+  // Conta votos do LIVE Fest: presentes da lista (ou todos, se a lista estiver vazia)
+  countFestVote(u, gift) {
+    const F = this.config.fest || {};
+    const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const names = String(F.giftNames || '').split(',').map(norm).filter(Boolean);
+    const gname = norm(gift.name);
+    // O voto do LIVE Fest pode chegar com o nome em português ou em inglês ("Voto do Fest", "Fest Vote"...)
+    const isFestVoteName = n => /vot[eo]s?/.test(n) && /fest/.test(n);
+    const match = !names.length
+      || names.includes(gname) || names.includes(String(gift.id))
+      || names.some(n => n.length >= 4 && gname.includes(n))
+      || (names.some(isFestVoteName) && isFestVoteName(gname));
+    if (!match) return;
+    const votes = F.mode === 'diamonds' ? gift.total : gift.count;
+    if (!votes) return;
+    const key = u.uniqueId || u.id;
+    const v = this.fest.voters[key] || { uniqueId: u.uniqueId, nickname: u.nickname, avatar: u.avatar, votes: 0 };
+    v.votes += votes; v.nickname = u.nickname || v.nickname; v.avatar = u.avatar || v.avatar;
+    this.fest.voters[key] = v;
+    this.fest.total += votes;
+    this.fest.last = { uniqueId: u.uniqueId, nickname: u.nickname, avatar: u.avatar, votes, t: Date.now() };
+    this.dirty = true;
   }
   overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return rest; }
 
@@ -186,6 +221,7 @@ class Channel {
   save() {
     this.acc.config = this.config;
     this.acc.points = this.points;
+    this.acc.fest = this.fest;
     saveJson(accFile(this.id), this.acc);
     this.dirty = false;
   }
@@ -349,6 +385,7 @@ class Channel {
         tg.diamonds += ev.gift.total; tg.nickname = u.nickname; tg.avatar = u.avatar || tg.avatar;
         S.topGifters[key] = tg;
         this.addPoints(u, P.perDiamond * ev.gift.total);
+        this.countFestVote(u, ev.gift);
         this.timerAdd(T.perDiamond * ev.gift.total, `${u.nickname}: ${ev.gift.count}x ${ev.gift.name}`);
         break;
       }
@@ -756,6 +793,7 @@ app.post('/api/alert', auth, (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/points', auth, (req, res) => res.json(req.ch.topPoints(300)));
+app.post('/api/fest/reset', auth, (req, res) => { const ch = req.ch; ch.fest = { total: 0, voters: {}, last: null }; ch.dirty = true; ch.emit('stats', ch.publicStats()); res.json({ ok: true }); });
 app.post('/api/points/reset', auth, (req, res) => { req.ch.points = {}; req.ch.dirty = true; req.ch.emit('pointsTop', []); res.json({ ok: true }); });
 app.post('/api/points/set', auth, (req, res) => {
   const { uniqueId, points } = req.body || {};
