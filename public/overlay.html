@@ -7,98 +7,179 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@500;600;700;800&display=swap">
 <style>
+  :root { --gold: #ffd166; --coral: #ff7a59; --pink: #e8336d; --ink: rgba(15, 12, 21, .8); --spring: cubic-bezier(.2, 1.5, .4, 1); }
   html, body { margin: 0; background: transparent; overflow: hidden; width: 100vw; height: 100vh; font-family: 'Figtree', system-ui, sans-serif; color: #fff; }
   * { box-sizing: border-box; }
   .w { position: absolute; inset: 0; display: none; }
   .w.on { display: block; }
   .shadow { text-shadow: 0 2px 6px rgba(0,0,0,.55); }
-  .display { font-family: 'Bricolage Grotesque', 'Figtree', sans-serif; }
+  .out { animation: fadeout .45s forwards !important; }
 
-  /* Alertas */
-  #alertas { display: none; align-items: flex-start; justify-content: center; padding-top: 6vh; }
-  #alertas.on { display: flex; }
-  .alert { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 80vw; }
-  .alert .img { width: 140px; height: 140px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 6px var(--c), 0 10px 40px rgba(0,0,0,.4); background: #222; }
-  .alert .img.gift { border-radius: 24px; object-fit: contain; background: rgba(0,0,0,.25); box-shadow: 0 0 0 4px var(--c), 0 10px 40px rgba(0,0,0,.4); padding: 8px; }
-  .alert .img.free { border-radius: 0; box-shadow: none; background: none; width: auto; max-width: 340px; height: 200px; object-fit: contain; }
-  .alert .txt { background: rgba(15, 12, 21, .82); border: 3px solid var(--c); border-radius: 18px; padding: 14px 26px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; text-align: center; line-height: 1.15; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-  .a-pop { animation: pop .55s cubic-bezier(.2, 1.6, .4, 1) both; }
-  .a-slide { animation: slide .5s cubic-bezier(.2, .9, .3, 1.1) both; }
-  .a-zoom { animation: zoom .6s cubic-bezier(.2, 1.4, .4, 1) both; }
-  .a-shake { animation: pop .4s both, shake .5s .4s 2; }
-  .a-fade { animation: fadein .5s both; }
-  .out { animation: fadeout .4s forwards !important; }
+  @keyframes fadeout { to { opacity: 0; transform: scale(.85) translateY(-10px); } }
   @keyframes pop { from { transform: scale(.3); opacity: 0; } }
-  @keyframes slide { from { transform: translateY(-120%); opacity: 0; } }
-  @keyframes zoom { 0% { transform: scale(3); opacity: 0; filter: blur(8px); } 100% { filter: none; } }
-  @keyframes shake { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+  @keyframes popin { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+  @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  @keyframes floaty { 50% { transform: translateY(-8px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes sweep { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(320%) skewX(-20deg); } }
+  @keyframes hue { to { filter: hue-rotate(360deg); } }
+  @keyframes crownbob { 0%, 100% { transform: translate(-50%, 0) rotate(-12deg); } 50% { transform: translate(-50%, -5px) rotate(-4deg); } }
+  @keyframes shine { from { background-position: 160% 0, 0 0; } to { background-position: -160% 0, 0 0; } }
+  @keyframes sparkle { 0%, 100% { opacity: .45; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+
+  /* ---------- Avatar com coroa ---------- */
+  .avw { position: relative; display: inline-block; flex: none; }
+  .avw img.av { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; background: #2a2235; }
+  .avw .crown { position: absolute; left: 50%; top: -0.62em; font-size: var(--cs, 22px); line-height: 1; transform: translate(-50%, 0) rotate(-12deg); animation: crownbob 1.6s ease-in-out infinite; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); z-index: 2; }
+  .avw.top img.av { box-shadow: 0 0 0 3px var(--gold), 0 0 16px rgba(255, 209, 102, .7); }
+
+  /* ---------- Confete ---------- */
+  .cf { position: absolute; width: 10px; height: 14px; border-radius: 2px; pointer-events: none; z-index: 50; will-change: transform, opacity; }
+
+  /* ---------- Alertas ---------- */
+  #alertas { display: none; align-items: flex-start; justify-content: center; padding-top: 5vh; }
+  #alertas.on { display: flex; }
+  .alert { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 82vw; }
+  .alert .stage { position: relative; width: 190px; height: 190px; display: grid; place-items: center; }
+  .alert .rays { position: absolute; inset: -70px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 55%, transparent) 0deg 10deg, transparent 10deg 24deg); -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: spin 9s linear infinite; opacity: .8; }
+  .alert .ring { position: absolute; inset: 14px; border-radius: 50%; background: conic-gradient(var(--c), var(--gold), var(--pink), var(--c)); animation: spin 2.4s linear infinite; }
+  .alert .ring::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: #1a1424; }
+  .alert .pic { position: relative; width: 150px; height: 150px; animation: floaty 2.2s ease-in-out infinite; }
+  .alert .pic .avw { width: 150px; height: 150px; --cs: 54px; }
+  .alert .pic .avw .crown { top: -40px; }
+  .alert .pic img.giftbig { width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 8px 20px rgba(0,0,0,.5)); }
+  .alert .badge { position: absolute; right: -18px; bottom: -10px; width: 74px; height: 74px; border-radius: 22px; background: rgba(15,12,21,.9); border: 3px solid var(--c); display: grid; place-items: center; animation: popin .6s .35s var(--spring) both, floaty 1.8s 1s ease-in-out infinite; z-index: 3; }
+  .alert .badge img { width: 54px; height: 54px; object-fit: contain; }
+  .alert .badge b { position: absolute; bottom: -12px; right: -10px; background: var(--c); color: #1a0f14; font-weight: 800; font-size: 16px; padding: 1px 8px; border-radius: 10px; }
+  .alert img.free { max-width: 380px; height: 220px; object-fit: contain; }
+  .alert .txt { position: relative; overflow: hidden; background: var(--ink); border: 3px solid var(--c); border-radius: 20px; padding: 14px 28px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 36px; text-align: center; line-height: 1.15; box-shadow: 0 10px 40px rgba(0,0,0,.35), 0 0 30px color-mix(in srgb, var(--c) 45%, transparent); }
+  .alert .txt::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation: sweep 2.2s .6s ease-in-out infinite; }
+  .alert .txt span.w1 { display: inline-block; animation: popin .45s var(--spring) both; }
+  .a-pop { animation: pop .55s var(--spring) both; }
+  .a-slide { animation: slide .6s cubic-bezier(.2, .9, .3, 1.15) both; }
+  .a-zoom { animation: zoom .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .a-shake { animation: pop .4s both, shake .5s .4s 2; }
+  .a-fade { animation: fadein .6s both; }
+  @keyframes slide { from { transform: translateY(-130%); opacity: 0; } }
+  @keyframes zoom { 0% { transform: scale(3); opacity: 0; filter: blur(10px); } 100% { filter: none; } }
+  @keyframes shake { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
   @keyframes fadein { from { opacity: 0; } }
-  @keyframes fadeout { to { opacity: 0; transform: scale(.9); } }
 
-  /* Chat */
-  #chat { padding: 20px; }
-  .chat-list { position: absolute; left: 20px; bottom: 20px; width: min(460px, 90vw); display: flex; flex-direction: column; gap: 8px; }
-  .msg { display: flex; gap: 10px; align-items: flex-start; background: rgba(15, 12, 21, .72); border-radius: 14px; padding: 9px 12px; animation: msgin .3s ease both; backdrop-filter: blur(4px); }
-  .msg img.av { width: 34px; height: 34px; border-radius: 50%; flex: none; object-fit: cover; }
-  .msg img.gi { width: 26px; height: 26px; vertical-align: middle; }
-  .msg .n { font-weight: 800; margin-right: 6px; }
-  .msg .lv { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: linear-gradient(135deg, #ffd166, #ff7a59); color: #1a0f14; margin-right: 6px; vertical-align: 2px; }
-  .msg.sys { background: rgba(255, 122, 89, .3); font-style: italic; }
+  .lvl { position: absolute; left: 50%; bottom: 8vh; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, var(--gold), var(--coral) 50%, var(--pink)); color: #1a0f14; padding: 10px 22px 10px 12px; border-radius: 18px; font-weight: 800; font-size: 24px; animation: lvlin .6s var(--spring) both; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .lvl .avw { width: 44px; height: 44px; --cs: 18px; }
+  @keyframes lvlin { from { transform: translate(-50%, 80px) scale(.6); opacity: 0; } }
+
+  /* ---------- Chat ---------- */
+  .chat-list { position: absolute; left: 20px; bottom: 20px; width: min(470px, 90vw); display: flex; flex-direction: column; gap: 8px; }
+  .msg { position: relative; display: flex; gap: 10px; align-items: flex-start; background: var(--ink); border-radius: 16px; padding: 9px 12px; backdrop-filter: blur(4px); transform-origin: left bottom; animation: msgin .45s var(--spring) both; }
+  .msg .avw { width: 36px; height: 36px; --cs: 18px; margin-top: 2px; }
+  .msg .avw .crown { top: -13px; }
+  .msg img.gi { width: 28px; height: 28px; vertical-align: middle; animation: popin .5s .2s var(--spring) both; display: inline-block; }
+  .msg .n { font-weight: 800; margin-right: 6px; color: var(--gold); }
+  .msg .lv { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: linear-gradient(135deg, var(--gold), var(--coral)); color: #1a0f14; margin-right: 6px; vertical-align: 2px; }
+  .msg.sys, .msg.top { background-image: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.28) 50%, transparent 65%), var(--bgx, linear-gradient(var(--ink), var(--ink))); background-size: 250% 100%, 100% 100%; animation: msgin .45s var(--spring) both, shine 1.6s .3s ease-in-out 2; }
+  .msg.sys { --bgx: linear-gradient(90deg, rgba(255, 122, 89, .62), rgba(232, 51, 109, .55)); }
+  .msg.sys .n { color: #fff; }
+  .msg.top { box-shadow: inset 0 0 0 2px var(--gold), 0 0 18px rgba(255, 209, 102, .35); }
   .msg .b { font-size: 17px; line-height: 1.3; word-break: break-word; }
-  @keyframes msgin { from { opacity: 0; transform: translateX(-30px); } }
+  .msg.leave { animation: msgout .35s forwards; }
+  @keyframes msgin { from { opacity: 0; transform: translateX(-40px) scale(.85); } }
+  @keyframes msgout { to { opacity: 0; transform: translateX(-30px) scale(.9); margin-top: -50px; } }
 
-  /* Metas */
+  /* ---------- Metas ---------- */
   #metas { padding: 20px; }
-  .goals { display: flex; flex-direction: column; gap: 14px; width: min(560px, 94vw); }
-  .goal .top { display: flex; justify-content: space-between; font-weight: 800; font-size: 20px; margin-bottom: 6px; }
-  .goal .bar { height: 30px; border-radius: 16px; background: rgba(15, 12, 21, .7); overflow: hidden; border: 2px solid rgba(255,255,255,.15); }
-  .goal .fill { height: 100%; width: 0; border-radius: 16px; transition: width .8s cubic-bezier(.2, .9, .3, 1); background-image: linear-gradient(90deg, rgba(255,255,255,.0), rgba(255,255,255,.25)); }
-  .goal.done .fill { animation: glow 1s infinite alternate; }
-  @keyframes glow { to { filter: brightness(1.35); } }
+  .goals { display: flex; flex-direction: column; gap: 16px; width: min(580px, 94vw); }
+  .goal { animation: pop .6s var(--spring) both; }
+  .goal .top { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: 21px; margin-bottom: 7px; }
+  .goal .num { display: inline-block; font-variant-numeric: tabular-nums; }
+  .goal .num.bump { animation: bump .45s var(--spring); color: var(--gold); }
+  .goal .bar { position: relative; height: 32px; border-radius: 18px; background: rgba(15, 12, 21, .75); overflow: hidden; border: 2px solid rgba(255,255,255,.18); }
+  .goal .fill { position: relative; height: 100%; width: 0; border-radius: 16px; overflow: hidden; transition: width 1s cubic-bezier(.2, .9, .3, 1); background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.18) 0 12px, transparent 12px 24px); background-size: 34px 34px; animation: stripes .9s linear infinite; }
+  .goal .fill::after { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: sweep 2.6s ease-in-out infinite; }
+  .goal .pct { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: 15px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+  .goal.done .fill { animation: stripes .9s linear infinite, glow 0.8s infinite alternate; }
+  .goal .done-tag { display: inline-block; margin-left: 8px; font-size: 14px; background: var(--gold); color: #1a0f14; padding: 2px 8px; border-radius: 8px; animation: popin .5s var(--spring) both, floaty 1.4s .5s ease-in-out infinite; }
+  @keyframes stripes { to { background-position: 34px 0; } }
+  @keyframes glow { to { filter: brightness(1.35) saturate(1.2); } }
 
-  /* Timer */
+  /* ---------- Timer ---------- */
   #timer { display: none; align-items: center; justify-content: center; flex-direction: column; }
   #timer.on { display: flex; }
-  .t-title { font-weight: 800; font-size: 26px; text-transform: uppercase; letter-spacing: .1em; opacity: .9; }
-  .t-digits { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 120px; line-height: 1; font-variant-numeric: tabular-nums; background: rgba(15,12,21,.7); padding: 10px 34px; border-radius: 26px; border: 3px solid #ff7a59; }
-  .t-digits.paused { opacity: .6; }
-  .t-add { position: absolute; font-weight: 800; font-size: 34px; color: #ffd166; animation: rise 2.2s ease-out forwards; }
-  .t-reason { font-size: 18px; margin-top: 10px; min-height: 24px; opacity: .9; }
-  @keyframes rise { to { transform: translateY(-120px); opacity: 0; } }
+  .t-title { font-weight: 800; font-size: 26px; text-transform: uppercase; letter-spacing: .14em; margin-bottom: 8px; animation: pop .6s var(--spring) both; }
+  .t-box { position: relative; padding: 4px; border-radius: 30px; overflow: hidden; animation: pop .7s .1s var(--spring) both; }
+  .t-box::before { content: ''; position: absolute; left: 50%; top: 50%; width: 140%; aspect-ratio: 1; background: conic-gradient(var(--gold), var(--coral), var(--pink), #8338ec, var(--gold)); animation: spinc 4s linear infinite; }
+  @keyframes spinc { from { transform: translate(-50%, -50%) rotate(0); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+  .t-digits { position: relative; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 120px; line-height: 1; font-variant-numeric: tabular-nums; background: #15101d; padding: 12px 36px; border-radius: 26px; }
+  .t-box.bump { animation: bump .5s var(--spring); }
+  .t-box.bump .t-digits { color: var(--gold); }
+  .t-box.paused { filter: grayscale(.7) brightness(.8); }
+  .t-box.paused::before { animation-play-state: paused; }
+  .t-box.urgent .t-digits { color: #ff4d6d; animation: heartbeat 1s infinite; }
+  @keyframes heartbeat { 15% { transform: scale(1.06); } 30% { transform: scale(1); } 45% { transform: scale(1.04); } }
+  .t-add { position: absolute; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 40px; color: var(--gold); animation: rise 2.2s cubic-bezier(.2, .9, .3, 1) forwards; z-index: 5; }
+  .t-reason { font-size: 19px; margin-top: 12px; min-height: 26px; font-weight: 700; }
+  .t-reason.show { animation: popin .45s var(--spring); }
+  @keyframes rise { 0% { transform: translateY(20px) scale(.5); opacity: 0; } 15% { transform: translateY(0) scale(1.15); opacity: 1; } 100% { transform: translateY(-140px) scale(1); opacity: 0; } }
 
-  /* Roleta */
+  /* ---------- Roleta ---------- */
   #roleta { display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; }
   #roleta.on.show { display: flex; }
-  .wheel-wrap { position: relative; width: 460px; height: 460px; }
-  .wheel-wrap canvas { width: 100%; height: 100%; filter: drop-shadow(0 12px 30px rgba(0,0,0,.45)); }
-  .pointer { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 22px solid transparent; border-right: 22px solid transparent; border-top: 44px solid #fff; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); z-index: 2; }
-  .w-title { font-weight: 800; font-size: 28px; }
-  .w-result { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 40px; background: rgba(15,12,21,.85); padding: 10px 28px; border-radius: 18px; border: 3px solid #ffd166; min-height: 70px; opacity: 0; transition: opacity .3s; }
-  .w-result.show { opacity: 1; animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  #roleta.on.show .wheel-wrap { animation: wheelin .8s var(--spring) both; }
+  @keyframes wheelin { from { transform: scale(.2) rotate(-200deg); opacity: 0; } }
+  .wheel-wrap { position: relative; width: 470px; height: 470px; }
+  .wheel-wrap canvas { position: absolute; inset: 14px; width: 442px; height: 442px; }
+  .rim { position: absolute; inset: 0; border-radius: 50%; border: 18px solid #241c30; box-shadow: inset 0 0 0 3px var(--gold), 0 0 0 3px var(--gold), 0 12px 30px rgba(0,0,0,.45); }
+  .bulb { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff6d6; box-shadow: 0 0 10px #ffd166, 0 0 20px #ffb703; animation: sparkle 1s ease-in-out infinite; }
+  .spinning .bulb { animation-duration: .25s; }
+  .pointer { position: absolute; top: -6px; left: 50%; width: 0; height: 0; margin-left: -22px; border-left: 22px solid transparent; border-right: 22px solid transparent; border-top: 46px solid #fff; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); z-index: 3; transform-origin: 50% 0; }
+  .pointer.tick { animation: tick .12s; }
+  @keyframes tick { 50% { transform: rotate(-16deg); } }
+  .w-title { font-weight: 800; font-size: 28px; animation: pop .6s var(--spring) both; }
+  .w-result { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 42px; background: var(--ink); padding: 10px 30px; border-radius: 20px; border: 3px solid var(--gold); min-height: 72px; opacity: 0; position: relative; overflow: hidden; }
+  .w-result.show { opacity: 1; animation: popin .6s var(--spring); box-shadow: 0 0 40px rgba(255, 209, 102, .5); }
+  .w-result.show::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent); animation: sweep 1.5s .4s ease-in-out infinite; }
 
-  /* Emojis */
-  .emo { position: absolute; bottom: -60px; font-size: 48px; animation: up linear forwards; will-change: transform; }
-  @keyframes up { to { transform: translateY(calc(-100vh - 120px)) translateX(var(--dx)) rotate(var(--rot)); opacity: .2; } }
+  /* ---------- Emojis ---------- */
+  .emo { position: absolute; bottom: -80px; animation: up linear forwards; will-change: transform; }
+  .emo i { display: block; font-style: normal; animation: sway 1.4s ease-in-out infinite alternate; }
+  @keyframes up { 0% { opacity: 0; } 8% { opacity: 1; } 100% { transform: translateY(calc(-100vh - 160px)) rotate(var(--rot)); opacity: .3; } }
+  @keyframes sway { from { transform: translateX(calc(var(--dx) * -1)) scale(.9); } to { transform: translateX(var(--dx)) scale(1.1); } }
 
-  /* Rankings */
+  /* ---------- Rankings ---------- */
   #ranking, #pontos { padding: 20px; }
-  .rank { width: min(380px, 94vw); background: rgba(15,12,21,.75); border-radius: 18px; padding: 14px 16px; backdrop-filter: blur(4px); }
-  .rank h4 { margin: 0 0 10px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; }
-  .rank .r { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-weight: 700; font-size: 17px; }
-  .rank .r img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
-  .rank .pos { width: 26px; text-align: center; font-weight: 800; color: #ffd166; }
-  .rank .v { margin-left: auto; color: #ffd166; }
-  .rank .r:nth-child(2) .pos { font-size: 22px; }
+  .rank { width: min(400px, 94vw); background: var(--ink); border-radius: 20px; padding: 14px 16px; backdrop-filter: blur(4px); animation: pop .6s var(--spring) both; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+  .rank h4 { margin: 0 0 8px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 23px; display: flex; align-items: center; gap: 8px; }
+  .rank h4 .ic { display: inline-block; animation: floaty 1.8s ease-in-out infinite; }
+  .rank .r { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 8px; margin: 0 -8px; border-radius: 12px; font-weight: 700; font-size: 17px; }
+  .rank .r.enter { animation: rowin .55s var(--spring) both; }
+  @keyframes rowin { from { opacity: 0; transform: translateX(-40px); } }
+  .rank .r .avw { width: 36px; height: 36px; --cs: 20px; }
+  .rank .r .avw .crown { top: -15px; }
+  .rank .pos { width: 26px; text-align: center; font-weight: 800; color: var(--gold); font-size: 18px; }
+  .rank .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank .v { margin-left: auto; color: var(--gold); font-variant-numeric: tabular-nums; display: inline-block; }
+  .rank .v.bump { animation: bump .5s var(--spring); }
+  .rank .v::after { content: attr(data-suffix); }
+  .rank .r.first { margin-top: 12px; background-image: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.2) 50%, transparent 65%), linear-gradient(90deg, rgba(255, 209, 102, .24), rgba(255, 122, 89, .08)); background-size: 250% 100%, 100% 100%; animation: shine 3s ease-in-out infinite; }
+  .rank .r.first.enter { animation: rowin .55s var(--spring) both, shine 3s .6s ease-in-out infinite; }
+  .rank .r.first .avw { width: 44px; height: 44px; --cs: 24px; }
+  .rank .r.first .avw .crown { top: -18px; }
+  .rank .r.first .nm { font-size: 19px; }
+  .rank .empty { opacity: .75; padding: 8px 0; animation: floaty 2s ease-in-out infinite; }
 
-  /* Contadores */
+  /* ---------- Contadores ---------- */
   #contador { padding: 20px; }
   .counters { display: flex; gap: 12px; flex-wrap: wrap; }
-  .counter { background: rgba(15,12,21,.75); border-radius: 16px; padding: 10px 18px; font-weight: 800; font-size: 26px; display: flex; gap: 10px; align-items: center; }
+  .counter { position: relative; overflow: hidden; background: var(--ink); border-radius: 18px; padding: 10px 20px; font-weight: 800; font-size: 28px; display: flex; gap: 10px; align-items: center; animation: pop .6s var(--spring) both; }
+  .counter .ic { display: inline-block; animation: floaty 2s ease-in-out infinite; }
+  .counter:nth-child(2) .ic { animation-delay: .3s; } .counter:nth-child(3) .ic { animation-delay: .6s; }
+  .counter .n { font-variant-numeric: tabular-nums; display: inline-block; }
+  .counter .n.bump { animation: bump .45s var(--spring); color: var(--gold); }
   .counter small { font-size: 14px; opacity: .75; font-weight: 600; }
 
-  .lvl { position: absolute; left: 50%; bottom: 8vh; transform: translateX(-50%); background: linear-gradient(135deg, #ffd166, #ff7a59 50%, #e8336d); color: #1a0f14; padding: 10px 22px; border-radius: 16px; font-weight: 800; font-size: 24px; animation: pop .5s cubic-bezier(.2,1.6,.4,1) both; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .offline { position: absolute; left: 10px; top: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; z-index: 99; }
 
-  .offline { position: absolute; left: 10px; top: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; }
+  @media (prefers-reduced-motion: reduce) { .rays, .ring, .t-box::before { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -107,11 +188,11 @@
 <div class="w" id="alertas"></div>
 <div class="w" id="chat"><div class="chat-list" id="chat-list"></div></div>
 <div class="w" id="metas"><div class="goals" id="goals"></div></div>
-<div class="w" id="timer"><div class="t-title shadow" id="t-title"></div><div class="t-digits" id="t-digits">00:00:00</div><div class="t-reason shadow" id="t-reason"></div></div>
-<div class="w" id="roleta"><div class="w-title shadow" id="w-title"></div><div class="wheel-wrap"><div class="pointer"></div><canvas id="wheel" width="920" height="920"></canvas></div><div class="w-result" id="w-result"></div></div>
+<div class="w" id="timer"><div class="t-title shadow" id="t-title"></div><div class="t-box" id="t-box"><div class="t-digits" id="t-digits">00:00:00</div></div><div class="t-reason shadow" id="t-reason"></div></div>
+<div class="w" id="roleta"><div class="w-title shadow" id="w-title"></div><div class="wheel-wrap" id="wheel-wrap"><div class="rim"></div><div class="pointer" id="pointer"></div><canvas id="wheel" width="920" height="920"></canvas></div><div class="w-result" id="w-result"></div></div>
 <div class="w" id="emojis"></div>
-<div class="w" id="ranking"><div class="rank"><h4>🥇 Top presentes</h4><div id="rank-gifts"></div></div></div>
-<div class="w" id="pontos"><div class="rank"><h4>🏆 Top pontos</h4><div id="rank-points"></div></div></div>
+<div class="w" id="ranking"><div class="rank"><h4><span class="ic">👑</span> Top presentes</h4><div id="rank-gifts"></div></div></div>
+<div class="w" id="pontos"><div class="rank"><h4><span class="ic">🏆</span> Top pontos</h4><div id="rank-points"></div></div></div>
 <div class="w" id="contador"><div class="counters" id="counters"></div></div>
 <div class="w" id="audio"></div>
 
@@ -127,11 +208,65 @@ const GOAL_ID = q.get('g');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 const fmt = n => Math.floor(Number(n || 0)).toLocaleString('pt-BR');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const AV = '/img/avatar.svg';
 
 $(W)?.classList.add('on');
 FaiscaAudio.setSoundBase(`/sons/${encodeURIComponent(KEY)}/`);
 let cfg = null, stats = {};
+
+// ---------- Quem está no topo dos presentes (ganha a coroa) ----------
+function topGifterKey() {
+  const t = (stats.topGifters || [])[0];
+  return t && t.diamonds > 0 ? (t.uniqueId || t.nickname) : null;
+}
+function isTop(user) {
+  const k = topGifterKey();
+  return !!k && !!user && (user.uniqueId || user.nickname) === k;
+}
+// Foto de perfil (com coroa se for o top 1 de presentes)
+function avatarHTML(user, crowned) {
+  const src = (user && user.avatar) || AV;
+  return `<span class="avw ${crowned ? 'top' : ''}"><img class="av" src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'">${crowned ? '<span class="crown">👑</span>' : ''}</span>`;
+}
+
+// ---------- Confete ----------
+const CF_COLORS = ['#ffd166', '#ff7a59', '#e8336d', '#06d6a0', '#3a86ff', '#8338ec', '#ffffff'];
+function confetti(x, y, n = 70, colors = CF_COLORS) {
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('div');
+    p.className = 'cf';
+    p.style.left = x + 'px'; p.style.top = y + 'px';
+    p.style.background = colors[i % colors.length];
+    if (i % 3 === 0) p.style.borderRadius = '50%';
+    document.body.append(p);
+    const ang = Math.random() * Math.PI * 2, vel = 180 + Math.random() * 420;
+    const dx = Math.cos(ang) * vel, dy = Math.sin(ang) * vel - 220;
+    const rot = Math.random() * 900 - 450, dur = 1400 + Math.random() * 1200;
+    p.animate([
+      { transform: 'translate(0,0) rotate(0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * .7}px, ${dy * .7}px) rotate(${rot * .6}deg) scale(1)`, opacity: 1, offset: .45 },
+      { transform: `translate(${dx}px, ${dy + 420}px) rotate(${rot}deg) scale(.6)`, opacity: 0 }
+    ], { duration: dur, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => p.remove();
+  }
+}
+function confettiFrom(el, n) { const r = el.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, n); }
+
+// Números que sobem contando
+function countTo(el, to, dur = 900) {
+  to = Math.floor(Number(to) || 0);
+  const from = Number(el.dataset.v || 0);
+  el.dataset.v = to;
+  if (from === to) { el.textContent = fmt(to); return; }
+  if (to > from) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  const t0 = performance.now();
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(from + (to - from) * e);
+    if (p < 1 && Number(el.dataset.v) === to) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 
 // ---------- Alertas ----------
 const alertQueue = [];
@@ -141,22 +276,46 @@ function showAlert(a) {
   if (alertQueue.length > 40) alertQueue.shift();
   alertQueue.push(a); pumpAlerts();
 }
+function alertPicture(a) {
+  const crowned = isTop(a.user);
+  const k = a.imageKind;
+  const user = { avatar: a.avatar || (k === 'avatar' ? a.image : '') };
+  if (k === 'both') {
+    return `<div class="stage"><div class="rays"></div><div class="ring"></div><div class="pic">${avatarHTML(user, crowned)}
+      ${a.giftImage ? `<div class="badge"><img src="${esc(a.giftImage)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">${a.gift && a.gift.count > 1 ? `<b>x${a.gift.count}</b>` : ''}</div>` : ''}</div></div>`;
+  }
+  if (k === 'avatar') return `<div class="stage"><div class="rays"></div><div class="ring"></div><div class="pic">${avatarHTML(user, crowned)}</div></div>`;
+  if (k === 'gift') return `<div class="stage"><div class="rays"></div><div class="pic"><img class="giftbig" src="${esc(a.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"></div></div>`;
+  if (k === 'custom' && a.image) return `<img class="free" src="${esc(a.image)}" alt="" onerror="this.remove()">`;
+  return '';
+}
 async function pumpAlerts() {
   if (alertBusy) return;
   alertBusy = true;
   while (alertQueue.length) {
     const a = alertQueue.shift();
     const box = $('alertas');
-    const imgClass = { gift: 'gift', avatar: '', custom: 'free' }[a.imageKind] ?? '';
+    // cada palavra entra com um pulinho
+    const words = String(a.text || '').split(/(\s+)/).map((w, i) => /\s+/.test(w) ? w : `<span class="w1" style="animation-delay:${0.25 + i * 0.04}s">${esc(w)}</span>`).join('');
     box.innerHTML = `<div class="alert a-${esc(a.animation || 'pop')}" style="--c:${esc(a.color || '#ff7a59')}">
-      ${a.image ? `<img class="img ${imgClass}" src="${esc(a.image)}" alt="" onerror="this.remove()">` : ''}
-      ${a.text ? `<div class="txt shadow">${esc(a.text)}</div>` : ''}</div>`;
-    await new Promise(r => setTimeout(r, (Number(a.duration) || 5) * 1000));
-    box.firstElementChild?.classList.add('out');
-    await new Promise(r => setTimeout(r, 450));
+      ${alertPicture(a)}${a.text ? `<div class="txt shadow">${words}</div>` : ''}</div>`;
+    const el = box.firstElementChild;
+    setTimeout(() => { const st = el.querySelector('.stage, .txt'); if (st) confettiFrom(st, (a.gift && a.gift.total >= 100) || a.animation === 'zoom' ? 130 : 60); }, 250);
+    await sleep((Number(a.duration) || 5) * 1000);
+    el.classList.add('out');
+    await sleep(470);
     box.innerHTML = '';
   }
   alertBusy = false;
+}
+function levelUp(d) {
+  if (W !== 'alertas') return;
+  const el = document.createElement('div'); el.className = 'lvl';
+  el.innerHTML = `${avatarHTML(d.user, isTop(d.user))}<span>⬆ ${esc(d.user.nickname)} subiu para o nível ${esc(d.level)}!</span>`;
+  document.body.append(el);
+  setTimeout(() => confettiFrom(el, 50), 300);
+  if (PLAY_AUDIO) FaiscaAudio.playSound('preset:subida', .7);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 3800);
 }
 
 // ---------- Chat ----------
@@ -164,24 +323,44 @@ function addChat(m) {
   if (W !== 'chat' || !cfg) return;
   const C = cfg.chat;
   const list = $('chat-list');
+  const crowned = isTop(m.user);
   const d = document.createElement('div');
-  d.className = 'msg' + (m.system ? ' sys' : '');
-  d.innerHTML = `${C.showAvatars ? `<img class="av" src="${esc(m.user.avatar || AV)}" alt="" onerror="this.src='${AV}'">` : ''}
-    <div class="b">${C.showLevels && m.level > 1 ? `<span class="lv">Nv ${m.level}</span>` : ''}<span class="n">${esc(m.user.nickname)}</span>${esc(m.comment)} ${m.image ? `<img class="gi" src="${esc(m.image)}" alt="">` : ''}</div>`;
+  d.className = 'msg' + (m.system ? ' sys' : '') + (crowned ? ' top' : '');
+  d.innerHTML = `${C.showAvatars ? avatarHTML(m.user, crowned) : (crowned ? '👑 ' : '')}
+    <div class="b">${C.showLevels && m.level > 1 ? `<span class="lv">Nv ${esc(m.level)}</span>` : ''}<span class="n">${esc(m.user.nickname)}</span>${esc(m.comment)} ${m.image ? `<img class="gi" src="${esc(m.image)}" alt="" referrerpolicy="no-referrer">` : ''}</div>`;
   list.append(d);
-  while (list.children.length > (Number(C.maxMessages) || 8)) list.firstChild.remove();
-  if (Number(C.hideAfterSeconds) > 0) setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 400); }, C.hideAfterSeconds * 1000);
+  const max = Number(C.maxMessages) || 8;
+  const alive = [...list.children].filter(x => !x.classList.contains('leave'));
+  alive.slice(0, Math.max(0, alive.length - max)).forEach(x => { x.classList.add('leave'); setTimeout(() => x.remove(), 340); });
+  if (Number(C.hideAfterSeconds) > 0) setTimeout(() => { d.classList.add('leave'); setTimeout(() => d.remove(), 340); }, C.hideAfterSeconds * 1000);
 }
 
 // ---------- Metas ----------
+const goalDone = new Set();
 function renderGoals() {
   if (W !== 'metas' || !cfg) return;
   const goals = cfg.goals.filter(g => GOAL_ID ? g.id === GOAL_ID : g.enabled !== false);
-  $('goals').innerHTML = goals.map(g => {
+  const box = $('goals');
+  const ids = goals.map(g => g.id).join(',');
+  if (box.dataset.ids !== ids) {
+    box.dataset.ids = ids;
+    box.innerHTML = goals.map((g, i) => `<div class="goal" data-id="${esc(g.id)}" style="animation-delay:${i * .12}s">
+      <div class="top shadow"><span class="tt"></span><span><span class="num">0</span> / <span class="tg"></span></span></div>
+      <div class="bar"><div class="fill"></div><div class="pct"></div></div></div>`).join('');
+  }
+  goals.forEach(g => {
+    const el = box.querySelector(`[data-id="${CSS.escape(g.id)}"]`); if (!el) return;
     const v = stats[g.type] || 0, pct = Math.min(100, v / Math.max(1, g.target) * 100);
-    return `<div class="goal ${pct >= 100 ? 'done' : ''}"><div class="top shadow"><span>${esc(g.title)}</span><span>${fmt(v)} / ${fmt(g.target)}</span></div>
-      <div class="bar"><div class="fill" style="width:${pct}%;background-color:${esc(g.color)}"></div></div></div>`;
-  }).join('');
+    el.querySelector('.tt').innerHTML = esc(g.title) + (pct >= 100 ? '<span class="done-tag">META BATIDA!</span>' : '');
+    el.querySelector('.tg').textContent = fmt(g.target);
+    countTo(el.querySelector('.num'), v);
+    const fill = el.querySelector('.fill');
+    fill.style.width = pct + '%'; fill.style.backgroundColor = g.color;
+    el.querySelector('.pct').textContent = Math.floor(pct) + '%';
+    el.classList.toggle('done', pct >= 100);
+    if (pct >= 100 && !goalDone.has(g.id)) { goalDone.add(g.id); if (!PREVIEW) setTimeout(() => confettiFrom(el.querySelector('.bar'), 120), 600); }
+    if (pct < 100) goalDone.delete(g.id);
+  });
 }
 
 // ---------- Timer ----------
@@ -190,20 +369,37 @@ const hms = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return [Math.fl
 if (W === 'timer') setInterval(() => {
   const rem = timerLocal.running ? timerLocal.remaining - (Date.now() - timerLocal.at) : timerLocal.remaining;
   $('t-digits').textContent = hms(rem);
-  $('t-digits').classList.toggle('paused', !timerLocal.running);
+  $('t-box').classList.toggle('paused', !timerLocal.running);
+  $('t-box').classList.toggle('urgent', timerLocal.running && rem > 0 && rem <= 60000);
 }, 200);
 function timerAdded(t) {
   if (W !== 'timer') return;
   const s = document.createElement('div');
   s.className = 't-add shadow';
   s.textContent = (t.seconds > 0 ? '+' : '') + (Math.abs(t.seconds) >= 60 ? `${Math.round(t.seconds / 60)} min` : `${t.seconds}s`);
-  s.style.left = `calc(50% + ${Math.random() * 200 - 100}px)`; s.style.top = '55%';
+  const r = $('t-box').getBoundingClientRect();
+  s.style.left = (r.left + r.width / 2 - 50 + Math.random() * 160 - 80) + 'px'; s.style.top = (r.top - 10) + 'px';
   document.body.append(s);
   setTimeout(() => s.remove(), 2300);
-  if (t.reason && t.reason !== 'manual') { $('t-reason').textContent = t.reason; clearTimeout(timerAdded.tm); timerAdded.tm = setTimeout(() => $('t-reason').textContent = '', 4000); }
+  const tb = $('t-box'); tb.classList.remove('bump'); void tb.offsetWidth; if (t.seconds > 0) { tb.classList.add('bump'); clearTimeout(timerAdded.bt); timerAdded.bt = setTimeout(() => tb.classList.remove('bump'), 900); }
+  if (t.seconds >= 300) confettiFrom($('t-box'), 60);
+  if (t.reason && t.reason !== 'manual') {
+    const el = $('t-reason'); el.textContent = t.reason; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(timerAdded.tm); timerAdded.tm = setTimeout(() => el.textContent = '', 4000);
+  }
 }
 
 // ---------- Roleta ----------
+(function bulbs() {
+  const wrap = $('wheel-wrap');
+  for (let i = 0; i < 24; i++) {
+    const a = i / 24 * Math.PI * 2, b = document.createElement('span');
+    b.className = 'bulb';
+    b.style.left = (50 + Math.cos(a) * 48.1) + '%'; b.style.top = (50 + Math.sin(a) * 48.1) + '%';
+    b.style.animationDelay = (i % 2 ? .5 : 0) + 's';
+    wrap.append(b);
+  }
+})();
 const wheelQ = []; let wheelBusy = false;
 function drawWheel(items, rot) {
   const c = $('wheel'), x = c.getContext('2d'), R = c.width / 2;
@@ -212,7 +408,9 @@ function drawWheel(items, rot) {
   x.save(); x.translate(R, R); x.rotate(rot);
   items.forEach((it, i) => {
     x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R - 10, i * arc, (i + 1) * arc); x.closePath();
-    x.fillStyle = it.color || '#ff7a59'; x.fill();
+    const g = x.createRadialGradient(0, 0, 40, 0, 0, R);
+    g.addColorStop(0, it.color || '#ff7a59'); g.addColorStop(1, shade(it.color || '#ff7a59', -0.25));
+    x.fillStyle = g; x.fill();
     x.lineWidth = 6; x.strokeStyle = 'rgba(15,12,21,.9)'; x.stroke();
     x.save(); x.rotate(i * arc + arc / 2);
     x.fillStyle = '#fff'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 6;
@@ -223,36 +421,50 @@ function drawWheel(items, rot) {
     x.fillText(label, R - 40, 0); x.restore();
   });
   x.restore();
-  x.beginPath(); x.arc(R, R, 46, 0, Math.PI * 2); x.fillStyle = '#0f0c15'; x.fill(); x.lineWidth = 8; x.strokeStyle = '#fff'; x.stroke();
+  x.beginPath(); x.arc(R, R, 50, 0, Math.PI * 2); x.fillStyle = '#0f0c15'; x.fill(); x.lineWidth = 8; x.strokeStyle = '#ffd166'; x.stroke();
+  x.font = '44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('⚡', R, R + 2);
+}
+function shade(hex, amt) {
+  const m = /^#?([\da-f]{6})$/i.exec(hex || ''); if (!m) return hex;
+  const n = parseInt(m[1], 16), f = c => Math.max(0, Math.min(255, Math.round(c * (1 + amt))));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
 function spin(s) { if (W !== 'roleta') return; wheelQ.push(s); pumpWheel(); }
 async function pumpWheel() {
   if (wheelBusy) return; wheelBusy = true;
   while (wheelQ.length) {
     const s = wheelQ.shift();
-    const box = $('roleta'); box.classList.add('show');
+    const box = $('roleta'), wrap = $('wheel-wrap'), ptr = $('pointer');
+    box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
     $('w-title').textContent = s.user ? `${s.title} de ${s.user.nickname}` : s.title;
     $('w-result').classList.remove('show'); $('w-result').textContent = '';
     const n = s.items.length, arc = Math.PI * 2 / n;
     // o ponteiro fica em cima (-90°); paramos com o meio da fatia sorteada embaixo dele
     const jitter = (Math.random() - .5) * arc * 0.7;
     const target = -Math.PI / 2 - (s.resultIndex * arc + arc / 2) + jitter;
-    const turns = 6 + Math.floor(s.spinSeconds / 2);
-    const end = target - turns * Math.PI * 2;
-    const dur = s.spinSeconds * 1000, t0 = performance.now(), start = 0;
+    const end = target - (6 + Math.floor(s.spinSeconds / 2)) * Math.PI * 2;
+    drawWheel(s.items, 0);
+    await sleep(700);
+    wrap.classList.add('spinning');
+    const dur = s.spinSeconds * 1000, t0 = performance.now();
+    let lastSlice = 0;
     await new Promise(done => {
       const step = now => {
-        const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 4);
-        drawWheel(s.items, start + (end - start) * e);
+        const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 4), rot = end * e;
+        drawWheel(s.items, rot);
+        const slice = Math.floor(-rot / arc);
+        if (slice !== lastSlice) { lastSlice = slice; ptr.classList.remove('tick'); void ptr.offsetWidth; ptr.classList.add('tick'); }
         p < 1 ? requestAnimationFrame(step) : done();
       };
       requestAnimationFrame(step);
     });
+    wrap.classList.remove('spinning');
     $('w-result').textContent = s.items[s.resultIndex].label;
     $('w-result').classList.add('show');
+    confettiFrom(wrap, 140);
     if (PLAY_AUDIO) FaiscaAudio.playSound('preset:fanfarra', .8);
-    await new Promise(r => setTimeout(r, 3800));
-    if (!PREVIEW) box.classList.remove('show');
+    await sleep(3800);
+    if (!PREVIEW) { box.querySelector('.wheel-wrap').classList.add('out'); await sleep(450); box.querySelector('.wheel-wrap').classList.remove('out'); box.classList.remove('show'); }
   }
   wheelBusy = false;
 }
@@ -262,36 +474,65 @@ let emoCount = 0;
 function rain(list) {
   if (W !== 'emojis') return;
   list.forEach((e, i) => setTimeout(() => {
-    if (emoCount > 80) return;
+    if (emoCount > 90) return;
     const s = document.createElement('div');
-    s.className = 'emo'; s.textContent = e;
-    s.style.left = (5 + Math.random() * 90) + 'vw';
-    s.style.fontSize = (36 + Math.random() * 34) + 'px';
-    s.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px');
+    s.className = 'emo';
+    s.innerHTML = `<i>${esc(e)}</i>`;
+    s.style.left = (4 + Math.random() * 92) + 'vw';
+    s.style.fontSize = (34 + Math.random() * 40) + 'px';
+    s.style.setProperty('--dx', (20 + Math.random() * 40) + 'px');
     s.style.setProperty('--rot', (Math.random() * 120 - 60) + 'deg');
-    const d = 3.5 + Math.random() * 2.5;
+    const d = 3.8 + Math.random() * 2.6;
     s.style.animationDuration = d + 's';
     $('emojis').append(s); emoCount++;
     setTimeout(() => { s.remove(); emoCount--; }, d * 1000);
   }, i * 120));
 }
 
-// ---------- Rankings e contadores ----------
+// ---------- Rankings (com animação de troca de posição) ----------
+function renderRank(container, rows, { crown, empty }) {
+  if (!rows.length) { container.innerHTML = `<div class="empty">${empty}</div>`; return; }
+  container.querySelector('.empty')?.remove();
+  const before = new Map([...container.children].map(el => [el.dataset.key, el.getBoundingClientRect().top]));
+  const els = rows.map((r, i) => {
+    let el = container.querySelector(`[data-key="${CSS.escape(r.key)}"]`);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'r enter'; el.dataset.key = r.key;
+      el.style.animationDelay = (i * .08) + 's';
+      el.innerHTML = `<span class="pos"></span><span class="slot"></span><span class="nm"></span><span class="v"></span>`;
+    }
+    const first = i === 0;
+    el.classList.toggle('first', first);
+    el.querySelector('.pos').textContent = i + 1;
+    const wantCrown = first && crown;
+    const slot = el.querySelector('.slot');
+    if (slot.dataset.av !== r.avatar + wantCrown) { slot.dataset.av = r.avatar + wantCrown; slot.innerHTML = avatarHTML({ avatar: r.avatar }, wantCrown); }
+    el.querySelector('.nm').innerHTML = esc(r.name) + (r.sub ? ` <small style="opacity:.7">${esc(r.sub)}</small>` : '');
+    const v = el.querySelector('.v');
+    countTo(v, r.value);
+    v.dataset.suffix = r.suffix || '';
+    return el;
+  });
+  container.replaceChildren(...els);
+  els.forEach(el => {
+    const prev = before.get(el.dataset.key);
+    if (prev === undefined) return;
+    const dy = prev - el.getBoundingClientRect().top;
+    if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,1.3,.4,1)' });
+  });
+}
 function renderRanking() {
-  if (W === 'ranking') $('rank-gifts').innerHTML = (stats.topGifters || []).slice(0, 5).map((g, i) => `<div class="r"><span class="pos">${i + 1}</span><img src="${esc(g.avatar || AV)}" onerror="this.src='${AV}'" alt=""><span>${esc(g.nickname)}</span><span class="v">${fmt(g.diamonds)} 💎</span></div>`).join('') || '<div class="r" style="opacity:.7">Seja o primeiro! 🎁</div>';
-  if (W === 'contador') $('counters').innerHTML = [['👀', stats.viewers, 'ao vivo'], ['❤️', stats.likes, 'curtidas'], ['💎', stats.diamonds, 'diamantes']].map(([e, v, l]) => `<div class="counter shadow">${e} ${fmt(v)} <small>${l}</small></div>`).join('');
+  if (W === 'ranking') renderRank($('rank-gifts'), (stats.topGifters || []).slice(0, 5).map(g => ({ key: g.uniqueId || g.nickname, avatar: g.avatar, name: g.nickname, value: g.diamonds, suffix: ' 💎' })), { crown: true, empty: 'Seja o primeiro! 🎁' });
+  if (W === 'contador') {
+    const box = $('counters');
+    if (!box.children.length) box.innerHTML = [['👀', 'viewers', 'ao vivo'], ['❤️', 'likes', 'curtidas'], ['💎', 'diamonds', 'diamantes']].map(([e, k, l], i) => `<div class="counter shadow" style="animation-delay:${i * .12}s"><span class="ic">${e}</span><span class="n" data-k="${k}">0</span><small>${l}</small></div>`).join('');
+    box.querySelectorAll('.n').forEach(n => countTo(n, stats[n.dataset.k]));
+  }
 }
 function renderPoints(list) {
   if (W !== 'pontos') return;
-  $('rank-points').innerHTML = list.slice(0, 5).map((p, i) => `<div class="r"><span class="pos">${i + 1}</span><img src="${esc(p.avatar || AV)}" onerror="this.src='${AV}'" alt=""><span>${esc(p.nickname)} <small style="opacity:.7">Nv ${p.level}</small></span><span class="v">${fmt(p.points)}</span></div>`).join('') || '<div class="r" style="opacity:.7">Ainda sem pontos</div>';
-}
-function levelUp(d) {
-  if (W !== 'alertas') return;
-  const el = document.createElement('div'); el.className = 'lvl';
-  el.textContent = `⬆ ${d.user.nickname} subiu para o nível ${d.level}!`;
-  document.body.append(el);
-  if (PLAY_AUDIO) FaiscaAudio.playSound('preset:subida', .7);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3500);
+  renderRank($('rank-points'), list.slice(0, 5).map(p => ({ key: p.uniqueId || p.nickname, avatar: p.avatar, name: p.nickname, sub: `Nv ${p.level}`, value: p.points })), { crown: false, empty: 'Ainda sem pontos ✨' });
 }
 
 // ---------- Conexão ----------
@@ -301,7 +542,7 @@ socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { if (!PREVIEW) $('offline').style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
 socket.on('config', c => { cfg = c; FaiscaAudio.setTts(c.tts); renderGoals(); if (PREVIEW) demo(); });
-socket.on('stats', s => { stats = s; renderGoals(); renderRanking(); });
+socket.on('stats', s => { if (PREVIEW && demoStats) return; stats = s; renderGoals(); renderRanking(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);
 socket.on('alert', a => { if (a.show !== false) showAlert(a); if (PLAY_AUDIO) FaiscaAudio.alert(a); });
@@ -309,20 +550,25 @@ socket.on('speak', s => { if (PLAY_AUDIO) FaiscaAudio.say(s.text); });
 socket.on('chat', addChat);
 socket.on('emojis', e => rain(e.emojis));
 socket.on('wheel', spin);
-socket.on('pointsTop', renderPoints);
+socket.on('pointsTop', l => { if (PREVIEW && demoStats) return; renderPoints(l); });
 socket.on('levelup', levelUp);
 
 // ---------- Prévia no painel (conteúdo de exemplo) ----------
-let demoDone = false;
+let demoDone = false, demoStats = false;
 function demo() {
   if (demoDone) return; demoDone = true;
-  const u = n => ({ nickname: n, avatar: AV });
-  if (W === 'alertas') showAlert({ text: 'Ana enviou 5x Rose!', image: '/img/presente.svg', imageKind: 'gift', color: '#ffb703', animation: 'pop', duration: 3600 });
-  if (W === 'chat') [['Ana', 'Boa noite, galera! 👋', 3], ['Lucas', 'Que live top 🔥', 1], ['Bia', 'enviou 1x Rose', 0, true], ['Pedro', 'Manda um salve pra mim!', 5]].forEach(([n, c, l, s]) => addChat({ user: u(n), comment: c, level: l, system: s }));
+  const u = (n, id) => ({ nickname: n, uniqueId: id || n.toLowerCase(), avatar: AV });
+  const fakeTop = [{ uniqueId: 'ana', nickname: 'Ana', diamonds: 1200 }, { uniqueId: 'lucas', nickname: 'Lucas', diamonds: 640 }, { uniqueId: 'bia', nickname: 'Bia', diamonds: 99 }];
+  if (!(stats.topGifters || []).length) { stats = { ...stats, topGifters: fakeTop }; demoStats = true; }
+  if (W === 'alertas') {
+    const loop = () => { showAlert({ text: 'Ana enviou 5x Rose!', avatar: AV, giftImage: '/img/presente.svg', image: AV, imageKind: 'both', gift: { count: 5, total: 5 }, user: u('Ana'), color: '#ffb703', animation: 'pop', duration: 5 }); };
+    loop(); setInterval(loop, 6000);
+  }
+  if (W === 'chat') [['Ana', 'Boa noite, galera! 👋', 3], ['Lucas', 'Que live top 🔥', 1], ['Bia', 'enviou 1x Rose', 0, true], ['Pedro', 'Manda um salve pra mim!', 5]].forEach(([n, c, l, s], i) => setTimeout(() => addChat({ user: u(n), comment: c, level: l, system: s }), i * 350));
   if (W === 'roleta') { $('roleta').classList.add('show'); $('w-title').textContent = cfg.wheel.title; drawWheel(cfg.wheel.items, -Math.PI / 2 - Math.PI / Math.max(1, cfg.wheel.items.length)); }
   if (W === 'emojis') setInterval(() => rain(['🔥', '😂', '❤️', '😍', '🎉'].slice(0, 2 + Math.floor(Math.random() * 3))), 1500);
-  if (W === 'ranking' && !(stats.topGifters || []).length) { stats.topGifters = [{ nickname: 'Ana', diamonds: 1200 }, { nickname: 'Lucas', diamonds: 640 }, { nickname: 'Bia', diamonds: 99 }]; renderRanking(); }
-  if (W === 'pontos') setTimeout(() => { if (!$('rank-points').querySelector('img')) renderPoints([{ nickname: 'Ana', points: 2400, level: 25 }, { nickname: 'Pedro', points: 860, level: 9 }, { nickname: 'Duda', points: 310, level: 4 }]); }, 600);
+  if (W === 'ranking') renderRanking();
+  if (W === 'pontos') renderPoints([{ uniqueId: 'ana', nickname: 'Ana', points: 2400, level: 25 }, { uniqueId: 'pedro', nickname: 'Pedro', points: 860, level: 9 }, { uniqueId: 'duda', nickname: 'Duda', points: 310, level: 4 }]);
 }
 </script>
 </body>

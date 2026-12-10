@@ -34,6 +34,7 @@ const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').
 // ---------------------------------------------------------------------------
 function defaultConfig() {
   return {
+    v: 2,
     username: '',
     signApiKey: '',
     tts: {
@@ -44,8 +45,8 @@ function defaultConfig() {
     },
     rules: [
       rule('Novo seguidor', { type: 'follow' }, 'preset:ding', { text: '{nome} começou a seguir!', image: 'avatar', duration: 5, color: '#ff4d6d', animation: 'pop' }),
-      rule('Qualquer presente', { type: 'gift', giftName: '', minDiamonds: 1 }, 'preset:moeda', { text: '{nome} enviou {quantidade}x {presente}!', image: 'gift', duration: 6, color: '#ffb703', animation: 'slide' }, '{nome} enviou {presente}'),
-      rule('Presente grande (100+ diamantes)', { type: 'gift', giftName: '', minDiamonds: 100 }, 'preset:fanfarra', { text: 'UAU! {nome} mandou {presente}!', image: 'gift', duration: 8, color: '#8338ec', animation: 'zoom' }, 'Muito obrigado {nome}!'),
+      rule('Qualquer presente', { type: 'gift', giftName: '', minDiamonds: 1 }, 'preset:moeda', { text: '{nome} enviou {quantidade}x {presente}!', image: 'both', duration: 6, color: '#ffb703', animation: 'slide' }, '{nome} enviou {presente}'),
+      rule('Presente grande (100+ diamantes)', { type: 'gift', giftName: '', minDiamonds: 100 }, 'preset:fanfarra', { text: 'UAU! {nome} mandou {presente}!', image: 'both', duration: 8, color: '#8338ec', animation: 'zoom' }, 'Muito obrigado {nome}!'),
       rule('Compartilhou a live', { type: 'share' }, 'preset:pop', { text: '{nome} compartilhou a live!', image: 'avatar', duration: 4, color: '#06d6a0', animation: 'slide' }),
       { ...rule('Comando !roleta', { type: 'command', command: '!roleta' }, '', { show: false }), wheel: true, cooldown: 30, enabled: false }
     ],
@@ -147,6 +148,11 @@ class Channel {
     this.id = acc.id;
     this.acc = acc;
     this.config = deepMerge(defaultConfig(), acc.config || {});
+    // v2: alertas de presente passam a mostrar a foto da pessoa junto com o presente
+    if (!acc.config?.v || acc.config.v < 2) {
+      for (const r of this.config.rules) if (r.trigger?.type === 'gift' && r.overlay?.image === 'gift') r.overlay.image = 'both';
+      this.config.v = 2;
+    }
     this.points = acc.points || {};
     this.room = 'c:' + acc.id;
     this.adminRoom = 'a:' + acc.id;
@@ -368,8 +374,8 @@ class Channel {
     }
     if (ev.type === 'like' && C.emojis.enabled && C.emojis.likesHearts) this.emit('emojis', { emojis: Array(Math.min(4, ev.likes.count)).fill('❤️') });
 
+    this.emit('stats', this.publicStats()); // antes das regras, para o alerta já saber quem é o top 1
     this.runRules(ev);
-    this.emit('stats', this.publicStats());
   }
 
   chatCommands(ev) {
@@ -455,10 +461,16 @@ class Channel {
 
   executeRule(r, ev) {
     const o = r.overlay || {};
-    const image = o.image === 'gift' ? (ev.gift?.image || ev.user?.avatar) : o.image === 'avatar' ? ev.user?.avatar : (o.image === 'none' ? '' : o.image);
+    const avatar = ev.user?.avatar || '', giftImage = ev.gift?.image || '';
+    let image = '', imageKind = 'none';
+    if (o.image === 'both') { image = avatar || giftImage; imageKind = avatar ? 'both' : (giftImage ? 'gift' : 'none'); }
+    else if (o.image === 'gift') { image = giftImage || avatar; imageKind = giftImage ? 'gift' : 'avatar'; }
+    else if (o.image === 'avatar') { image = avatar; imageKind = 'avatar'; }
+    else if (o.image && o.image !== 'none') { image = o.image; imageKind = 'custom'; }
     const alert = {
       id: uid(), rule: r.name, show: !!o.show, text: this.fill(o.text, ev), image: image || '',
-      imageKind: ['gift', 'avatar'].includes(o.image) ? (o.image === 'gift' && ev.gift?.image ? 'gift' : 'avatar') : 'custom',
+      imageKind, avatar, giftImage, gift: ev.gift ? { name: ev.gift.name, count: ev.gift.count, total: ev.gift.total } : null,
+      user: ev.user ? { uniqueId: ev.user.uniqueId, nickname: ev.user.nickname } : null,
       duration: Number(o.duration) || 5, color: o.color || '#ff4d6d', animation: o.animation || 'pop',
       sound: r.sound?.src ? { src: r.sound.src, volume: Number(r.sound.volume ?? 1) } : null,
       tts: this.config.tts.readEvents ? noEmoji(this.fill(r.tts, ev)) : ''
@@ -598,7 +610,7 @@ function normUser(u = {}) {
   return {
     id: String(u.userId || u.id || uniqueId), uniqueId,
     nickname: u.nickname || uniqueId || 'alguém',
-    avatar: u.profilePicture?.urls?.[0] || pickImage(u.avatarThumb) || pickImage(u.avatarMedium) || '',
+    avatar: u.profilePicture?.urls?.[0] || pickImage(u.profilePicture) || pickImage(u.avatarMedium) || pickImage(u.avatarLarge) || pickImage(u.avatarThumb) || '',
     isFollower: (u.followRole ?? u.followInfo?.followStatus ?? 0) > 0
   };
 }

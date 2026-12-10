@@ -241,7 +241,7 @@ function editRule(id) {
   editingId = id || null;
   const r = id ? cfg.rules.find(x => x.id === id) : {
     name: 'Nova regra', enabled: true, trigger: { type: 'gift', giftName: '', minDiamonds: 1 }, sound: { src: 'preset:ding', volume: 1 },
-    overlay: { show: true, text: '{nome} enviou {presente}!', image: 'gift', duration: 5, color: '#ff7a59', animation: 'pop' }, tts: '', cooldown: 0
+    overlay: { show: true, text: '{nome} enviou {presente}!', image: 'both', duration: 5, color: '#ff7a59', animation: 'pop' }, tts: '', cooldown: 0
   };
   $('#rule-title').textContent = id ? 'Editar regra' : 'Nova regra';
   R('name').value = r.name; R('enabled').checked = r.enabled !== false;
@@ -254,8 +254,8 @@ function editRule(id) {
   const o = r.overlay || {};
   R('show').checked = !!o.show; R('text').value = o.text || '';
   const img = o.image || 'avatar';
-  R('image').value = ['gift', 'avatar', 'none'].includes(img) ? img : 'custom';
-  R('image-url').value = ['gift', 'avatar', 'none'].includes(img) ? '' : img;
+  R('image').value = ['both', 'gift', 'avatar', 'none'].includes(img) ? img : 'custom';
+  R('image-url').value = ['both', 'gift', 'avatar', 'none'].includes(img) ? '' : img;
   R('duration').value = o.duration || 5; R('color').value = o.color || '#ff7a59'; R('anim').value = o.animation || 'pop';
   R('tts').value = r.tts || ''; R('wheel').checked = !!r.wheel; R('timer').value = r.timerAdd || 0;
   R('obsscene').value = r.obsScene || ''; R('obssource').value = r.obsSource || ''; R('webhook').value = r.webhook || '';
