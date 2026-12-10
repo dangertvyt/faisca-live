@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faísca Live — ferramentas para sua live no TikTok</title>
+<meta name="description" content="Alertas de presentes, texto-para-fala, metas, timer, roleta, pontos e overlays para TikTok LIVE. Grátis.">
+<link rel="icon" href="/img/logo.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  body { background: radial-gradient(900px 500px at 80% -10%, rgba(232, 51, 109, .22), transparent 60%), radial-gradient(700px 500px at -10% 30%, rgba(255, 209, 102, .12), transparent 60%), var(--bg); min-height: 100vh; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 20px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 40px; }
+  .hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
+  .hero h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); line-height: 1.02; margin-bottom: 16px; }
+  .hero h1 em { font-style: normal; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.lead { font-size: 1.15rem; color: var(--muted); max-width: 520px; }
+  .auth { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); }
+  .tabs2 { display: flex; background: var(--bg2); border-radius: 12px; padding: 4px; margin-bottom: 18px; }
+  .tabs2 button { flex: 1; background: none; border: 0; color: var(--muted); padding: 9px; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer; }
+  .tabs2 button.on { background: var(--card2); color: var(--text); }
+  .err { color: var(--bad); font-size: .9rem; min-height: 1.2em; margin: 6px 0 10px; }
+  .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 60px; }
+  .feat { background: rgba(30, 25, 40, .7); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .feat .e { font-size: 1.6rem; margin-bottom: 6px; }
+  .feat b { font-family: var(--display); font-size: 1.05rem; display: block; margin-bottom: 4px; }
+  .feat p { color: var(--muted); font-size: .92rem; margin: 0; }
+  footer { margin-top: 50px; color: var(--dim); font-size: .82rem; text-align: center; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } header { margin-bottom: 24px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand" style="padding:0"><img src="/img/logo.svg" alt=""> Faísca Live</div>
+    <a class="btn sm" href="#entrar">Entrar</a>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1>Sua live no TikTok com <em>alertas, voz e interação</em> de verdade.</h1>
+      <p class="lead">Toque sons quando chegam presentes, deixe o chat ser lido em voz alta, mostre metas, rode uma roleta e muito mais. Funciona com TikTok LIVE Studio, OBS e Streamlabs.</p>
+      <div class="row tight" style="margin-top:22px">
+        <a class="btn primary" href="#entrar" onclick="mode('cadastro')">Criar conta grátis</a>
+        <a class="btn ghost" href="#recursos">Ver recursos</a>
+      </div>
+    </div>
+
+    <div class="auth" id="entrar">
+      <div class="tabs2">
+        <button id="b-entrar" class="on" onclick="mode('entrar')">Entrar</button>
+        <button id="b-cadastro" onclick="mode('cadastro')">Criar conta</button>
+      </div>
+      <form id="form" onsubmit="go(event)">
+        <div class="field"><label>Usuário</label><input type="text" id="login" autocomplete="username" placeholder="ex: joao.games" required></div>
+        <div class="field"><label>Senha</label><input type="password" id="password" autocomplete="current-password" required minlength="6"></div>
+        <div class="field" id="f-tiktok" hidden><label>Seu @ do TikTok</label><input type="text" id="tiktok" placeholder="@seuperfil"><div class="hint">Dá pra mudar depois. Não pedimos sua senha do TikTok.</div></div>
+        <div class="err" id="err"></div>
+        <button class="btn primary" style="width:100%" id="submit">Entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="features" id="recursos">
+    <div class="feat"><div class="e">🔔</div><b>Alertas sonoros e visuais</b><p>Som e animação na tela para presentes, seguidores, compartilhamentos, curtidas e comandos.</p></div>
+    <div class="feat"><div class="e">🗣️</div><b>Texto-para-fala</b><p>O chat lido em voz alta, com filtros de palavras, prefixo, limite por pessoa e escolha de voz.</p></div>
+    <div class="feat"><div class="e">⚡</div><b>Ações e eventos</b><p>Monte regras: “quando alguém mandar um Leão, toque a fanfarra, fale obrigado e troque a cena no OBS”.</p></div>
+    <div class="feat"><div class="e">🎯</div><b>Metas</b><p>Barras de progresso para curtidas, seguidores, diamantes e compartilhamentos.</p></div>
+    <div class="feat"><div class="e">⏱️</div><b>Timer de subathon</b><p>Contagem regressiva que ganha tempo a cada presente, seguidor e compartilhamento.</p></div>
+    <div class="feat"><div class="e">🎡</div><b>Roleta</b><p>Os espectadores giram a roleta com um presente ou comando. Você define as opções e as chances.</p></div>
+    <div class="feat"><div class="e">🏆</div><b>Pontos e níveis</b><p>Espectadores fiéis ganham pontos por conversar, curtir e presentear. Ranking na tela e comando !pontos.</p></div>
+    <div class="feat"><div class="e">💬</div><b>Chat e chuva de emojis</b><p>Chat bonito na tela e emojis que sobem quando alguém manda 🔥 ou curte a live.</p></div>
+    <div class="feat"><div class="e">🥇</div><b>Ranking de presentes</b><p>Os maiores apoiadores da live em tempo real.</p></div>
+    <div class="feat"><div class="e">🎬</div><b>Controle do OBS</b><p>Troque de cena ou mostre uma fonte quando chegar um presente.</p></div>
+    <div class="feat"><div class="e">🔗</div><b>Webhooks</b><p>Mande os eventos para outros apps e jogos (Streamer.bot, IFTTT, plugins de Minecraft).</p></div>
+    <div class="feat"><div class="e">🧪</div><b>Simulador</b><p>Teste tudo sem estar ao vivo, com presentes, seguidores e mensagens de mentira.</p></div>
+  </section>
+
+  <footer>Faísca Live não é afiliado ao TikTok. Lemos só os eventos públicos da sua live, a partir do seu @.</footer>
+</div>
+
+<script>
+  try { if (localStorage.getItem('faisca_token')) location.replace('/painel'); } catch {}
+  let current = 'entrar';
+  function mode(m) {
+    current = m;
+    document.getElementById('b-entrar').classList.toggle('on', m === 'entrar');
+    document.getElementById('b-cadastro').classList.toggle('on', m === 'cadastro');
+    document.getElementById('f-tiktok').hidden = m !== 'cadastro';
+    document.getElementById('submit').textContent = m === 'entrar' ? 'Entrar' : 'Criar conta';
+    document.getElementById('password').autocomplete = m === 'entrar' ? 'current-password' : 'new-password';
+    document.getElementById('err').textContent = '';
+  }
+  async function go(e) {
+    e.preventDefault();
+    const btn = document.getElementById('submit'); btn.disabled = true;
+    const body = { login: login.value, password: password.value, tiktok: tiktok.value };
+    try {
+      const r = await fetch('/api/' + (current === 'entrar' ? 'login' : 'register'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
+      try { localStorage.setItem('faisca_token', j.token); } catch {}
+      location.href = '/painel#t=' + j.token;
+    } catch (err) { document.getElementById('err').textContent = err.message; }
+    btn.disabled = false;
+  }
+  if (location.hash === '#cadastro') mode('cadastro');
+</script>
+</body>
+</html>

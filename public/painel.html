@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel — Faísca Live</title>
+<link rel="icon" href="/img/logo.svg">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="/img/logo.svg" alt=""><span>Faísca Live</span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">Logado como <b id="me-login">…</b><br><a href="#" onclick="logout();return false">Sair</a></div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="row tight" style="align-items:center;gap:10px">
+        <span class="pill" id="conn-pill"><span class="dot"></span><span id="conn-text">desconectado</span></span>
+        <span class="muted" id="conn-msg" style="font-size:.88rem"></span>
+      </div>
+      <div class="row tight">
+        <label class="switch" title="Toca sons e a voz nesta aba do navegador"><input type="checkbox" id="audio-here"> Áudio nesta aba</label>
+        <button class="btn sm" onclick="FaiscaAudio.clear();toast('Fila de áudio limpa')">⏭ Pular áudio</button>
+        <button class="btn primary sm" id="btn-connect" onclick="toggleConnect()">Conectar</button>
+      </div>
+    </div>
+
+    <div class="banner" id="audio-banner" hidden>
+      🔊 O navegador precisa de um clique para liberar o som.
+      <button class="btn sm primary" onclick="unlockAudio()">Ativar som</button>
+    </div>
+
+    <!-- ===================== INÍCIO ===================== -->
+    <section class="tab" id="tab-inicio">
+      <div class="banner info" id="setup-banner" hidden>
+        👋 Primeiro, coloque seu @ do TikTok e clique em Conectar. Você precisa estar ao vivo para receber eventos, mas pode testar tudo agora com o simulador abaixo.
+      </div>
+      <div class="card">
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:2 1 260px"><label>Seu @ do TikTok</label><input type="text" data-bind="username" placeholder="@seuperfil"></div>
+          <div class="row tight" style="flex:0 0 auto">
+            <button class="btn primary" onclick="connect()">Conectar</button>
+            <button class="btn" onclick="disconnect()">Desconectar</button>
+          </div>
+        </div>
+        <div class="hint">Quando você não está ao vivo, o Faísca fica esperando e conecta sozinho assim que a live começar. Deixe esta aba ou um overlay aberto.</div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="row" style="align-items:center;margin-bottom:10px"><h3 style="margin:0">Eventos ao vivo</h3><div class="row tight" style="justify-content:flex-end"><button class="btn sm ghost" onclick="feed.innerHTML=''">Limpar</button><button class="btn sm ghost" onclick="api('/api/stats/reset',{});toast('Estatísticas zeradas')">Zerar números</button></div></div>
+          <div class="feed" id="feed"><div class="muted" id="feed-empty">Nada ainda. Os presentes, seguidores e mensagens aparecem aqui.</div></div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>Simulador</h3>
+            <p class="muted" style="font-size:.9rem">Teste seus alertas sem estar ao vivo.</p>
+            <div class="row tight" style="margin-bottom:10px">
+              <button class="btn sm" onclick="sim('follow')">❤️ Seguidor</button>
+              <button class="btn sm" onclick="sim('share')">🔁 Compartilhar</button>
+              <button class="btn sm" onclick="sim('like',{count:50})">👍 50 curtidas</button>
+              <button class="btn sm" onclick="sim('subscribe')">⭐ Inscrito</button>
+              <button class="btn sm" onclick="sim('join')">👋 Entrou</button>
+            </div>
+            <div class="row" style="margin-bottom:10px">
+              <div><label>Presente</label><select id="sim-gift"></select></div>
+              <div style="flex:0 0 90px"><label>Qtd.</label><input type="number" id="sim-count" value="1" min="1"></div>
+              <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="sim('gift',{giftName:simGift.value,count:simCount.value})">🎁 Enviar</button></div>
+            </div>
+            <div class="row">
+              <div style="flex:3"><label>Mensagem no chat</label><input type="text" id="sim-chat" value="Que live boa! 🔥🔥"></div>
+              <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="sim('chat',{comment:simChat.value})">💬 Enviar</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Registro</h3>
+            <div class="log" id="log"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== AÇÕES & EVENTOS ===================== -->
+    <section class="tab" id="tab-regras">
+      <div class="row" style="align-items:center;margin-bottom:14px">
+        <div style="flex:3"><h2>Ações e eventos</h2><p class="muted" style="margin:0">Cada regra diz: <b>quando</b> algo acontecer na live, <b>faça</b> isto (som, alerta na tela, fala, roleta, timer, OBS, webhook).</p></div>
+        <div style="flex:0 0 auto"><button class="btn primary" onclick="editRule()">+ Nova regra</button></div>
+      </div>
+      <div class="rules" id="rules"></div>
+    </section>
+
+    <!-- ===================== SONS ===================== -->
+    <section class="tab" id="tab-sons">
+      <h2>Sons</h2>
+      <div class="card">
+        <h3>Sons prontos</h3>
+        <div class="sound-grid" id="presets"></div>
+      </div>
+      <div class="card">
+        <div class="row" style="align-items:center;margin-bottom:10px">
+          <h3 style="margin:0">Seus sons</h3>
+          <div style="flex:0 0 auto"><label class="btn primary sm" style="margin:0;color:#1a0f14">⬆ Enviar som<input type="file" id="upload" accept="audio/*" multiple hidden></label></div>
+        </div>
+        <p class="hint" style="margin-top:0">MP3, WAV, OGG ou M4A, até 5 MB cada. Depois escolha o som numa regra.</p>
+        <div class="sound-grid" id="uploads"></div>
+      </div>
+      <div class="card">
+        <h3>Tocar na hora</h3>
+        <div class="row">
+          <div><label>Mostrar alerta com o texto</label><input type="text" id="manual-alert" placeholder="Valeu galera!"></div>
+          <div><label>Som</label><select id="manual-sound" class="sound-select"></select></div>
+          <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="api('/api/alert',{text:manualAlert.value,sound:manualSound.value})">Mostrar</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TEXTO-PARA-FALA ===================== -->
+    <section class="tab" id="tab-tts">
+      <h2>Texto-para-fala</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Leitura do chat</h3>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="tts.enabled"> Ler o chat em voz alta</label></div>
+          <div class="field"><label>O que ler</label>
+            <select data-bind="tts.mode"><option value="all">Todas as mensagens</option><option value="prefix">Só mensagens que começam com o prefixo</option><option value="off">Nenhuma (só as falas das regras)</option></select></div>
+          <div class="row">
+            <div class="field"><label>Prefixo</label><input type="text" data-bind="tts.prefix"></div>
+            <div class="field"><label>Máx. de letras</label><input type="number" data-bind="tts.maxLength" min="10"></div>
+          </div>
+          <div class="field"><label>Como falar</label><input type="text" data-bind="tts.template"><div class="hint">Use {nome} e {mensagem}.</div></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="tts.readName"> Usar o modelo acima (com o nome)</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="tts.skipCommands"> Não ler comandos (mensagens com !)</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="tts.skipLinks"> Trocar links pela palavra "link"</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="tts.onlyFollowers"> Só ler quem te segue</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="tts.readEvents"> Falar os textos das regras (ex.: “obrigado fulano”)</label></div>
+          <div class="row">
+            <div class="field"><label>Pontos mínimos</label><input type="number" data-bind="tts.minPoints" min="0"></div>
+            <div class="field"><label>Espera por pessoa (s)</label><input type="number" data-bind="tts.cooldownPerUser" min="0"></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>Voz</h3>
+            <div class="field"><label>Voz</label><select data-bind="tts.voice" id="voice-select"></select><div class="hint">As vozes vêm do navegador. No Chrome e no Edge há vozes em português bem naturais.</div></div>
+            <div class="field"><label>Velocidade <span data-show="tts.rate"></span></label><input type="range" min="0.5" max="2" step="0.1" data-bind="tts.rate"></div>
+            <div class="field"><label>Tom <span data-show="tts.pitch"></span></label><input type="range" min="0" max="2" step="0.1" data-bind="tts.pitch"></div>
+            <div class="field"><label>Volume da voz <span data-show="tts.volume"></span></label><input type="range" min="0" max="1" step="0.05" data-bind="tts.volume"></div>
+            <div class="row"><div><input type="text" id="tts-test" value="Olá! Essa é a voz da sua live."></div><div style="flex:0 0 auto"><button class="btn" onclick="testVoice()">▶ Testar</button></div></div>
+            <div class="row" style="margin-top:8px"><div style="flex:0 0 auto"><button class="btn sm" onclick="api('/api/speak',{text:ttsTest.value});toast('Enviado para todas as telas com áudio')">Falar na live</button></div></div>
+          </div>
+          <div class="card">
+            <h3>Filtros</h3>
+            <div class="field"><label>Palavras bloqueadas (uma por linha)</label><textarea data-bind="tts.blockedWords" data-list></textarea></div>
+            <div class="field"><label>Usuários que não serão lidos (um por linha)</label><textarea data-bind="tts.blockedUsers" data-list placeholder="@usuario"></textarea></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== METAS ===================== -->
+    <section class="tab" id="tab-metas">
+      <div class="row" style="align-items:center;margin-bottom:14px">
+        <div style="flex:3"><h2>Metas</h2><p class="muted" style="margin:0">Barras de progresso que você coloca na tela da live. Cada meta tem o seu link de overlay.</p></div>
+        <div style="flex:0 0 auto"><button class="btn primary" onclick="addGoal()">+ Nova meta</button></div>
+      </div>
+      <div id="goals"></div>
+    </section>
+
+    <!-- ===================== TIMER ===================== -->
+    <section class="tab" id="tab-timer">
+      <h2>Timer de subathon</h2>
+      <div class="grid2">
+        <div class="card" style="text-align:center">
+          <div class="muted" data-show="timer.title"></div>
+          <div id="timer-big" style="font-family:var(--display);font-size:3.6rem;font-weight:800;letter-spacing:.02em;margin:6px 0 14px">00:00:00</div>
+          <div class="row tight" style="justify-content:center;margin-bottom:12px">
+            <button class="btn primary" onclick="api('/api/timer/start',{})">▶ Iniciar</button>
+            <button class="btn" onclick="api('/api/timer/pause',{})">⏸ Pausar</button>
+            <button class="btn danger" onclick="confirm('Voltar o timer para o tempo inicial?')&&api('/api/timer/reset',{})">↺ Reiniciar</button>
+          </div>
+          <div class="row tight" style="justify-content:center">
+            <button class="btn sm" onclick="timerAdd(-300)">−5 min</button>
+            <button class="btn sm" onclick="timerAdd(-60)">−1 min</button>
+            <button class="btn sm" onclick="timerAdd(60)">+1 min</button>
+            <button class="btn sm" onclick="timerAdd(300)">+5 min</button>
+            <button class="btn sm" onclick="timerAdd(3600)">+1 h</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Regras do timer</h3>
+          <div class="row">
+            <div class="field"><label>Título</label><input type="text" data-bind="timer.title"></div>
+            <div class="field"><label>Tempo inicial (min)</label><input type="number" data-bind="timer.startMinutes" min="1"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Segundos por diamante</label><input type="number" data-bind="timer.perDiamond" min="0" step="0.5"></div>
+            <div class="field"><label>Segundos por seguidor</label><input type="number" data-bind="timer.perFollow" min="0"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Segundos por compartilhar</label><input type="number" data-bind="timer.perShare" min="0"></div>
+            <div class="field"><label>Segundos por inscrito</label><input type="number" data-bind="timer.perSubscribe" min="0"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Segundos a cada 100 curtidas</label><input type="number" data-bind="timer.per100Likes" min="0"></div>
+            <div class="field"><label>Máximo (horas)</label><input type="number" data-bind="timer.maxHours" min="1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ROLETA ===================== -->
+    <section class="tab" id="tab-roleta">
+      <div class="row" style="align-items:center;margin-bottom:14px">
+        <div style="flex:3"><h2>Roleta</h2><p class="muted" style="margin:0">Para os espectadores girarem, crie uma regra em Ações e eventos com “Girar a roleta” ligado (já tem uma pronta com o comando !roleta).</p></div>
+        <div style="flex:0 0 auto"><button class="btn primary" onclick="api('/api/wheel/spin',{})">🎡 Girar agora</button></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>Opções</h3>
+          <div id="wheel-items"></div>
+          <button class="btn sm" onclick="addWheelItem()">+ Opção</button>
+          <div class="hint">“Peso” é a chance: uma opção com peso 2 sai duas vezes mais que uma com peso 1.</div>
+        </div>
+        <div class="card">
+          <h3>Ajustes</h3>
+          <div class="field"><label>Título</label><input type="text" data-bind="wheel.title"></div>
+          <div class="field"><label>Tempo girando (s)</label><input type="number" data-bind="wheel.spinSeconds" min="2" max="20"></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="wheel.announce"> Falar o resultado</label></div>
+          <div class="wpreview" style="margin-top:12px"><iframe data-preview="roleta" title="Prévia da roleta"></iframe></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PONTOS ===================== -->
+    <section class="tab" id="tab-pontos">
+      <h2>Pontos e níveis</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Como ganhar pontos</h3>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="points.enabled"> Sistema de pontos ligado</label></div>
+          <div class="row">
+            <div class="field"><label>Por mensagem</label><input type="number" data-bind="points.perChat" min="0" step="0.1"></div>
+            <div class="field"><label>Por curtida</label><input type="number" data-bind="points.perLike" min="0" step="0.01"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Por diamante</label><input type="number" data-bind="points.perDiamond" min="0"></div>
+            <div class="field"><label>Por seguir</label><input type="number" data-bind="points.perFollow" min="0"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Por compartilhar</label><input type="number" data-bind="points.perShare" min="0"></div>
+            <div class="field"><label>Por entrar na live</label><input type="number" data-bind="points.perJoin" min="0"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Pontos por nível</label><input type="number" data-bind="points.pointsPerLevel" min="1"></div>
+            <div class="field"><label>Comando para ver pontos</label><input type="text" data-bind="points.command"></div>
+          </div>
+          <div class="hint">Use pontos para liberar coisas: em cada regra e no texto-para-fala dá para exigir pontos mínimos.</div>
+        </div>
+        <div class="card">
+          <div class="row" style="align-items:center;margin-bottom:8px"><h3 style="margin:0">Ranking</h3><div class="row tight" style="justify-content:flex-end"><button class="btn sm" onclick="loadPoints()">Atualizar</button><button class="btn sm danger" onclick="confirm('Apagar os pontos de todo mundo?')&&api('/api/points/reset',{}).then(loadPoints)">Zerar</button></div></div>
+          <div style="max-height:480px;overflow-y:auto"><table class="table" id="points-table"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== OVERLAYS ===================== -->
+    <section class="tab" id="tab-overlays">
+      <h2>Overlays</h2>
+      <div class="banner info">
+        <div><b>Como usar:</b> copie um link e adicione como fonte. No <b>TikTok LIVE Studio</b>: Adicionar fonte → Link. No <b>OBS</b>: Fonte → Navegador, largura 1280 e altura 720. Os links são só seus, não compartilhe.</div>
+      </div>
+      <div class="field"><label class="switch"><input type="checkbox" id="ov-audio"> Tocar áudio dentro do overlay de alertas (use se a aba do painel não ficar aberta)</label></div>
+      <div class="grid2" id="overlay-list"></div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Ajustes do chat e dos emojis</h3>
+        <div class="row">
+          <div class="field"><label>Mensagens na tela</label><input type="number" data-bind="chat.maxMessages" min="1" max="30"></div>
+          <div class="field"><label>Sumir depois de (s, 0 = nunca)</label><input type="number" data-bind="chat.hideAfterSeconds" min="0"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="chat.showAvatars"> Mostrar fotos</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="chat.showEvents"> Mostrar presentes e seguidores no chat</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="chat.showLevels"> Mostrar nível</label></div>
+        </div>
+        <div class="row">
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="emojis.enabled"> Chuva de emojis</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="emojis.likesHearts"> Corações nas curtidas</label></div>
+          <div class="field"><label>Máx. emojis por mensagem</label><input type="number" data-bind="emojis.maxPerMessage" min="1" max="20"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CONFIGURAÇÕES ===================== -->
+    <section class="tab" id="tab-config">
+      <h2>Configurações</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Conexão com o TikTok</h3>
+          <div class="field"><label>Seu @ do TikTok</label><input type="text" data-bind="username"></div>
+          <div class="field"><label>Chave Euler Stream (opcional)</label><input type="password" data-bind="signApiKey" autocomplete="off"><div class="hint" id="euler-hint">Só se a conexão der “limite atingido”. Crie uma chave grátis em eulerstream.com.</div></div>
+          <hr>
+          <h3>Volume geral (desta aba)</h3>
+          <input type="range" min="0" max="1" step="0.05" id="master-volume">
+        </div>
+        <div class="card">
+          <h3>OBS Studio</h3>
+          <p class="muted" style="font-size:.9rem">Deixa as regras trocarem de cena ou mostrarem uma fonte. No OBS: Ferramentas → Configurações do servidor WebSocket → Ativar. O painel precisa estar aberto no mesmo computador do OBS.</p>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="obs.enabled"> Controlar o OBS</label></div>
+          <div class="row">
+            <div class="field"><label>Endereço</label><input type="text" data-bind="obs.url"></div>
+            <div class="field"><label>Senha do WebSocket</label><input type="password" data-bind="obs.password" autocomplete="off"></div>
+          </div>
+          <button class="btn sm" onclick="obsTest()">Testar conexão</button> <span class="muted" id="obs-result" style="font-size:.88rem"></span>
+        </div>
+        <div class="card">
+          <h3>Sua conta</h3>
+          <div class="row">
+            <div class="field"><label>Senha atual</label><input type="password" id="pw-cur" autocomplete="current-password"></div>
+            <div class="field"><label>Nova senha</label><input type="password" id="pw-new" autocomplete="new-password"></div>
+          </div>
+          <button class="btn sm" onclick="changePw()">Trocar senha</button>
+          <hr>
+          <p class="muted" style="font-size:.9rem">Se alguém pegou o link dos seus overlays, gere links novos. Os antigos param de funcionar.</p>
+          <button class="btn sm danger" onclick="resetOverlayKey()">Gerar novos links de overlay</button>
+          <hr>
+          <button class="btn sm" onclick="logout()">Sair</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Editor de regra -->
+<div class="modal-bg" id="rule-modal">
+  <div class="modal">
+    <div class="modal-head"><h2 style="margin:0" id="rule-title">Regra</h2><button class="btn sm ghost" onclick="closeRule()">✕</button></div>
+    <div class="row">
+      <div class="field" style="flex:3"><label>Nome da regra</label><input type="text" id="r-name"></div>
+      <div class="field" style="flex:0 0 auto;align-self:flex-end"><label class="switch"><input type="checkbox" id="r-enabled"> Ligada</label></div>
+    </div>
+
+    <div class="section-title">Quando</div>
+    <div class="row">
+      <div class="field"><label>Acontecer</label>
+        <select id="r-type" onchange="ruleTypeChanged()">
+          <option value="gift">Receber presente</option>
+          <option value="follow">Novo seguidor</option>
+          <option value="share">Compartilhar a live</option>
+          <option value="likes">A cada X curtidas</option>
+          <option value="command">Comando no chat (ex.: !dança)</option>
+          <option value="keyword">Palavra no chat</option>
+          <option value="chat">Qualquer mensagem no chat</option>
+          <option value="subscribe">Inscrição (assinatura)</option>
+          <option value="join">Alguém entrar na live</option>
+        </select>
+      </div>
+      <div class="field" data-for="gift"><label>Presente (vazio = qualquer um)</label><input type="text" id="r-gift" list="gift-list" placeholder="ex.: Rose, Lion"><datalist id="gift-list"></datalist></div>
+      <div class="field" data-for="gift" style="flex:0 0 140px"><label>Mín. diamantes</label><input type="number" id="r-mindiamonds" min="0"></div>
+      <div class="field" data-for="likes"><label>A cada quantas curtidas</label><input type="number" id="r-likes" min="1"></div>
+      <div class="field" data-for="command"><label>Comando</label><input type="text" id="r-command" placeholder="!dança"></div>
+      <div class="field" data-for="keyword"><label>Palavra</label><input type="text" id="r-keyword"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Espera entre disparos (s)</label><input type="number" id="r-cooldown" min="0"></div>
+      <div class="field"><label>Pontos mínimos de quem dispara</label><input type="number" id="r-minpoints" min="0"></div>
+      <div class="field" style="align-self:flex-end"><label class="switch"><input type="checkbox" id="r-stop"> Parar outras regras depois desta</label></div>
+    </div>
+
+    <div class="section-title">Fazer</div>
+    <div class="row">
+      <div class="field"><label>Som</label><select id="r-sound" class="sound-select"></select></div>
+      <div class="field" style="flex:0 0 160px"><label>Volume</label><input type="range" id="r-volume" min="0" max="1" step="0.05"></div>
+      <div class="field" style="flex:0 0 auto;align-self:flex-end"><button class="btn sm" onclick="FaiscaAudio.unlock();FaiscaAudio.playSound(rSound.value, Number(rVolume.value))">▶</button></div>
+    </div>
+    <div class="field"><label class="switch"><input type="checkbox" id="r-show"> Mostrar alerta na tela</label></div>
+    <div class="field"><label>Texto do alerta</label><input type="text" id="r-text"><div class="hint">Use {nome}, {usuario}, {presente}, {quantidade}, {diamantes}, {mensagem}, {curtidas}, {pontos}, {nivel}.</div></div>
+    <div class="row">
+      <div class="field"><label>Imagem</label><select id="r-image"><option value="gift">Presente (ou foto)</option><option value="avatar">Foto da pessoa</option><option value="none">Nenhuma</option><option value="custom">Link de imagem/GIF…</option></select></div>
+      <div class="field" id="r-image-url-wrap" hidden><label>Link da imagem/GIF</label><input type="url" id="r-image-url" placeholder="https://…"></div>
+      <div class="field" style="flex:0 0 110px"><label>Duração (s)</label><input type="number" id="r-duration" min="1" max="60"></div>
+      <div class="field" style="flex:0 0 auto"><label>Cor</label><input type="color" id="r-color"></div>
+      <div class="field"><label>Animação</label><select id="r-anim"><option value="pop">Pular</option><option value="slide">Deslizar</option><option value="zoom">Zoom</option><option value="shake">Tremer</option><option value="fade">Aparecer</option></select></div>
+    </div>
+    <div class="field"><label>Falar (texto-para-fala)</label><input type="text" id="r-tts" placeholder="Obrigado {nome}!"></div>
+    <div class="row">
+      <div class="field"><label class="switch" style="margin-top:22px"><input type="checkbox" id="r-wheel"> Girar a roleta</label></div>
+      <div class="field"><label>Somar ao timer (s)</label><input type="number" id="r-timer"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>OBS: trocar para a cena</label><input type="text" id="r-obsscene" list="obs-scenes" placeholder="nome da cena"><datalist id="obs-scenes"></datalist></div>
+      <div class="field"><label>OBS: mostrar a fonte (pela duração)</label><input type="text" id="r-obssource" placeholder="nome da fonte"></div>
+    </div>
+    <div class="field"><label>Webhook (avançado)</label><input type="url" id="r-webhook" placeholder="https://… (recebe os dados do evento)"></div>
+
+    <div class="row" style="margin-top:10px">
+      <div class="row tight"><button class="btn primary" onclick="saveRule()">Salvar</button><button class="btn" onclick="saveRule(true)">Salvar e testar</button></div>
+      <div class="row tight" style="justify-content:flex-end"><button class="btn danger" id="r-delete" onclick="deleteRule()">Apagar</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/vendor/obs-ws.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/painel.js"></script>
+</body>
+</html>

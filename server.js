@@ -1,0 +1,800 @@
+// Faísca Live — servidor (site multiusuário)
+// Cada conta tem seu próprio canal: conexão com a live, configurações, pontos, timer e roleta.
+
+import express from 'express';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const CHANNELS_DIR = path.join(DATA_DIR, 'canais');
+const SOUNDS_ROOT = path.join(DATA_DIR, 'sons');
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '0.0.0.0';
+const SITE_EULER_KEY = process.env.EULER_API_KEY || '';      // chave Euler Stream do site (recomendado)
+const IDLE_DISCONNECT_MIN = Number(process.env.IDLE_DISCONNECT_MIN || 15);
+const MAX_SOUND_MB = Number(process.env.MAX_SOUND_MB || 5);
+const MAX_SOUNDS = Number(process.env.MAX_SOUNDS || 40);
+
+fs.mkdirSync(CHANNELS_DIR, { recursive: true });
+fs.mkdirSync(SOUNDS_ROOT, { recursive: true });
+
+const uid = (n = 8) => crypto.randomBytes(n).toString('base64url').slice(0, n + 2);
+const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').trim();
+
+// ---------------------------------------------------------------------------
+// Configuração padrão de um canal
+// ---------------------------------------------------------------------------
+function defaultConfig() {
+  return {
+    username: '',
+    signApiKey: '',
+    tts: {
+      enabled: true, mode: 'all', prefix: '!', template: '{nome} disse: {mensagem}',
+      voice: '', rate: 1, pitch: 1, volume: 1, maxLength: 150, readName: true,
+      skipLinks: true, skipCommands: true, minPoints: 0, cooldownPerUser: 0,
+      blockedWords: [], blockedUsers: [], readEvents: true, onlyFollowers: false
+    },
+    rules: [
+      rule('Novo seguidor', { type: 'follow' }, 'preset:ding', { text: '{nome} começou a seguir!', image: 'avatar', duration: 5, color: '#ff4d6d', animation: 'pop' }),
+      rule('Qualquer presente', { type: 'gift', giftName: '', minDiamonds: 1 }, 'preset:moeda', { text: '{nome} enviou {quantidade}x {presente}!', image: 'gift', duration: 6, color: '#ffb703', animation: 'slide' }, '{nome} enviou {presente}'),
+      rule('Presente grande (100+ diamantes)', { type: 'gift', giftName: '', minDiamonds: 100 }, 'preset:fanfarra', { text: 'UAU! {nome} mandou {presente}!', image: 'gift', duration: 8, color: '#8338ec', animation: 'zoom' }, 'Muito obrigado {nome}!'),
+      rule('Compartilhou a live', { type: 'share' }, 'preset:pop', { text: '{nome} compartilhou a live!', image: 'avatar', duration: 4, color: '#06d6a0', animation: 'slide' }),
+      { ...rule('Comando !roleta', { type: 'command', command: '!roleta' }, '', { show: false }), wheel: true, cooldown: 30, enabled: false }
+    ],
+    goals: [
+      { id: uid(), enabled: true, title: 'Meta de curtidas', type: 'likes', target: 10000, color: '#ff4d6d' },
+      { id: uid(), enabled: true, title: 'Meta de seguidores', type: 'follows', target: 50, color: '#3a86ff' }
+    ],
+    timer: { title: 'Subathon', startMinutes: 60, perDiamond: 5, perFollow: 30, perShare: 10, perSubscribe: 300, per100Likes: 0, maxHours: 24 },
+    wheel: {
+      title: 'Roleta', spinSeconds: 6, announce: true,
+      items: [
+        { label: '10 flexões', color: '#ff4d6d', weight: 1 },
+        { label: 'Cantar uma música', color: '#ffb703', weight: 1 },
+        { label: 'Falar com sotaque', color: '#06d6a0', weight: 1 },
+        { label: 'Nada! 😅', color: '#3a86ff', weight: 1 },
+        { label: 'Dancinha', color: '#8338ec', weight: 1 },
+        { label: 'Imitar alguém do chat', color: '#fb5607', weight: 1 }
+      ]
+    },
+    points: { enabled: true, perChat: 1, perLike: 0.1, perFollow: 50, perShare: 20, perDiamond: 2, perJoin: 0, pointsPerLevel: 100, command: '!pontos' },
+    chat: { maxMessages: 8, showAvatars: true, hideAfterSeconds: 0, showEvents: true, showLevels: true },
+    emojis: { enabled: true, likesHearts: true, maxPerMessage: 6 },
+    obs: { enabled: false, url: 'ws://127.0.0.1:4455', password: '' }
+  };
+}
+
+function rule(name, trigger, sound, overlay = {}, tts = '') {
+  return {
+    id: uid(), enabled: true, name, trigger,
+    sound: { src: sound, volume: 1 },
+    overlay: { show: true, text: '', image: 'avatar', duration: 5, color: '#ff4d6d', animation: 'pop', ...overlay },
+    tts, obsScene: '', obsSource: '', webhook: '', timerAdd: 0, wheel: false, cooldown: 0, minPoints: 0, stop: false
+  };
+}
+
+function deepMerge(base, extra) {
+  if (Array.isArray(base)) return Array.isArray(extra) ? extra : base;
+  if (base && typeof base === 'object') {
+    const out = { ...base };
+    if (extra && typeof extra === 'object') for (const k of Object.keys(extra)) out[k] = k in base ? deepMerge(base[k], extra[k]) : extra[k];
+    return out;
+  }
+  return extra === undefined || extra === null ? base : extra;
+}
+
+function loadJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } }
+function saveJson(file, obj) { const tmp = file + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj)); fs.renameSync(tmp, file); }
+
+// ---------------------------------------------------------------------------
+// Contas
+// ---------------------------------------------------------------------------
+// Índice em memória: login -> id, token -> id, overlayKey -> id
+const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map() };
+for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
+  const acc = loadJson(path.join(CHANNELS_DIR, f), null);
+  if (!acc?.id) continue;
+  index.byLogin.set(acc.login, acc.id);
+  for (const t of acc.tokens || []) index.byToken.set(t, acc.id);
+  index.byOverlay.set(acc.overlayKey, acc.id);
+}
+
+function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
+  return { salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') };
+}
+function checkPassword(pw, acc) {
+  const { hash } = hashPassword(pw, acc.salt);
+  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(acc.hash, 'hex'));
+}
+const accFile = id => path.join(CHANNELS_DIR, id + '.json');
+
+// ---------------------------------------------------------------------------
+// Servidor web
+// ---------------------------------------------------------------------------
+const app = express();
+app.set('trust proxy', 1);
+const server = http.createServer(app);
+const io = new Server(server);
+
+app.use(express.json({ limit: `${MAX_SOUND_MB * 1.5 + 1}mb` }));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+app.use('/sons', express.static(SOUNDS_ROOT, { maxAge: '1h' }));
+
+// Proteção simples contra tentativas de senha em massa
+const attempts = new Map();
+function tooMany(ip) {
+  const now = Date.now();
+  const a = (attempts.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
+  a.push(now); attempts.set(ip, a);
+  return a.length > 20;
+}
+
+// ---------------------------------------------------------------------------
+// Canal (um por conta)
+// ---------------------------------------------------------------------------
+const channels = new Map(); // id -> Channel
+
+class Channel {
+  constructor(acc) {
+    this.id = acc.id;
+    this.acc = acc;
+    this.config = deepMerge(defaultConfig(), acc.config || {});
+    this.points = acc.points || {};
+    this.room = 'c:' + acc.id;
+    this.adminRoom = 'a:' + acc.id;
+    this.connection = null;
+    this.wantConnected = false;
+    this.reconnectTimer = null;
+    this.gifts = [];
+    this.conn = { status: 'desconectado', message: '', username: '' };
+    this.log = [];
+    this.stats = this.emptyStats();
+    this.likeCounters = new Map();
+    this.ruleCooldowns = new Map();
+    this.ttsCooldowns = new Map();
+    this.timer = { running: false, endsAt: 0, remaining: this.config.timer.startMinutes * 60000 };
+    this.wheelQueue = []; this.wheelBusyUntil = 0;
+    this.dirty = false;
+    this.lastActivity = Date.now();
+    this.soundsDir = path.join(SOUNDS_ROOT, acc.overlayKey);
+  }
+
+  emptyStats() { return { viewers: 0, likes: 0, sessionLikes: 0, diamonds: 0, follows: 0, shares: 0, gifts: 0, subscribes: 0, joins: 0, messages: 0, topGifters: {} }; }
+  publicStats() {
+    const top = Object.values(this.stats.topGifters).sort((a, b) => b.diamonds - a.diamonds).slice(0, 10);
+    return { ...this.stats, topGifters: top };
+  }
+  overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return rest; }
+
+  emit(ev, data) { io.to(this.room).emit(ev, data); }
+  emitAdmin(ev, data) { io.to(this.adminRoom).emit(ev, data); }
+
+  save() {
+    this.acc.config = this.config;
+    this.acc.points = this.points;
+    saveJson(accFile(this.id), this.acc);
+    this.dirty = false;
+  }
+
+  addLog(kind, text) {
+    const item = { t: Date.now(), kind, text };
+    this.log.push(item); if (this.log.length > 150) this.log.shift();
+    this.emitAdmin('log', item);
+  }
+
+  setConn(status, message = '') {
+    this.conn = { ...this.conn, status, message };
+    this.emitAdmin('conn', this.conn);
+    this.emit('connStatus', { status });
+    this.addLog('sistema', message || status);
+  }
+
+  // ---------------- Conexão com o TikTok ----------------
+  clearReconnect() { if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; } }
+  scheduleReconnect(seconds, why) {
+    this.clearReconnect();
+    if (!this.wantConnected) return;
+    this.setConn('aguardando', `${why} Tentando de novo em ${seconds}s...`);
+    this.reconnectTimer = setTimeout(() => this.connectLive(), seconds * 1000);
+  }
+
+  async connectLive() {
+    this.clearReconnect();
+    const username = (this.config.username || '').trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?tiktok\.com\/@?/, '').replace(/\/.*$/, '');
+    if (!username) { this.setConn('desconectado', 'Coloque seu @ do TikTok em Configurações.'); return; }
+    this.wantConnected = true;
+    await this.dropConnection();
+
+    const opts = { enableExtendedGiftInfo: true, processInitialData: false };
+    const key = this.config.signApiKey || SITE_EULER_KEY;
+    if (key) opts.signApiKey = key;
+    const conn = new TikTokLiveConnection(username, opts);
+    this.connection = conn;
+    this.conn.username = username;
+    this.setConn('conectando', `Conectando em @${username}...`);
+    this.bindLiveEvents(conn);
+
+    try {
+      await conn.connect();
+      if (this.connection !== conn) return;
+      this.setConn('conectado', `Conectado na live de @${username}!`);
+      try {
+        const g = conn.availableGifts || await conn.fetchAvailableGifts();
+        this.gifts = normalizeGiftList(g);
+        this.emitAdmin('gifts', this.gifts);
+      } catch {}
+    } catch (err) {
+      if (this.connection !== conn) return;
+      const msg = String(err?.message || err);
+      const offline = err?.constructor?.name === 'UserOfflineError' || /offline|not live|isn't live|ended/i.test(msg);
+      if (offline) this.scheduleReconnect(30, `@${username} não está ao vivo agora.`);
+      else if (/rate ?limit|429/i.test(msg)) this.scheduleReconnect(60, 'Limite de conexões atingido.');
+      else if (/room ?id/i.test(msg)) this.scheduleReconnect(30, `Não achei a live de @${username} (você está ao vivo e o @ está certo?).`);
+      else this.scheduleReconnect(25, `Falha ao conectar: ${msg.slice(0, 160).replace(/\.+$/, '')}.`);
+    }
+  }
+
+  async dropConnection() {
+    if (!this.connection) return;
+    const c = this.connection; this.connection = null;
+    try { c.removeAllListeners(); await c.disconnect(); } catch {}
+  }
+
+  async disconnectLive(message = 'Desconectado.') {
+    this.wantConnected = false;
+    this.clearReconnect();
+    await this.dropConnection();
+    this.setConn('desconectado', message);
+  }
+
+  bindLiveEvents(conn) {
+    const on = (ev, fn) => conn.on(ev, d => { if (this.connection === conn) { try { fn(d || {}); } catch (e) { console.error(e); } } });
+    on(WebcastEvent.CHAT, d => this.handleEvent({ type: 'chat', user: normUser(d.user), comment: d.comment || d.content || '' }));
+    on(WebcastEvent.GIFT, d => {
+      const g = d.giftDetails || d.gift || {};
+      const ext = d.extendedGiftInfo || {};
+      const giftType = g.giftType ?? g.type ?? ext.type;
+      if (giftType === 1 && !d.repeatEnd) return; // sequência ainda em andamento
+      const known = this.gifts.find(x => x.id === String(d.giftId));
+      const count = Math.max(1, Number(d.repeatCount || d.comboCount || 1));
+      const diamonds = Number(g.diamondCount ?? ext.diamond_count ?? ext.diamondCount ?? known?.diamonds ?? 0);
+      this.handleEvent({
+        type: 'gift', user: normUser(d.user),
+        gift: {
+          id: String(d.giftId || ''), name: g.giftName || g.name || ext.name || known?.name || 'presente',
+          image: d.giftPictureUrl || pickImage(g.giftImage) || pickImage(g.image) || pickImage(ext.image) || known?.image || '',
+          diamonds, count, total: diamonds * count
+        }
+      });
+    });
+    on(WebcastEvent.FOLLOW, d => this.handleEvent({ type: 'follow', user: normUser(d.user) }));
+    on(WebcastEvent.SHARE, d => this.handleEvent({ type: 'share', user: normUser(d.user) }));
+    on(WebcastEvent.MEMBER, d => this.handleEvent({ type: 'join', user: normUser(d.user) }));
+    on(WebcastEvent.LIKE, d => this.handleEvent({ type: 'like', user: normUser(d.user), likes: { count: Number(d.likeCount ?? d.count ?? 1), total: Number(d.totalLikeCount ?? d.total ?? 0) } }));
+    if (WebcastEvent.SUBSCRIBE) on(WebcastEvent.SUBSCRIBE, d => this.handleEvent({ type: 'subscribe', user: normUser(d.user) }));
+    on(WebcastEvent.ROOM_USER, d => { const v = Number(d.viewerCount ?? d.total ?? 0); if (v) { this.stats.viewers = v; this.emit('stats', this.publicStats()); } });
+    on(WebcastEvent.STREAM_END, () => { this.addLog('sistema', 'A live terminou.'); this.scheduleReconnect(30, 'A live terminou.'); });
+    on(ControlEvent.DISCONNECTED, () => { if (this.wantConnected) this.scheduleReconnect(10, 'A conexão caiu.'); });
+    on(ControlEvent.ERROR, e => this.addLog('erro', String(e?.info || e?.message || e).slice(0, 200)));
+  }
+
+  // ---------------- Pontos ----------------
+  levelOf(points) { return Math.floor(points / Math.max(1, Number(this.config.points.pointsPerLevel) || 100)) + 1; }
+  addPoints(user, amount) {
+    if (!this.config.points.enabled || !user?.uniqueId || !amount) return;
+    const p = this.points[user.uniqueId] || { n: user.nickname, a: user.avatar, p: 0 };
+    const before = this.levelOf(p.p);
+    p.p += amount; p.n = user.nickname || p.n; p.a = user.avatar || p.a;
+    this.points[user.uniqueId] = p;
+    this.dirty = true;
+    const after = this.levelOf(p.p);
+    if (after > before && after > 1) this.emit('levelup', { user, level: after });
+  }
+  topPoints(n = 10) {
+    return Object.entries(this.points)
+      .map(([uniqueId, p]) => ({ uniqueId, nickname: p.n, avatar: p.a, points: Math.floor(p.p), level: this.levelOf(p.p) }))
+      .sort((a, b) => b.points - a.points).slice(0, n);
+  }
+
+  fill(template, ev) {
+    if (!template) return '';
+    const u = ev.user || {};
+    const p = this.points[u.uniqueId]?.p || 0;
+    return String(template)
+      .replaceAll('{nome}', u.nickname || '')
+      .replaceAll('{usuario}', u.uniqueId ? '@' + u.uniqueId : '')
+      .replaceAll('{presente}', ev.gift?.name || '')
+      .replaceAll('{quantidade}', String(ev.gift?.count ?? ''))
+      .replaceAll('{diamantes}', String(ev.gift?.total ?? ''))
+      .replaceAll('{mensagem}', ev.comment || '')
+      .replaceAll('{curtidas}', String(ev.likes?.count ?? ''))
+      .replaceAll('{pontos}', String(Math.floor(p)))
+      .replaceAll('{nivel}', String(this.levelOf(p)));
+  }
+
+  // ---------------- Eventos ----------------
+  handleEvent(ev) {
+    ev.t = Date.now();
+    const u = ev.user, P = this.config.points, T = this.config.timer, S = this.stats;
+    this.lastActivity = Date.now();
+
+    switch (ev.type) {
+      case 'chat': S.messages++; this.addPoints(u, P.perChat); break;
+      case 'gift': {
+        S.gifts += ev.gift.count; S.diamonds += ev.gift.total;
+        const key = u.uniqueId || u.id;
+        const tg = S.topGifters[key] || { uniqueId: u.uniqueId, nickname: u.nickname, avatar: u.avatar, diamonds: 0 };
+        tg.diamonds += ev.gift.total; tg.nickname = u.nickname; tg.avatar = u.avatar || tg.avatar;
+        S.topGifters[key] = tg;
+        this.addPoints(u, P.perDiamond * ev.gift.total);
+        this.timerAdd(T.perDiamond * ev.gift.total, `${u.nickname}: ${ev.gift.count}x ${ev.gift.name}`);
+        break;
+      }
+      case 'follow': S.follows++; this.addPoints(u, P.perFollow); this.timerAdd(T.perFollow, `${u.nickname} seguiu`); break;
+      case 'share': S.shares++; this.addPoints(u, P.perShare); this.timerAdd(T.perShare, `${u.nickname} compartilhou`); break;
+      case 'subscribe': S.subscribes++; this.timerAdd(T.perSubscribe, `${u.nickname} se inscreveu`); break;
+      case 'join': S.joins++; this.addPoints(u, P.perJoin); break;
+      case 'like': {
+        S.sessionLikes += ev.likes.count;
+        S.likes = ev.likes.total ? Math.max(S.likes, ev.likes.total) : S.likes + ev.likes.count;
+        this.addPoints(u, P.perLike * ev.likes.count);
+        if (Number(T.per100Likes)) this.timerAdd(Number(T.per100Likes) * ev.likes.count / 100, null);
+        break;
+      }
+    }
+
+    this.emitAdmin(ev.type === 'like' || ev.type === 'join' ? 'eventLight' : 'event', ev);
+
+    const C = this.config;
+    if (ev.type === 'chat') {
+      this.emit('chat', { user: u, comment: ev.comment, t: ev.t, level: C.points.enabled ? this.levelOf(this.points[u.uniqueId]?.p || 0) : 0 });
+      if (C.emojis.enabled) {
+        const emojis = (ev.comment.match(/\p{Extended_Pictographic}/gu) || []).slice(0, C.emojis.maxPerMessage);
+        if (emojis.length) this.emit('emojis', { emojis });
+      }
+      this.chatCommands(ev);
+      this.maybeSpeakChat(ev);
+    } else if (C.chat.showEvents && ['gift', 'follow', 'share', 'subscribe'].includes(ev.type)) {
+      const txt = { gift: `enviou ${ev.gift?.count}x ${ev.gift?.name}`, follow: 'começou a seguir', share: 'compartilhou a live', subscribe: 'se inscreveu' }[ev.type];
+      this.emit('chat', { user: u, comment: txt, t: ev.t, system: true, image: ev.gift?.image || '' });
+    }
+    if (ev.type === 'like' && C.emojis.enabled && C.emojis.likesHearts) this.emit('emojis', { emojis: Array(Math.min(4, ev.likes.count)).fill('❤️') });
+
+    this.runRules(ev);
+    this.emit('stats', this.publicStats());
+  }
+
+  chatCommands(ev) {
+    const text = ev.comment.trim().toLowerCase();
+    const cmd = (this.config.points.command || '!pontos').toLowerCase();
+    if (this.config.points.enabled && text === cmd) {
+      const pts = Math.floor(this.points[ev.user.uniqueId]?.p || 0);
+      const msg = `${ev.user.nickname} tem ${pts} pontos (nível ${this.levelOf(pts)})`;
+      this.emit('alert', { id: uid(), show: true, text: msg, image: ev.user.avatar, duration: 4, color: '#3a86ff', animation: 'pop', sound: null, tts: '' });
+      this.addLog('pontos', msg);
+    }
+  }
+
+  maybeSpeakChat(ev) {
+    const T = this.config.tts, u = ev.user;
+    if (!T.enabled || T.mode === 'off') return;
+    let msg = ev.comment.trim();
+    if (!msg) return;
+    if ((T.blockedUsers || []).map(s => s.toLowerCase().replace('@', '')).includes((u.uniqueId || '').toLowerCase())) return;
+    if (T.mode === 'prefix') { if (!msg.startsWith(T.prefix)) return; msg = msg.slice(T.prefix.length).trim(); }
+    else if (T.skipCommands && msg.startsWith('!')) return;
+    if (T.onlyFollowers && !u.isFollower) return;
+    if (T.minPoints > 0 && (this.points[u.uniqueId]?.p || 0) < T.minPoints) return;
+    if (T.cooldownPerUser > 0) {
+      const last = this.ttsCooldowns.get(u.uniqueId) || 0;
+      if (Date.now() - last < T.cooldownPerUser * 1000) return;
+      this.ttsCooldowns.set(u.uniqueId, Date.now());
+    }
+    if (T.skipLinks) msg = msg.replace(/https?:\/\/\S+|\b\S+\.(com|net|br|io|gg|ly)\b\S*/gi, 'link');
+    const lower = msg.toLowerCase();
+    if ((T.blockedWords || []).some(w => w && lower.includes(w.toLowerCase()))) return;
+    msg = noEmoji(msg);
+    if (!msg) return;
+    if (msg.length > T.maxLength) msg = msg.slice(0, T.maxLength);
+    this.emit('speak', { text: T.readName ? this.fill(T.template, { ...ev, comment: msg }) : msg, source: 'chat' });
+  }
+
+  ruleMatches(r, ev) {
+    const tr = r.trigger || {};
+    switch (tr.type) {
+      case 'gift': {
+        if (ev.type !== 'gift') return false;
+        if (tr.giftName) {
+          const names = tr.giftName.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+          if (!names.includes(ev.gift.name.toLowerCase()) && !names.includes(ev.gift.id)) return false;
+        }
+        return ev.gift.total >= (Number(tr.minDiamonds) || 0);
+      }
+      case 'follow': case 'share': case 'subscribe': case 'join': case 'chat': return ev.type === tr.type;
+      case 'command': {
+        if (ev.type !== 'chat') return false;
+        const c = (tr.command || '').trim().toLowerCase();
+        return !!c && ev.comment.trim().toLowerCase().split(/\s+/)[0] === c;
+      }
+      case 'keyword': {
+        const k = (tr.keyword || '').trim().toLowerCase();
+        return ev.type === 'chat' && !!k && ev.comment.toLowerCase().includes(k);
+      }
+      case 'likes': {
+        if (ev.type !== 'like') return false;
+        const every = Math.max(1, Number(tr.likesEvery) || 100);
+        const acc = (this.likeCounters.get(r.id) || 0) + ev.likes.count;
+        if (acc >= every) { this.likeCounters.set(r.id, acc % every); return true; }
+        this.likeCounters.set(r.id, acc); return false;
+      }
+      default: return false;
+    }
+  }
+
+  runRules(ev) {
+    for (const r of this.config.rules) {
+      if (!r.enabled || !this.ruleMatches(r, ev)) continue;
+      if (r.minPoints && (this.points[ev.user?.uniqueId]?.p || 0) < r.minPoints) continue;
+      const cd = Number(r.cooldown) || 0;
+      if (cd > 0) {
+        if (Date.now() - (this.ruleCooldowns.get(r.id) || 0) < cd * 1000) continue;
+        this.ruleCooldowns.set(r.id, Date.now());
+      }
+      this.executeRule(r, ev);
+      if (r.stop) break;
+    }
+  }
+
+  executeRule(r, ev) {
+    const o = r.overlay || {};
+    const image = o.image === 'gift' ? (ev.gift?.image || ev.user?.avatar) : o.image === 'avatar' ? ev.user?.avatar : (o.image === 'none' ? '' : o.image);
+    const alert = {
+      id: uid(), rule: r.name, show: !!o.show, text: this.fill(o.text, ev), image: image || '',
+      imageKind: ['gift', 'avatar'].includes(o.image) ? (o.image === 'gift' && ev.gift?.image ? 'gift' : 'avatar') : 'custom',
+      duration: Number(o.duration) || 5, color: o.color || '#ff4d6d', animation: o.animation || 'pop',
+      sound: r.sound?.src ? { src: r.sound.src, volume: Number(r.sound.volume ?? 1) } : null,
+      tts: this.config.tts.readEvents ? noEmoji(this.fill(r.tts, ev)) : ''
+    };
+    if (alert.show || alert.sound || alert.tts) this.emit('alert', alert);
+    this.addLog('regra', `"${r.name}" disparada por ${ev.user?.nickname || 'alguém'}`);
+    // Ações no OBS rodam no navegador do streamer (o painel fala com o OBS do PC dele)
+    if (r.obsScene || r.obsSource) this.emitAdmin('obsAction', { scene: r.obsScene, source: r.obsSource, seconds: Number(o.duration) || 5 });
+    if (r.webhook) callWebhook(this, r.webhook, r, ev);
+    if (Number(r.timerAdd)) this.timerAdd(Number(r.timerAdd), `regra ${r.name}`);
+    if (r.wheel) this.spinWheel(ev.user);
+  }
+
+  // ---------------- Timer ----------------
+  timerState() {
+    const remaining = this.timer.running ? Math.max(0, this.timer.endsAt - Date.now()) : this.timer.remaining;
+    return { running: this.timer.running, remaining, title: this.config.timer.title, serverNow: Date.now() };
+  }
+  timerEmit() { this.emit('timer', this.timerState()); }
+  timerAdd(seconds, reason) {
+    seconds = Number(seconds) || 0;
+    if (!seconds) return;
+    const max = (Number(this.config.timer.maxHours) || 24) * 3600000;
+    const next = Math.min(max, Math.max(0, this.timerState().remaining + seconds * 1000));
+    if (this.timer.running) this.timer.endsAt = Date.now() + next; else this.timer.remaining = next;
+    this.timerEmit();
+    if (reason) this.emit('timerAdded', { seconds: Math.round(seconds), reason });
+  }
+  timerAction(a, seconds) {
+    const t = this.timer;
+    if (a === 'start' && !t.running && t.remaining > 0) { t.running = true; t.endsAt = Date.now() + t.remaining; }
+    if (a === 'pause' && t.running) { t.remaining = Math.max(0, t.endsAt - Date.now()); t.running = false; }
+    if (a === 'reset') { t.running = false; t.remaining = this.config.timer.startMinutes * 60000; }
+    if (a === 'add') this.timerAdd(seconds, 'manual');
+    this.timerEmit();
+  }
+  tick() {
+    if (this.timer.running && Date.now() >= this.timer.endsAt) {
+      this.timer.running = false; this.timer.remaining = 0; this.timerEmit();
+      this.addLog('timer', 'O timer chegou a zero!');
+      this.emit('alert', { id: uid(), show: true, text: '⏰ O tempo acabou!', image: '', duration: 6, color: '#ff006e', animation: 'zoom', sound: { src: 'preset:sirene', volume: 1 }, tts: '' });
+    }
+  }
+
+  // ---------------- Roleta ----------------
+  spinWheel(user) {
+    const items = this.config.wheel.items.filter(i => i.label);
+    if (!items.length) return;
+    const total = items.reduce((s, i) => s + Math.max(0, Number(i.weight) || 1), 0);
+    let r = Math.random() * total, idx = 0;
+    for (; idx < items.length; idx++) { r -= Math.max(0, Number(items[idx].weight) || 1); if (r <= 0) break; }
+    idx = Math.min(idx, items.length - 1);
+    if (this.wheelQueue.length > 20) return;
+    this.wheelQueue.push({ id: uid(), items, resultIndex: idx, user: user || null, spinSeconds: Number(this.config.wheel.spinSeconds) || 6, title: this.config.wheel.title });
+    this.pumpWheel();
+  }
+  pumpWheel() {
+    if (Date.now() < this.wheelBusyUntil || !this.wheelQueue.length) return;
+    const spin = this.wheelQueue.shift();
+    const total = (spin.spinSeconds + 4) * 1000;
+    this.wheelBusyUntil = Date.now() + total;
+    this.emit('wheel', spin);
+    const label = spin.items[spin.resultIndex].label;
+    this.addLog('roleta', `Roleta${spin.user ? ' de ' + spin.user.nickname : ''}: ${label}`);
+    setTimeout(() => { if (this.config.wheel.announce) this.emit('speak', { text: `Roleta: ${noEmoji(label)}`, source: 'wheel' }); }, spin.spinSeconds * 1000 + 300);
+    setTimeout(() => this.pumpWheel(), total + 50);
+  }
+
+  // ---------------- Simulador ----------------
+  simulate(body = {}) {
+    const user = fakeUser(body.name);
+    switch (body.type) {
+      case 'chat': return this.handleEvent({ type: 'chat', user, comment: String(body.comment || 'Oi, tudo bem? 😄🔥').slice(0, 300) });
+      case 'gift': {
+        const pool = this.gifts.length ? this.gifts : FAKE_GIFTS;
+        const g = (body.giftName && pool.find(x => x.name.toLowerCase() === String(body.giftName).toLowerCase())) || FAKE_GIFTS[Math.floor(Math.random() * 5)];
+        const count = Math.min(999, Math.max(1, Number(body.count) || 1));
+        return this.handleEvent({ type: 'gift', user, gift: { id: g.id, name: g.name, image: g.image || '/img/presente.svg', diamonds: g.diamonds, count, total: g.diamonds * count } });
+      }
+      case 'like': return this.handleEvent({ type: 'like', user, likes: { count: Math.min(500, Number(body.count) || 15), total: 0 } });
+      case 'follow': case 'share': case 'subscribe': case 'join': return this.handleEvent({ type: body.type, user });
+    }
+  }
+
+  testRule(id) {
+    const r = this.config.rules.find(x => x.id === id);
+    if (!r) return false;
+    const g = FAKE_GIFTS[2];
+    this.executeRule(r, { type: r.trigger.type, user: fakeUser('Teste'), comment: r.trigger.command || 'mensagem de teste', gift: { ...g, image: '/img/presente.svg', count: 3, total: g.diamonds * 3 }, likes: { count: 100 } });
+    return true;
+  }
+
+  listSounds() {
+    try { return fs.readdirSync(this.soundsDir).filter(f => /\.(mp3|wav|ogg|m4a|webm)$/i.test(f)); } catch { return []; }
+  }
+}
+
+function getChannel(id) {
+  if (channels.has(id)) return channels.get(id);
+  const acc = loadJson(accFile(id), null);
+  if (!acc) return null;
+  const ch = new Channel(acc);
+  channels.set(id, ch);
+  return ch;
+}
+
+// Salvar, ticks e desligar canais parados
+setInterval(() => { for (const ch of channels.values()) ch.tick(); }, 500);
+setInterval(() => {
+  for (const ch of channels.values()) {
+    if (ch.dirty) ch.save();
+    ch.emit('pointsTop', ch.topPoints(10));
+    const listeners = io.sockets.adapter.rooms.get(ch.room)?.size || 0;
+    if (listeners) ch.lastActivity = Date.now();
+    if (!listeners && Date.now() - ch.lastActivity > IDLE_DISCONNECT_MIN * 60000) {
+      if (ch.wantConnected) ch.disconnectLive('Desconectado por inatividade (nenhum painel ou overlay aberto).');
+      if (!ch.wantConnected && !ch.timer.running) { if (ch.dirty) ch.save(); channels.delete(ch.id); }
+    }
+  }
+}, 5000);
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+function pickImage(img) {
+  if (!img) return '';
+  if (typeof img === 'string') return img;
+  return img.urlList?.[0] || img.url_list?.[0] || img.url?.[0] || img.urls?.[0] || '';
+}
+function normalizeGiftList(raw) {
+  const list = Array.isArray(raw) ? raw : (raw?.gifts || raw?.giftList || []);
+  return list.map(g => ({ id: String(g.id ?? g.giftId ?? ''), name: g.name || g.giftName || '', diamonds: g.diamondCount ?? g.diamond_count ?? 0, image: pickImage(g.image) || pickImage(g.icon) || '' }))
+    .filter(g => g.name).sort((a, b) => a.diamonds - b.diamonds);
+}
+function normUser(u = {}) {
+  const uniqueId = u.uniqueId || u.displayId || u.unique_id || '';
+  return {
+    id: String(u.userId || u.id || uniqueId), uniqueId,
+    nickname: u.nickname || uniqueId || 'alguém',
+    avatar: u.profilePicture?.urls?.[0] || pickImage(u.avatarThumb) || pickImage(u.avatarMedium) || '',
+    isFollower: (u.followRole ?? u.followInfo?.followStatus ?? 0) > 0
+  };
+}
+const FAKE_NAMES = ['Ana', 'Lucas', 'Bia', 'Pedro', 'Julia', 'Gabriel', 'Lara', 'Rafa', 'Duda', 'Caio'];
+const FAKE_GIFTS = [
+  { id: '5655', name: 'Rose', diamonds: 1 }, { id: '5269', name: 'TikTok', diamonds: 1 },
+  { id: '5487', name: 'Finger Heart', diamonds: 5 }, { id: '6064', name: 'GG', diamonds: 1 },
+  { id: '5879', name: 'Doughnut', diamonds: 30 }, { id: '6267', name: 'Corgi', diamonds: 299 },
+  { id: '6369', name: 'Lion', diamonds: 29999 }, { id: '7934', name: 'Universe', diamonds: 34999 }
+];
+function fakeUser(name) {
+  const n = String(name || FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)]).slice(0, 30);
+  const id = n.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 90 + 10);
+  return { id, uniqueId: id, nickname: n, avatar: `/img/avatar.svg?n=${encodeURIComponent(n)}`, isFollower: true };
+}
+
+// Webhook: só endereços públicos (evita acesso à rede interna do servidor)
+function isPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  const l = ip.toLowerCase();
+  return l === '::1' || l.startsWith('fc') || l.startsWith('fd') || l.startsWith('fe80') || l.startsWith('::ffff:');
+}
+async function callWebhook(ch, url, r, ev) {
+  try {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol)) throw new Error('use http ou https');
+    const { address } = await dns.lookup(u.hostname);
+    if (isPrivateIp(address)) throw new Error('endereço não permitido');
+    const res = await fetch(u, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ regra: r.name, evento: ev.type, usuario: ev.user, presente: ev.gift || null, mensagem: ev.comment || null }) });
+    ch.addLog('acao', `Webhook chamado (${res.status})`);
+  } catch (e) { ch.addLog('erro', `Webhook: ${e.message}`); }
+}
+
+// ---------------------------------------------------------------------------
+// API: contas
+// ---------------------------------------------------------------------------
+const LOGIN_RE = /^[a-z0-9._-]{3,30}$/;
+app.post('/api/register', (req, res) => {
+  if (tooMany(req.ip)) return res.status(429).json({ error: 'Muitas tentativas. Espere alguns minutos.' });
+  const login = String(req.body?.login || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
+  const tiktok = String(req.body?.tiktok || '').trim().replace(/^@/, '').slice(0, 40);
+  if (!LOGIN_RE.test(login)) return res.status(400).json({ error: 'O usuário deve ter de 3 a 30 letras, números, ponto, traço ou _.' });
+  if (password.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
+  if (index.byLogin.has(login)) return res.status(409).json({ error: 'Esse usuário já existe.' });
+  const id = uid(12), token = uid(24), overlayKey = uid(12);
+  const { salt, hash } = hashPassword(password);
+  const config = defaultConfig(); config.username = tiktok;
+  const acc = { id, login, salt, hash, tokens: [token], overlayKey, created: Date.now(), config, points: {} };
+  saveJson(accFile(id), acc);
+  index.byLogin.set(login, id); index.byToken.set(token, id); index.byOverlay.set(overlayKey, id);
+  res.json({ token });
+});
+app.post('/api/login', (req, res) => {
+  if (tooMany(req.ip)) return res.status(429).json({ error: 'Muitas tentativas. Espere alguns minutos.' });
+  const login = String(req.body?.login || '').trim().toLowerCase();
+  const id = index.byLogin.get(login);
+  const ch = id && getChannel(id);
+  if (!ch || !checkPassword(String(req.body?.password || ''), ch.acc)) return res.status(401).json({ error: 'Usuário ou senha incorretos.' });
+  const token = uid(24);
+  ch.acc.tokens = [...(ch.acc.tokens || []).slice(-4), token];
+  index.byToken.set(token, id);
+  ch.save();
+  res.json({ token });
+});
+
+// Autenticação das rotas do painel
+function auth(req, res, next) {
+  const token = req.get('x-token') || '';
+  const id = index.byToken.get(token);
+  const ch = id && getChannel(id);
+  if (!ch || !(ch.acc.tokens || []).includes(token)) return res.status(401).json({ error: 'Sessão expirada. Entre de novo.' });
+  req.ch = ch; req.token = token;
+  next();
+}
+
+app.post('/api/logout', auth, (req, res) => {
+  req.ch.acc.tokens = req.ch.acc.tokens.filter(t => t !== req.token);
+  index.byToken.delete(req.token); req.ch.save();
+  res.json({ ok: true });
+});
+app.post('/api/password', auth, (req, res) => {
+  const { current, next } = req.body || {};
+  if (!checkPassword(String(current || ''), req.ch.acc)) return res.status(401).json({ error: 'Senha atual incorreta.' });
+  if (String(next || '').length < 6) return res.status(400).json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' });
+  Object.assign(req.ch.acc, hashPassword(String(next)));
+  for (const t of req.ch.acc.tokens) if (t !== req.token) index.byToken.delete(t);
+  req.ch.acc.tokens = [req.token];
+  req.ch.save();
+  res.json({ ok: true });
+});
+app.post('/api/overlay-key/reset', auth, (req, res) => {
+  const ch = req.ch, old = ch.acc.overlayKey, key = uid(12);
+  index.byOverlay.delete(old); index.byOverlay.set(key, ch.id);
+  const oldDir = ch.soundsDir; ch.acc.overlayKey = key; ch.soundsDir = path.join(SOUNDS_ROOT, key);
+  if (fs.existsSync(oldDir)) fs.renameSync(oldDir, ch.soundsDir);
+  ch.save();
+  io.in(ch.room).fetchSockets().then(ss => ss.forEach(s => { if (!s.data.admin) s.disconnect(true); }));
+  res.json({ overlayKey: key });
+});
+
+// ---------------------------------------------------------------------------
+// API: painel
+// ---------------------------------------------------------------------------
+app.get('/api/me', auth, (req, res) => {
+  const ch = req.ch;
+  res.json({ login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.gifts.length ? ch.gifts : FAKE_GIFTS, pointsTop: ch.topPoints(10), sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
+});
+app.post('/api/config', auth, (req, res) => {
+  const ch = req.ch, prevUser = ch.config.username;
+  const body = JSON.stringify(req.body || {});
+  if (body.length > 300000) return res.status(413).json({ error: 'Configuração grande demais.' });
+  ch.config = deepMerge(defaultConfig(), req.body || {});
+  ch.config.rules = (ch.config.rules || []).slice(0, 100);
+  ch.save();
+  ch.emit('config', ch.overlayConfig());
+  ch.emitAdmin('config', ch.config);
+  if (prevUser !== ch.config.username && ch.wantConnected) ch.connectLive();
+  res.json({ ok: true });
+});
+app.post('/api/connect', auth, (req, res) => { req.ch.connectLive(); res.json({ ok: true }); });
+app.post('/api/disconnect', auth, async (req, res) => { await req.ch.disconnectLive(); res.json({ ok: true }); });
+app.post('/api/simulate', auth, (req, res) => { req.ch.simulate(req.body); res.json({ ok: true }); });
+app.post('/api/rule/test', auth, (req, res) => res.json({ ok: req.ch.testRule(req.body?.id) }));
+app.post('/api/stats/reset', auth, (req, res) => { const ch = req.ch; ch.stats = ch.emptyStats(); ch.likeCounters.clear(); ch.emit('stats', ch.publicStats()); res.json({ ok: true }); });
+app.post('/api/timer/:action', auth, (req, res) => { req.ch.timerAction(req.params.action, Number(req.body?.seconds) || 0); res.json(req.ch.timerState()); });
+app.post('/api/wheel/spin', auth, (req, res) => { req.ch.spinWheel(null); res.json({ ok: true }); });
+app.post('/api/speak', auth, (req, res) => { req.ch.emit('speak', { text: String(req.body?.text || '').slice(0, 300), source: 'manual' }); res.json({ ok: true }); });
+app.post('/api/alert', auth, (req, res) => {
+  const b = req.body || {};
+  req.ch.emit('alert', { id: uid(), show: true, text: String(b.text || '').slice(0, 200), image: '', duration: 5, color: b.color || '#ff4d6d', animation: 'pop', sound: b.sound ? { src: b.sound, volume: 1 } : null, tts: '' });
+  res.json({ ok: true });
+});
+app.get('/api/points', auth, (req, res) => res.json(req.ch.topPoints(300)));
+app.post('/api/points/reset', auth, (req, res) => { req.ch.points = {}; req.ch.dirty = true; req.ch.emit('pointsTop', []); res.json({ ok: true }); });
+app.post('/api/points/set', auth, (req, res) => {
+  const { uniqueId, points } = req.body || {};
+  const p = req.ch.points[uniqueId];
+  if (p) { p.p = Math.max(0, Number(points) || 0); req.ch.dirty = true; }
+  res.json({ ok: true });
+});
+app.post('/api/sounds', auth, (req, res) => {
+  const ch = req.ch, { name, data } = req.body || {};
+  if (!name || !data) return res.status(400).json({ error: 'Arquivo inválido.' });
+  const safe = path.basename(String(name)).replace(/[^\w.\- ]+/g, '_').slice(0, 80);
+  if (!/\.(mp3|wav|ogg|m4a|webm)$/i.test(safe)) return res.status(400).json({ error: 'Use mp3, wav, ogg, m4a ou webm.' });
+  const buf = Buffer.from(String(data).split(',').pop(), 'base64');
+  if (buf.length > MAX_SOUND_MB * 1024 * 1024) return res.status(413).json({ error: `O som pode ter no máximo ${MAX_SOUND_MB} MB.` });
+  if (ch.listSounds().length >= MAX_SOUNDS) return res.status(400).json({ error: `Limite de ${MAX_SOUNDS} sons atingido.` });
+  fs.mkdirSync(ch.soundsDir, { recursive: true });
+  fs.writeFileSync(path.join(ch.soundsDir, safe), buf);
+  res.json({ ok: true, file: safe, sounds: ch.listSounds() });
+});
+app.delete('/api/sounds/:name', auth, (req, res) => {
+  const f = path.join(req.ch.soundsDir, path.basename(req.params.name));
+  if (fs.existsSync(f)) fs.unlinkSync(f);
+  res.json({ ok: true, sounds: req.ch.listSounds() });
+});
+
+app.get('/healthz', (_req, res) => res.json({ ok: true, canais: channels.size }));
+
+// ---------------------------------------------------------------------------
+// Socket.IO: painel (token) e overlays (chave do overlay)
+// ---------------------------------------------------------------------------
+io.on('connection', socket => {
+  const { token, overlay } = socket.handshake.auth || {};
+  let ch = null;
+  if (token) {
+    const id = index.byToken.get(token);
+    ch = id && getChannel(id);
+    if (!ch || !ch.acc.tokens.includes(token)) { socket.emit('authError'); return socket.disconnect(true); }
+    socket.data.admin = true;
+    socket.join(ch.adminRoom);
+  } else if (overlay) {
+    const id = index.byOverlay.get(String(overlay));
+    ch = id && getChannel(id);
+    if (!ch) { socket.emit('authError'); return socket.disconnect(true); }
+  } else return socket.disconnect(true);
+
+  socket.join(ch.room);
+  ch.lastActivity = Date.now();
+  socket.emit('config', socket.data.admin ? ch.config : ch.overlayConfig());
+  socket.emit('stats', ch.publicStats());
+  socket.emit('timer', ch.timerState());
+  socket.emit('pointsTop', ch.topPoints(10));
+  socket.emit('connStatus', { status: ch.conn.status });
+  if (socket.data.admin) socket.emit('conn', ch.conn);
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`\n  ⚡ Faísca Live no ar: http://localhost:${PORT}\n`);
+  if (!SITE_EULER_KEY) console.log('  Dica: defina EULER_API_KEY para evitar limites de conexão com muitos usuários.\n');
+});
+
+// Salva tudo ao desligar
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { for (const ch of channels.values()) if (ch.dirty) ch.save(); process.exit(0); });

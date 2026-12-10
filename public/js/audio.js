@@ -1,0 +1,142 @@
+// Motor de áudio do Faísca Live: sons prontos (sintetizados), sons enviados e texto-para-fala.
+(function () {
+  let ctx = null;
+  const getCtx = () => {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+
+  function tone(c, out, { type = 'sine', freq = 440, to = null, start = 0, dur = 0.2, vol = 0.5, attack = 0.005 }) {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    const t0 = c.currentTime + start;
+    o.frequency.setValueAtTime(freq, t0);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(out);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function noise(c, out, { start = 0, dur = 0.3, vol = 0.3, filter = 2000 }) {
+    const len = Math.floor(c.sampleRate * dur);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const s = c.createBufferSource(); s.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = filter; f.Q.value = 0.8;
+    const g = c.createGain(); g.gain.value = vol;
+    s.connect(f).connect(g).connect(out);
+    s.start(c.currentTime + start);
+  }
+
+  // Sons prontos: [nome, rótulo, duração em s, função]
+  const PRESETS = {
+    ding:     ['Ding', 0.9, (c, o) => { tone(c, o, { freq: 1318, dur: 0.8, vol: 0.4 }); tone(c, o, { freq: 1976, dur: 0.6, vol: 0.15 }); }],
+    moeda:    ['Moeda', 0.5, (c, o) => { tone(c, o, { type: 'square', freq: 988, dur: 0.08, vol: 0.18 }); tone(c, o, { type: 'square', freq: 1319, start: 0.08, dur: 0.4, vol: 0.18 }); }],
+    fanfarra: ['Fanfarra', 1.6, (c, o) => { [[523, 0], [659, .14], [784, .28], [1047, .42]].forEach(([f, s]) => tone(c, o, { type: 'sawtooth', freq: f, start: s, dur: s === .42 ? 1.1 : 0.16, vol: 0.14 })); tone(c, o, { type: 'triangle', freq: 523, start: .42, dur: 1.1, vol: 0.2 }); }],
+    pop:      ['Pop', 0.25, (c, o) => tone(c, o, { freq: 300, to: 900, dur: 0.12, vol: 0.5 })],
+    sirene:   ['Sirene', 1.6, (c, o) => { for (let i = 0; i < 4; i++) tone(c, o, { type: 'sawtooth', freq: 600, to: 1100, start: i * 0.4, dur: 0.38, vol: 0.12 }); }],
+    tambor:   ['Rufar de tambor', 1.4, (c, o) => { for (let i = 0; i < 18; i++) noise(c, o, { start: i * 0.06, dur: 0.08, vol: 0.25 + i * 0.02, filter: 900 }); tone(c, o, { freq: 120, to: 50, start: 1.1, dur: 0.3, vol: 0.7 }); noise(c, o, { start: 1.1, dur: 0.4, vol: 0.5, filter: 5000 }); }],
+    laser:    ['Laser', 0.4, (c, o) => tone(c, o, { type: 'square', freq: 1800, to: 200, dur: 0.35, vol: 0.15 })],
+    aplausos: ['Aplausos', 2.0, (c, o) => { for (let i = 0; i < 60; i++) noise(c, o, { start: Math.random() * 1.8, dur: 0.05, vol: 0.25, filter: 1500 + Math.random() * 2500 }); }],
+    sino:     ['Sino', 1.5, (c, o) => { [880, 1760, 2640].forEach((f, i) => tone(c, o, { freq: f, dur: 1.4 - i * 0.3, vol: 0.25 / (i + 1) })); }],
+    erro:     ['Buzina de erro', 0.8, (c, o) => { tone(c, o, { type: 'sawtooth', freq: 180, dur: 0.35, vol: 0.2 }); tone(c, o, { type: 'sawtooth', freq: 140, start: 0.35, dur: 0.4, vol: 0.2 }); }],
+    subida:   ['Subida de nível', 1.0, (c, o) => { [523, 659, 784, 988, 1175, 1568].forEach((f, i) => tone(c, o, { type: 'triangle', freq: f, start: i * 0.08, dur: 0.2, vol: 0.25 })); }],
+    coracao:  ['Batida de coração', 1.2, (c, o) => { [0, 0.18, 0.7, 0.88].forEach(s => tone(c, o, { freq: 90, to: 50, start: s, dur: 0.15, vol: 0.8 })); }]
+  };
+
+  let master = 0.8;
+  let soundBase = ''; // pasta dos sons enviados (/sons/<chave>/)
+
+  function playPreset(name, vol) {
+    const p = PRESETS[name];
+    if (!p) return Promise.resolve();
+    const c = getCtx();
+    const g = c.createGain(); g.gain.value = master * vol; g.connect(c.destination);
+    p[2](c, g);
+    return new Promise(r => setTimeout(r, p[1] * 1000 + 100));
+  }
+
+  function playUrl(url, vol) {
+    return new Promise(resolve => {
+      const a = new Audio(url);
+      a.volume = Math.max(0, Math.min(1, master * vol));
+      let done = false;
+      const end = () => { if (!done) { done = true; resolve(); } };
+      a.onended = end; a.onerror = end;
+      setTimeout(end, 30000);
+      a.play().catch(end);
+    });
+  }
+
+  function playSound(src, vol = 1) {
+    if (!src) return Promise.resolve();
+    if (src.startsWith('preset:')) return playPreset(src.slice(7), vol);
+    if (src.startsWith('file:')) return playUrl(soundBase + encodeURIComponent(src.slice(5)), vol);
+    if (/^https?:\/\//.test(src)) return playUrl(src, vol);
+    return Promise.resolve();
+  }
+
+  // ---- Texto-para-fala ----
+  let ttsCfg = { voice: '', rate: 1, pitch: 1, volume: 1 };
+  const synth = window.speechSynthesis;
+  function voices() { return synth ? synth.getVoices() : []; }
+  function pickVoice() {
+    const vs = voices();
+    return vs.find(v => v.voiceURI === ttsCfg.voice || v.name === ttsCfg.voice)
+      || vs.find(v => /pt[-_]BR/i.test(v.lang) && /google|natural|online/i.test(v.name))
+      || vs.find(v => /pt[-_]BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null;
+  }
+  function speak(text) {
+    if (!synth || !text) return Promise.resolve();
+    return new Promise(resolve => {
+      const u = new SpeechSynthesisUtterance(text);
+      const v = pickVoice();
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'pt-BR';
+      u.rate = Number(ttsCfg.rate) || 1; u.pitch = Number(ttsCfg.pitch) || 1;
+      u.volume = Math.max(0, Math.min(1, (Number(ttsCfg.volume) || 1) * master));
+      let done = false;
+      const end = () => { if (!done) { done = true; resolve(); } };
+      u.onend = end; u.onerror = end;
+      setTimeout(end, 4000 + text.length * 150); // proteção caso o navegador trave
+      synth.speak(u);
+    });
+  }
+  function skip() { if (synth) synth.cancel(); }
+
+  // ---- Fila: um som/fala de cada vez ----
+  const queue = [];
+  let busy = false;
+  let maxQueue = 30;
+  function enqueue(task) {
+    if (queue.length >= maxQueue) queue.shift();
+    queue.push(task);
+    pump();
+  }
+  async function pump() {
+    if (busy) return;
+    busy = true;
+    while (queue.length) {
+      const t = queue.shift();
+      try { await t(); } catch (e) { console.warn(e); }
+    }
+    busy = false;
+  }
+  function clear() { queue.length = 0; skip(); }
+
+  window.FaiscaAudio = {
+    PRESETS,
+    unlock: () => { getCtx(); if (synth) { const u = new SpeechSynthesisUtterance(''); synth.speak(u); } },
+    get unlocked() { return !!ctx && ctx.state === 'running'; },
+    setMaster: v => { master = Number(v); },
+    setSoundBase: b => { soundBase = b; },
+    setTts: cfg => { ttsCfg = { ...ttsCfg, ...cfg }; },
+    voices, playSound, speak, enqueue, clear, skip,
+    queueLength: () => queue.length + (busy ? 1 : 0),
+    // Toca um alerta (som e depois fala)
+    alert: a => enqueue(async () => { if (a.sound) await playSound(a.sound.src, a.sound.volume ?? 1); if (a.tts) await speak(a.tts); }),
+    say: text => enqueue(() => speak(text))
+  };
+})();
