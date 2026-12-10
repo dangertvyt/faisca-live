@@ -159,7 +159,7 @@ class Channel {
     this.connection = null;
     this.wantConnected = false;
     this.reconnectTimer = null;
-    this.gifts = [];
+    this.gifts = Array.isArray(acc.gifts) ? acc.gifts : [];
     this.conn = { status: 'desconectado', message: '', username: '' };
     this.log = [];
     this.stats = this.emptyStats();
@@ -219,7 +219,9 @@ class Channel {
     this.wantConnected = true;
     await this.dropConnection();
 
-    const opts = { enableExtendedGiftInfo: true, processInitialData: false };
+    // enableExtendedGiftInfo fica desligado: buscar a lista de presentes exige plano pago na Euler Stream.
+    // Nome, imagem e valor de cada presente já vêm junto com o evento do presente.
+    const opts = { enableExtendedGiftInfo: false, processInitialData: false };
     const key = this.config.signApiKey || SITE_EULER_KEY;
     if (key) opts.signApiKey = key;
     const conn = new TikTokLiveConnection(username, opts);
@@ -232,17 +234,13 @@ class Channel {
       await conn.connect();
       if (this.connection !== conn) return;
       this.setConn('conectado', `Conectado na live de @${username}!`);
-      try {
-        const g = conn.availableGifts || await conn.fetchAvailableGifts();
-        this.gifts = normalizeGiftList(g);
-        this.emitAdmin('gifts', this.gifts);
-      } catch {}
     } catch (err) {
       if (this.connection !== conn) return;
       const msg = String(err?.message || err);
       const offline = err?.constructor?.name === 'UserOfflineError' || /offline|not live|isn't live|ended/i.test(msg);
       if (offline) this.scheduleReconnect(30, `@${username} não está ao vivo agora.`);
       else if (/rate ?limit|429/i.test(msg)) this.scheduleReconnect(60, 'Limite de conexões atingido.');
+      else if (/requires a .*plan|premium/i.test(msg)) this.scheduleReconnect(60, 'A Euler Stream pediu um plano pago para esta conexão.');
       else if (/room ?id/i.test(msg)) this.scheduleReconnect(30, `Não achei a live de @${username} (você está ao vivo e o @ está certo?).`);
       else this.scheduleReconnect(25, `Falha ao conectar: ${msg.slice(0, 160).replace(/\.+$/, '')}.`);
     }
@@ -268,15 +266,25 @@ class Channel {
       const g = d.giftDetails || d.gift || {};
       const ext = d.extendedGiftInfo || {};
       const giftType = g.giftType ?? g.type ?? ext.type;
+      // Guarda cada presente visto (nome, imagem, valor) para o simulador e a lista das regras usarem os reais
+      const gid = String(d.giftId || g.id || '');
+      const gname = g.giftName || g.name || ext.name || '';
+      const gimg = d.giftPictureUrl || pickImage(g.giftImage) || pickImage(g.image) || pickImage(g.icon) || pickImage(ext.image) || '';
+      if (gid && gname && gimg && !this.gifts.some(x => x.id === gid)) {
+        this.gifts.push({ id: gid, name: gname, diamonds: Number(g.diamondCount ?? 0), image: gimg });
+        this.gifts.sort((a, b) => a.diamonds - b.diamonds);
+        this.acc.gifts = this.gifts; this.dirty = true;
+        this.emitAdmin('gifts', this.gifts);
+      }
       if (giftType === 1 && !d.repeatEnd) return; // sequência ainda em andamento
-      const known = this.gifts.find(x => x.id === String(d.giftId));
+      const known = this.gifts.find(x => x.id === gid);
       const count = Math.max(1, Number(d.repeatCount || d.comboCount || 1));
       const diamonds = Number(g.diamondCount ?? ext.diamond_count ?? ext.diamondCount ?? known?.diamonds ?? 0);
       this.handleEvent({
         type: 'gift', user: normUser(d.user),
         gift: {
-          id: String(d.giftId || ''), name: g.giftName || g.name || ext.name || known?.name || 'presente',
-          image: d.giftPictureUrl || pickImage(g.giftImage) || pickImage(g.image) || pickImage(ext.image) || known?.image || '',
+          id: gid, name: gname || known?.name || 'presente',
+          image: gimg || known?.image || '',
           diamonds, count, total: diamonds * count
         }
       });
