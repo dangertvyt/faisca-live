@@ -183,6 +183,9 @@
   .fest::before { content: ''; position: absolute; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; background: conic-gradient(var(--fc), var(--gold), var(--pink), #8338ec, var(--fc)); animation: spinc 5s linear infinite; }
   .fest-in { position: relative; background: #15101d; border-radius: 21px; padding: 16px 18px 14px; }
   .fest-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .fest-head .ticket { width: 44px; height: 44px; object-fit: contain; animation: floaty 1.8s ease-in-out infinite, wiggle 3s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(255, 77, 141, .7)); }
+  .fest-last .tk { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; animation: popin .5s .2s var(--spring) both; }
+  @keyframes wiggle { 0%, 70%, 100% { rotate: 0deg; } 78% { rotate: -12deg; } 86% { rotate: 10deg; } 94% { rotate: -4deg; } }
   .fest-head .star { font-size: 30px; display: inline-block; animation: floaty 1.8s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(255, 209, 102, .7)); }
   .fest-head h4 { margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 25px; letter-spacing: .01em; background: linear-gradient(90deg, #fff, var(--gold), #fff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: textshine 3s linear infinite; }
   @keyframes textshine { to { background-position: -200% 0; } }
@@ -217,7 +220,7 @@
 <div class="w" id="ranking"><div class="rank"><h4><span class="ic">👑</span> Top presentes</h4><div id="rank-gifts"></div></div></div>
 <div class="w" id="pontos"><div class="rank"><h4><span class="ic">🏆</span> Top pontos</h4><div id="rank-points"></div></div></div>
 <div class="w" id="fest"><div class="fest" id="fest-box"><div class="fest-in">
-  <div class="fest-head"><span class="star">⭐</span><h4 id="fest-title">LIVE Fest</h4></div>
+  <div class="fest-head"><img class="ticket" id="fest-icon" src="/img/voto.svg" alt="" referrerpolicy="no-referrer"><h4 id="fest-title">LIVE Fest</h4></div>
   <div class="fest-total"><span class="n" id="fest-n">0</span><small>votos</small></div>
   <div class="goal" id="fest-goal"><div class="top shadow"><span>Meta</span><span><span class="num" id="fest-gn">0</span> / <span id="fest-gt">0</span></span></div><div class="bar"><div class="fill" id="fest-fill"></div><div class="pct" id="fest-pct"></div></div></div>
   <div class="rank"><div id="rank-fest"></div></div>
@@ -566,6 +569,8 @@ function renderFest() {
   const F = cfg.fest || {}, f = stats.fest || { total: 0, top: [], last: null };
   $('fest-box').style.setProperty('--fc', F.color || '#ff7a59');
   $('fest-title').textContent = F.title || 'LIVE Fest';
+  const icon = f.icon || '/img/voto.svg';
+  if ($('fest-icon').getAttribute('src') !== icon) $('fest-icon').src = icon;
   countTo($('fest-n'), f.total);
   const target = Math.max(1, Number(F.target) || 1), pct = Math.min(100, f.total / target * 100);
   $('fest-goal').style.display = F.showGoal === false ? 'none' : '';
@@ -579,7 +584,7 @@ function renderFest() {
   last.style.display = F.showLast === false ? 'none' : '';
   if (f.last && f.last.t !== festLastT) {
     const isNew = festLastT !== 0; festLastT = f.last.t;
-    last.innerHTML = `<span class="lbl">Último voto:</span><span class="who">${avatarHTML(f.last, isTop(f.last) || (f.top[0] && (f.top[0].uniqueId || f.top[0].nickname) === (f.last.uniqueId || f.last.nickname)))}${esc(f.last.nickname)} <span class="plus">+${fmt(f.last.votes)}</span></span>`;
+    last.innerHTML = `<span class="lbl">Último voto:</span><span class="who">${avatarHTML(f.last, isTop(f.last) || (f.top[0] && (f.top[0].uniqueId || f.top[0].nickname) === (f.last.uniqueId || f.last.nickname)))}${esc(f.last.nickname)} <span class="plus">+${fmt(f.last.votes)}</span> <img class="tk" src="${esc(icon)}" alt="" referrerpolicy="no-referrer"></span>`;
     if (isNew && !PREVIEW) confettiFrom(last, 30);
   } else if (!f.last) last.innerHTML = '<span class="lbl">Último voto: ninguém ainda</span>';
 }

@@ -533,9 +533,12 @@ const festNames = () => String(cfg.fest.giftNames || '').split(',').map(x => x.t
 function renderFestPick() {
   const box = $('#fest-pick'); if (!box || !cfg) return;
   const chosen = festNames().map(x => x.toLowerCase());
-  // só presentes reais (com imagem do TikTok); os de teste do simulador ficam de fora
+  // presentes reais (com imagem do TikTok) + o Voto do Fest, que aparece sempre
+  const normN = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const isVote = n => /vot[eo]/.test(normN(n)) && /fest/.test(normN(n));
   const real = gifts.filter(g => g.image && !g.image.startsWith('/img/'));
-  box.innerHTML = real.length ? real.map(g => `<button type="button" class="${chosen.includes(g.name.toLowerCase()) ? 'on' : ''}" data-gname="${esc(g.name)}" title="${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span><small>${g.diamonds} 💎</small></button>`).join('')
+  if (!real.some(g => isVote(g.name))) real.unshift({ name: 'Voto do Fest', diamonds: 0, image: '/img/voto.svg' });
+  box.innerHTML = real.length ? real.map(g => `<button type="button" class="${chosen.includes(g.name.toLowerCase()) || (isVote(g.name) && chosen.some(isVote)) ? 'on' : ''}" data-gname="${esc(g.name)}" title="${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span><small>${g.diamonds} 💎</small></button>`).join('')
     : '<div class="empty">Nenhum presente chegou ainda. Conecte na sua live e, assim que alguém mandar o voto, ele aparece aqui para você clicar.</div>';
 }
 document.addEventListener('click', e => {

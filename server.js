@@ -34,7 +34,7 @@ const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').
 // ---------------------------------------------------------------------------
 function defaultConfig() {
   return {
-    v: 3,
+    v: 4,
     username: '',
     signApiKey: '',
     tts: {
@@ -47,6 +47,7 @@ function defaultConfig() {
       rule('Novo seguidor', { type: 'follow' }, 'preset:ding', { text: '{nome} começou a seguir!', image: 'avatar', duration: 5, color: '#ff4d6d', animation: 'pop' }),
       rule('Qualquer presente', { type: 'gift', giftName: '', minDiamonds: 1 }, 'preset:moeda', { text: '{nome} enviou {quantidade}x {presente}!', image: 'both', duration: 6, color: '#ffb703', animation: 'slide' }, '{nome} enviou {presente}'),
       rule('Presente grande (100+ diamantes)', { type: 'gift', giftName: '', minDiamonds: 100 }, 'preset:fanfarra', { text: 'UAU! {nome} mandou {presente}!', image: 'both', duration: 8, color: '#8338ec', animation: 'zoom' }, 'Muito obrigado {nome}!'),
+      festVoteRule(),
       rule('Compartilhou a live', { type: 'share' }, 'preset:pop', { text: '{nome} compartilhou a live!', image: 'avatar', duration: 4, color: '#06d6a0', animation: 'slide' }),
       { ...rule('Comando !roleta', { type: 'command', command: '!roleta' }, '', { show: false }), wheel: true, cooldown: 30, enabled: false }
     ],
@@ -74,6 +75,10 @@ function defaultConfig() {
   };
 }
 
+function festVoteRule() {
+  return rule('Voto do Fest', { type: 'gift', giftName: 'Voto do Fest', minDiamonds: 0 }, 'preset:subida',
+    { text: '{nome} mandou {quantidade} votos!', image: 'both', duration: 5, color: '#ff4d8d', animation: 'zoom' }, 'Valeu pelos votos, {nome}!');
+}
 function rule(name, trigger, sound, overlay = {}, tts = '') {
   return {
     id: uid(), enabled: true, name, trigger,
@@ -159,6 +164,14 @@ class Channel {
       if (!String(this.config.fest?.giftNames || '').trim()) this.config.fest.giftNames = 'Voto do Fest';
       this.config.v = 3;
     }
+    // v4: alerta próprio para o Voto do Fest (ele vale 0 diamantes, então o alerta de presente não pegava)
+    if (this.config.v < 4) {
+      if (!this.config.rules.some(r => r.trigger?.type === 'gift' && /voto do fest/i.test(r.trigger?.giftName || ''))) {
+        const i = this.config.rules.findIndex(r => r.trigger?.type === 'gift');
+        this.config.rules.splice(i >= 0 ? i : this.config.rules.length, 0, festVoteRule());
+      }
+      this.config.v = 4;
+    }
     this.points = acc.points || {};
     this.fest = acc.fest && typeof acc.fest === 'object' ? acc.fest : { total: 0, voters: {}, last: null }; // votos do LIVE Fest (ficam salvos)
     this.room = 'c:' + acc.id;
@@ -188,7 +201,7 @@ class Channel {
   festPublic() {
     const n = Math.max(1, Math.min(20, Number(this.config.fest?.topN) || 5));
     const top = Object.values(this.fest.voters).sort((a, b) => b.votes - a.votes).slice(0, n);
-    return { total: this.fest.total, top, last: this.fest.last };
+    return { total: this.fest.total, top, last: this.fest.last, icon: this.fest.icon || '/img/voto.svg' };
   }
   // Conta votos do LIVE Fest: presentes da lista (ou todos, se a lista estiver vazia)
   countFestVote(u, gift) {
@@ -211,6 +224,8 @@ class Channel {
     this.fest.voters[key] = v;
     this.fest.total += votes;
     this.fest.last = { uniqueId: u.uniqueId, nickname: u.nickname, avatar: u.avatar, votes, t: Date.now() };
+    // guarda a imagem real do voto (vinda do TikTok) para mostrar no overlay
+    if (gift.image && !gift.image.startsWith('/img/presente')) this.fest.icon = gift.image;
     this.dirty = true;
   }
   overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return rest; }
@@ -310,7 +325,7 @@ class Channel {
         this.gifts.push({ id: gid, name: gname, diamonds: Number(g.diamondCount ?? 0), image: gimg });
         this.gifts.sort((a, b) => a.diamonds - b.diamonds);
         this.acc.gifts = this.gifts; this.dirty = true;
-        this.emitAdmin('gifts', this.gifts);
+        this.emitAdmin('gifts', [...this.gifts, ...FAKE_GIFTS.filter(f => !this.gifts.some(g => g.name.toLowerCase() === f.name.toLowerCase()))]);
       }
       if (giftType === 1 && !d.repeatEnd) return; // sequência ainda em andamento
       const known = this.gifts.find(x => x.id === gid);
@@ -464,8 +479,10 @@ class Channel {
       case 'gift': {
         if (ev.type !== 'gift') return false;
         if (tr.giftName) {
-          const names = tr.giftName.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-          if (!names.includes(ev.gift.name.toLowerCase()) && !names.includes(ev.gift.id)) return false;
+          const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+          const isVote = n => /vot[eo]/.test(n) && /fest/.test(n);
+          const names = tr.giftName.split(',').map(norm).filter(Boolean), gn = norm(ev.gift.name);
+          if (!names.includes(gn) && !names.includes(ev.gift.id) && !(names.some(isVote) && isVote(gn))) return false;
         }
         return ev.gift.total >= (Number(tr.minDiamonds) || 0);
       }
@@ -591,7 +608,11 @@ class Channel {
       case 'chat': return this.handleEvent({ type: 'chat', user, comment: String(body.comment || 'Oi, tudo bem? 😄🔥').slice(0, 300) });
       case 'gift': {
         const pool = this.gifts.length ? this.gifts : FAKE_GIFTS;
-        const g = (body.giftName && pool.find(x => x.name.toLowerCase() === String(body.giftName).toLowerCase())) || FAKE_GIFTS[Math.floor(Math.random() * 5)];
+        const want = String(body.giftName || '').trim();
+        const all = [...pool, ...FAKE_GIFTS];
+        // se o nome não existe na lista, simula um presente com esse nome (ex.: "Voto do Fest")
+        const g = (want && (all.find(x => x.name.toLowerCase() === want.toLowerCase()) || { id: 'sim-' + want.toLowerCase().replace(/\W+/g, '-'), name: want, diamonds: 0, image: '/img/presente.svg' }))
+          || FAKE_GIFTS[Math.floor(Math.random() * 5)];
         const count = Math.min(999, Math.max(1, Number(body.count) || 1));
         return this.handleEvent({ type: 'gift', user, gift: { id: g.id, name: g.name, image: g.image || '/img/presente.svg', diamonds: g.diamonds, count, total: g.diamonds * count } });
       }
@@ -664,7 +685,8 @@ const FAKE_GIFTS = [
   { id: '5655', name: 'Rose', diamonds: 1 }, { id: '5269', name: 'TikTok', diamonds: 1 },
   { id: '5487', name: 'Finger Heart', diamonds: 5 }, { id: '6064', name: 'GG', diamonds: 1 },
   { id: '5879', name: 'Doughnut', diamonds: 30 }, { id: '6267', name: 'Corgi', diamonds: 299 },
-  { id: '6369', name: 'Lion', diamonds: 29999 }, { id: '7934', name: 'Universe', diamonds: 34999 }
+  { id: '6369', name: 'Lion', diamonds: 29999 }, { id: '7934', name: 'Universe', diamonds: 34999 },
+  { id: 'voto-do-fest', name: 'Voto do Fest', diamonds: 0, image: '/img/voto.svg' }
 ];
 function fakeUser(name) {
   const n = String(name || FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)]).slice(0, 30);
@@ -765,7 +787,7 @@ app.post('/api/overlay-key/reset', auth, (req, res) => {
 // ---------------------------------------------------------------------------
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.gifts.length ? ch.gifts : FAKE_GIFTS, pointsTop: ch.topPoints(10), sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
+  res.json({ login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: [...ch.gifts, ...FAKE_GIFTS.filter(f => !ch.gifts.some(g => g.name.toLowerCase() === f.name.toLowerCase()))], pointsTop: ch.topPoints(10), sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
