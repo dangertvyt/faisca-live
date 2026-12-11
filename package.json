@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "express": "^4.21.2",
+    "mercadopago": "^3.7.0",
     "socket.io": "^4.8.1",
     "tiktok-live-connector": "^2.5.0"
   }

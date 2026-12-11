@@ -41,13 +41,15 @@ const ICONS = {
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
   roleta: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
   curtidas: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  premium: '<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>',
+  jogos: '<rect x="2" y="7" width="20" height="12" rx="4"/><path d="M7 11v4M5 13h4M15 12h.01M18 14h.01"/>',
   batalha: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>',
   moedas: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/>',
   pontos: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/>',
   overlays: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['overlays', 'Overlays'], ['config', 'Configurações']];
+const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['overlays', 'Overlays'], ['config', 'Configurações']];
 $('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
@@ -250,7 +252,7 @@ function editRule(id) {
   $('#rule-title').textContent = id ? 'Editar regra' : 'Nova regra';
   R('name').value = r.name; R('enabled').checked = r.enabled !== false;
   R('type').value = r.trigger.type;
-  R('gift').value = r.trigger.giftName || ''; R('mindiamonds').value = r.trigger.minDiamonds ?? 0;
+  R('gift').value = r.trigger.giftName || ''; R('mindiamonds').value = r.trigger.minDiamonds ?? 0; R('gift-img').innerHTML = gthumb(R('gift').value);
   R('likes').value = r.trigger.likesEvery || 100; R('command').value = r.trigger.command || ''; R('keyword').value = r.trigger.keyword || '';
   R('cooldown').value = r.cooldown || 0; R('minpoints').value = r.minPoints || 0; R('stop').checked = !!r.stop;
   R('sound').innerHTML = soundOptions(r.sound?.src || ''); R('sound').value = r.sound?.src || '';
@@ -268,6 +270,7 @@ function editRule(id) {
   ruleTypeChanged(); imageChanged();
   $('#rule-modal').classList.add('open');
 }
+R('gift').addEventListener('input', () => { R('gift-img').innerHTML = gthumb(R('gift').value); });
 function ruleTypeChanged() { const t = R('type').value; $$('[data-for]').forEach(el => el.hidden = el.dataset.for !== t); }
 function imageChanged() { R('image-url-wrap').hidden = R('image').value !== 'custom'; }
 R('image').addEventListener('change', imageChanged);
@@ -374,7 +377,8 @@ $('#points-table').addEventListener('change', e => { const u = e.target.dataset.
 // ---------- Overlays ----------
 function overlayUrl(w, extra = {}) {
   const q = new URLSearchParams({ k: overlayKey, w, ...extra });
-  return `${location.origin}/overlay?${q}`;
+  // o jogo Arena tem página própria
+  return `${location.origin}/${/^arena/.test(w) ? 'arena' : 'overlay'}?${q}`;
 }
 const WIDGETS = [
   ['alertas', '🔔 Alertas', 'Mostra os alertas das suas regras.'],
@@ -388,6 +392,7 @@ const WIDGETS = [
   ['topcurtidas', '❤️ Top curtidas', 'Quem mais curtiu, salvo entre as lives.'],
   ['batalha', '⚔️ Batalha de presentes', 'Dois presentes disputam; o primeiro a chegar na meta vence.'],
   ['topmoedas', '🪙 Top moedas', 'Quem mais mandou moedas em presentes, salvo entre as lives.'],
+  ['arena', '🥊 Arena (jogo de boxe)', 'O ringue com a luta. Configure na aba Jogos.'],
   ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
   ['audio', '🔊 Só áudio', 'Toca sons e a voz sem mostrar nada (para o LIVE Studio capturar o áudio).']
 ];
@@ -476,7 +481,7 @@ socket.on('conn', renderConn);
 socket.on('stats', renderStats);
 socket.on('event', addFeed);
 socket.on('log', addLog);
-socket.on('gifts', g => { gifts = g; renderSimGifts(); });
+socket.on('gifts', g => { gifts = g; renderSimGifts(); renderGiftGallery(); renderBattleTab(); if (cfg && cfg.arena) $$('[data-ar-i]').forEach(row => { const t = row.querySelector('[data-ar-thumb]'); if (t) t.innerHTML = gthumb(row.querySelector('[data-ar-k=gift]').value); }); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; });
 socket.on('alert', a => { if (audioHere.checked) FaiscaAudio.alert(a); });
 socket.on('speak', s => { if (audioHere.checked) FaiscaAudio.say(s.text); });
@@ -489,14 +494,37 @@ socket.on('config', c => {
 });
 document.addEventListener('input', () => { window._lastEdit = Date.now(); });
 
-function renderSimGifts() {
-  $('#sim-gift').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} (${g.diamonds} 🪙)</option>`).join('');
+// Foto oficial de um presente pelo nome (vazio se ainda não chegou em nenhuma live)
+function giftImg(name) {
+  const n = String(name || '').split(',')[0].trim().toLowerCase();
+  const g = n && gifts.find(x => x.name.toLowerCase() === n && x.image);
+  return g ? g.image : '';
 }
+function gthumb(name) { const u = giftImg(name); return u ? `<img class="gthumb" src="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; }
+function renderSimGifts() {
+  const cur = $('#sim-gift').value;
+  $('#sim-gift').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} (${g.diamonds} 🪙)</option>`).join('');
+  if (cur && gifts.some(g => g.name === cur)) $('#sim-gift').value = cur;
+  $('#sim-gift-img').innerHTML = gthumb($('#sim-gift').value);
+}
+$('#sim-gift').addEventListener('change', () => { $('#sim-gift-img').innerHTML = gthumb($('#sim-gift').value); });
+function renderGiftGallery() {
+  const list = gifts.filter(g => g.image);
+  $('#gift-gallery').innerHTML = list.length
+    ? list.map(g => `<button type="button" data-gallery-gift="${esc(g.name)}" title="Criar regra para ${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span><small>${g.diamonds} 🪙</small></button>`).join('')
+    : '<div class="empty">Nenhum presente ainda. Conecte a sua live: cada presente que alguém mandar entra aqui com a foto oficial do TikTok.</div>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gallery-gift]'); if (!b) return;
+  const name = b.dataset.galleryGift;
+  editRule(); R('name').value = 'Presente: ' + name; R('gift').value = name; R('mindiamonds').value = 1;
+  R('text').value = '{nome} enviou {quantidade}x {presente}!'; R('gift-img').innerHTML = gthumb(name);
+});
 
 function renderAll() {
   bindFields();
   FaiscaAudio.setTts(cfg.tts);
-  renderRules(); renderGoals(); renderWheel(); renderSounds(); renderVoices(); renderOverlays(); renderRanks(); renderBattleTab();
+  renderRules(); renderGoals(); renderWheel(); renderSounds(); renderVoices(); renderOverlays(); renderRanks(); renderBattleTab(); renderArenaTab(); renderGiftGallery();
   renderOnb();
 }
 
@@ -517,6 +545,8 @@ window.rSound = R('sound'); window.rVolume = R('volume');
   me.log.forEach(addLog);
   renderAll();
   battleState = me.battle; renderBattleLive();
+  premium = me.premium; PLANS = me.plans || {}; paymentsReady = !!me.paymentsReady; renderPremium(); handlePaymentReturn();
+  ARENA_FX = me.arenaEffects || {}; ARENA_PRESETS = me.arenaPresets || {}; arenaState = me.arena; renderArenaTab();
   showTab(store.get('faisca_tab', 'inicio'));
   checkAudioBanner();
 })();
@@ -578,14 +608,11 @@ async function deleteAccount() {
 }
 
 // ---------- Batalha de presentes ----------
-// Presentes comuns do TikTok (nome como o TikTok envia). A imagem real aparece depois que o presente chega uma vez na live.
-const COMMON_GIFTS = [['Rose', '🌹'], ['TikTok', '🎵'], ['GG', '🎮'], ['Heart Me', '💗'], ['Finger Heart', '🫰'], ['Ice Cream Cone', '🍦'], ['Doughnut', '🍩'], ['Hand Hearts', '🫶'], ['Perfume', '🧴'], ['Sunglasses', '🕶️'], ['Confetti', '🎉'], ['Corgi', '🐶'], ['Money Gun', '💸'], ['Galaxy', '🌌'], ['Lion', '🦁'], ['Universe', '🪐']];
+// Presentes com a foto oficial do TikTok primeiro; os que ainda não têm foto aparecem só com o nome
 let battleState = null;
 function btGiftList() {
-  const real = gifts.filter(g => g.image && !g.image.startsWith('/img/'));
-  const list = real.map(g => ({ name: g.name, id: g.id, image: g.image, coins: g.diamonds }));
-  for (const [n, e] of COMMON_GIFTS) if (!list.some(x => x.name.toLowerCase() === n.toLowerCase())) list.push({ name: n, emoji: e });
-  return list;
+  const list = gifts.map(g => ({ name: g.name, id: g.id, image: g.image || '', coins: g.diamonds }));
+  return [...list.filter(g => g.image), ...list.filter(g => !g.image)];
 }
 function renderBattleTab() {
   if (!cfg || !cfg.battle || !$('#tab-batalha')) return;
@@ -594,7 +621,7 @@ function renderBattleTab() {
   for (const k of ['a', 'b']) {
     const S = cfg.battle[k] || {}, chosen = String(S.name || '').toLowerCase();
     const box = document.querySelector(`[data-bt-pick="${k}"]`);
-    box.innerHTML = list.map(g => `<button type="button" class="${g.name.toLowerCase() === chosen ? 'on' : ''}" data-bt-side="${k}" data-gname="${esc(g.name)}" title="${esc(g.name)}">${g.image ? `<img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer">` : `<span class="emo">${g.emoji || '🎁'}</span>`}<span>${esc(g.name)}</span>${g.coins ? `<small>${g.coins} 🪙</small>` : ''}</button>`).join('');
+    box.innerHTML = list.map(g => `<button type="button" class="${g.name.toLowerCase() === chosen ? 'on' : ''}${g.image ? '' : ' noimg'}" data-bt-side="${k}" data-gname="${esc(g.name)}" title="${esc(g.name)}">${g.image ? `<img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer">` : ''}<span>${esc(g.name)}</span>${g.coins ? `<small>${g.coins} 🪙</small>` : ''}</button>`).join('');
     const snd = document.querySelector(`[data-bt-sound="${k}"]`); snd.innerHTML = soundOptions(S.winSound || ''); snd.value = S.winSound || '';
     const rs = document.querySelector(`[data-bt-rule="${k}"]`);
     rs.innerHTML = '<option value="">— nenhuma —</option>' + cfg.rules.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
@@ -630,3 +657,97 @@ document.addEventListener('input', e => {
 });
 function btAdd(side, count) { FaiscaAudio.unlock(); api('/api/battle/add', { side, count }); markOnb('sim'); }
 socket.on('battle', b => { battleState = b; renderBattleLive(); });
+
+// ---------- Jogos: Arena (boxe) ----------
+let arenaState = null, ARENA_FX = {}, ARENA_PRESETS = {};
+const ARENA_WIDGETS = [['arena', 'Ringue', 'A luta em si. Coloque em tela cheia.'], ['arena-powerups', 'Power-ups', 'Mostra qual presente faz o quê. A linha pula quando é usada.'], ['arena-campeoes', 'Campeões', 'Quem mais venceu lutas na sua live.'], ['arena-proximo', 'Agora / próximo', 'Quem está lutando e quem é o próximo da fila.']];
+function renderArenaTab() {
+  if (!cfg || !cfg.arena || !$('#tab-jogos')) return;
+  const A = cfg.arena;
+  $('#ar-presets').innerHTML = Object.entries(ARENA_PRESETS).map(([k, p]) => `<button class="btn sm" data-ar-preset="${k}">${esc(p.name)}</button>`).join('');
+  $('#ar-pu').innerHTML = (A.powerups || []).map((p, i) => `<div class="list-row" data-ar-i="${i}">
+      <span class="thumb-slot" data-ar-thumb>${gthumb(p.gift)}</span><input type="text" data-ar-k="gift" value="${esc(p.gift)}" list="bt-names" placeholder="Presente">
+      <span class="muted">→</span>
+      <select data-ar-k="effect">${Object.entries(ARENA_FX).map(([k, e]) => `<option value="${k}" ${p.effect === k ? 'selected' : ''}>${e.emoji} ${esc(e.name)}</option>`).join('')}</select>
+      <button class="btn sm" data-ar-test="${esc(p.effect)}" title="Testar">▶</button>
+      <button class="btn sm ghost" data-ar-del="${i}" title="Tirar">✕</button></div>`).join('') || '<p class="muted">Nenhum power-up. Escolha uma sugestão acima ou adicione um.</p>';
+  $('#ar-fx-help').innerHTML = Object.values(ARENA_FX).map(e => `<span class="chip">${e.emoji} ${esc(e.name)}: ${esc(e.desc)}</span>`).join(' ');
+  $('#ar-widgets').innerHTML = ARENA_WIDGETS.map(([w, t, d]) => `<div class="card"><h3>${t}</h3><p class="muted" style="font-size:.9rem">${d}</p>
+      <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly value="${esc(overlayUrl(w))}"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" href="${esc(overlayUrl(w))}" target="_blank" rel="noopener">Abrir</a></div>
+      <div class="wpreview"><iframe data-preview="${w}" title="Prévia ${esc(t)}"></iframe></div></div>`).join('');
+  refreshPreviews();
+  renderArenaLive();
+}
+function renderArenaLive() {
+  const s = arenaState; if (!s || !$('#ar-live')) return;
+  const PH = { idle: 'Ringue vazio', waiting: 'Esperando um desafiante', intro: 'Apresentando os lutadores', fight: `Lutando, round ${s.round} de ${s.rounds}`, break: 'Intervalo entre rounds', ko: 'Nocaute!', result: 'Fim da luta' };
+  const f = s.f.map((x, i) => x ? `<b style="color:${i ? '#3D8BFF' : '#FF3D5A'}">${esc(x.nickname)}</b> <span class="muted">${x.hp} de vida</span>` : '<span class="muted">vazio</span>');
+  $('#ar-live').innerHTML = `<div style="font-weight:700;margin-bottom:6px">${PH[s.phase] || s.phase}</div><div>${f[0]} &nbsp;×&nbsp; ${f[1]}</div><div class="muted" style="margin-top:6px">Na fila: ${s.queueSize}${s.queue.length ? ' (' + s.queue.map(q => esc(q.nickname)).join(', ') + ')' : ''} · Torcida: ${s.votes[0]} × ${s.votes[1]}</div>`;
+  $('#ar-champs').innerHTML = `<tr><th>#</th><th>Lutador</th><th>Vitórias</th><th>Melhor sequência</th></tr>` + (s.champions.map((c, i) => `<tr><td>${i === 0 ? '👑' : i + 1}</td><td><img src="${esc(c.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(c.nickname)}</td><td>${c.wins}</td><td>${c.best || 0}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém venceu ainda.</td></tr>');
+}
+function arena(action, body = {}) { FaiscaAudio.unlock(); return api('/api/arena/' + action, body); }
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-ar-preset],[data-ar-del],[data-ar-test],#ar-add'); if (!t || !cfg) return;
+  if (t.dataset.arPreset) { cfg.arena.powerups = ARENA_PRESETS[t.dataset.arPreset].powerups.map(([gift, effect]) => ({ gift, effect })); renderArenaTab(); scheduleSave(); toast('Power-ups trocados: ' + ARENA_PRESETS[t.dataset.arPreset].name); }
+  else if (t.dataset.arDel !== undefined) { cfg.arena.powerups.splice(Number(t.dataset.arDel), 1); renderArenaTab(); scheduleSave(); }
+  else if (t.dataset.arTest) arena('power', { effect: t.dataset.arTest });
+  else if (t.id === 'ar-add') { cfg.arena.powerups.push({ gift: '', effect: 'heal' }); renderArenaTab(); }
+});
+document.addEventListener('input', e => {
+  const row = e.target.closest('[data-ar-i]'); if (!row || !e.target.dataset.arK) return;
+  cfg.arena.powerups[row.dataset.arI][e.target.dataset.arK] = e.target.value;
+  if (e.target.dataset.arK === 'effect') row.querySelector('[data-ar-test]').dataset.arTest = e.target.value;
+  if (e.target.dataset.arK === 'gift') row.querySelector('[data-ar-thumb]').innerHTML = gthumb(e.target.value);
+  scheduleSave();
+});
+document.addEventListener('change', e => { if (e.target.closest('[data-ar-i]') && e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+socket.on('arena', s => { arenaState = s; renderArenaLive(); });
+
+// ---------- Premium (Mercado Pago) ----------
+let premium = { active: false }, PLANS = {}, paymentsReady = false, chosenPlan = 'mensal';
+const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function renderPremium() {
+  document.querySelectorAll('[data-premium-lock]').forEach(b => b.hidden = !!premium.active);
+  const navBtn = document.querySelector('.nav button[data-tab="premium"]');
+  if (navBtn) navBtn.classList.toggle('is-premium', !!premium.active);
+  const st = $('#pm-status'); if (!st) return;
+  if (premium.admin) st.innerHTML = '✅ Sua conta é de administrador: o Premium está sempre liberado.';
+  else if (premium.active) st.innerHTML = `✅ Seu Premium está ativo até <b>${new Date(premium.until).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}</b>. Se comprar outro plano, os dias são somados.`;
+  else st.innerHTML = 'Você está no plano grátis. Escolha um plano pra liberar o Arena e a Batalha de presentes.';
+  const per = { semanal: 'por 7 dias', mensal: 'por 30 dias', anual: 'por 1 ano' };
+  const badge = { mensal: 'Mais escolhido', anual: 'Mais barato' };
+  $('#pm-plans').innerHTML = Object.entries(PLANS).map(([k, p]) => `<label class="plan ${k === chosenPlan ? 'on' : ''}">
+      <input type="radio" name="plan" value="${k}" ${k === chosenPlan ? 'checked' : ''}>
+      ${badge[k] ? `<span class="tagp">${badge[k]}</span>` : ''}
+      <b>${esc(p.name.replace('Premium ', ''))}</b>
+      <span class="price">${brl(p.price)}</span>
+      <span class="muted">${per[k] || p.days + ' dias'}</span></label>`).join('');
+  $('#pm-total').textContent = PLANS[chosenPlan] ? brl(PLANS[chosenPlan].price) : '';
+  $('#pm-pay').disabled = !paymentsReady;
+  if (!paymentsReady) $('#pm-msg').innerHTML = '<span class="muted">Os pagamentos ainda não foram ligados neste site.</span>';
+}
+document.addEventListener('change', e => { if (e.target.name === 'plan') { chosenPlan = e.target.value; renderPremium(); } });
+// O clique do botão de pagamento fica junto do botão, na aba Premium (painel.html)
+// Volta do Mercado Pago (?pagamento=...&payment_id=...): o servidor confere o pagamento antes de liberar
+async function handlePaymentReturn() {
+  const q = new URLSearchParams(location.search);
+  const status = q.get('pagamento'); if (!status) return;
+  const pid = q.get('payment_id') || q.get('collection_id');
+  history.replaceState(null, '', location.pathname);
+  store.set('faisca_tab', 'premium'); showTab('premium');
+  const msg = $('#pm-msg');
+  if (status === 'falhou') { msg.innerHTML = '<span class="err">O pagamento não foi aprovado. Você pode tentar de novo com outra forma de pagamento.</span>'; return; }
+  msg.textContent = 'Conferindo seu pagamento…';
+  for (let i = 0; i < 6 && pid; i++) {
+    try {
+      const r = await api('/api/premium/verify', { payment_id: pid });
+      premium = r.premium; renderPremium();
+      if (r.premium.active && r.status === 'approved') { msg.innerHTML = '<span class="ok">🎉 Pagamento aprovado! Seu Premium está liberado.</span>'; return; }
+      if (r.status === 'rejected' || r.status === 'cancelled') { msg.innerHTML = '<span class="err">O pagamento foi recusado. Tente de novo com outra forma de pagamento.</span>'; return; }
+    } catch {}
+    await new Promise(r => setTimeout(r, 4000));
+  }
+  msg.innerHTML = 'Seu pagamento está <b>em análise</b>, o que acontece às vezes com Pix ou boleto. Assim que for aprovado, o Premium é liberado sozinho, sem você fazer nada.';
+}
+socket.on('premium', p => { premium = p; renderPremium(); });
+// Quem não tem Premium vê o aviso ao tentar usar os testes do Arena e da Batalha

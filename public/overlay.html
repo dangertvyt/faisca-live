@@ -234,6 +234,8 @@
   .bt-plus { position: absolute; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 30px; color: var(--sc); pointer-events: none; display: flex; align-items: center; gap: 6px; animation: rise 1.6s cubic-bezier(.2, .9, .3, 1) forwards; z-index: 5; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
   .bt-plus .avw { width: 30px; height: 30px; --cs: 14px; }
 
+  .pm-lock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; background: rgba(15, 10, 25, .9); border: 2px solid #FFD23F; border-radius: 20px; padding: 18px 26px; text-align: center; font-family: 'Figtree', sans-serif; color: #fff; max-width: 80vw; }
+  .pm-lock b { display: block; font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; color: #FFD23F; margin-bottom: 4px; }
   .offline { position: absolute; left: 10px; top: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; z-index: 99; }
 
   @media (prefers-reduced-motion: reduce) { .rays, .ring, .t-box::before { animation: none !important; } }
@@ -631,7 +633,8 @@ function renderBoard() {
 }
 // ---------- Batalha de presentes ----------
 let battle = null, btDoneShown = false, btCountdown = null;
-function btImgHTML(src) { return `<img src="${esc(src || '/img/presente.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/img/presente.svg'">`; }
+// Só a foto oficial do presente; sem foto, o espaço some e fica só o nome
+function btImgHTML(src) { return src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.style.visibility='hidden';this.remove()">` : ''; }
 function renderBattle() {
   if (W !== 'batalha' || !cfg || !battle) return;
   const B = cfg.battle || {}, st = battle, goal = st.goal || 500;
@@ -642,7 +645,7 @@ function renderBattle() {
     side.style.setProperty('--sc', S.color || (k === 'a' ? '#FF3D7F' : '#FFFFFF'));
     $('bt-n' + k).textContent = S.label || String(S.name || '').split(',')[0] || (k === 'a' ? 'Lado A' : 'Lado B');
     const src = st['img' + K] || '', box = $('bt-i' + k);
-    if (box.dataset.src !== src || !box.innerHTML) { box.dataset.src = src; box.innerHTML = btImgHTML(src); }
+    if (box.dataset.src !== src) { box.dataset.src = src; box.innerHTML = btImgHTML(src); box.style.visibility = src ? '' : 'hidden'; }
     countTo($('bt-c' + k), st[k], 500);
     $('bt-b' + k).style.width = Math.min(100, st[k] / goal * 100) + '%';
     side.classList.toggle('win', st.winner === k);
@@ -686,7 +689,7 @@ function renderPoints(list) {
 if (!KEY) document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Link de overlay inválido. Copie de novo no painel do Faísca Live.</div>';
 const socket = io({ auth: { overlay: KEY } });
 socket.on('connect', () => $('offline').style.display = 'none');
-socket.on('disconnect', () => { if (!PREVIEW) $('offline').style.display = 'block'; });
+socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
 socket.on('config', c => { cfg = c; FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
 socket.on('stats', s => { if (PREVIEW && demoStats) { const B = BOARDS[W]; if (B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); });
@@ -701,6 +704,14 @@ socket.on('pointsTop', l => { if (PREVIEW && demoStats) return; renderPoints(l);
 socket.on('levelup', levelUp);
 socket.on('battle', b => { if (PREVIEW && !(b.a || b.b) && !b.winner) b = { ...b, a: 210, b: 135, winsA: 2, winsB: 1 }; battle = b; renderBattle(); });
 socket.on('battleHit', battleHit);
+// ---------- Recurso Premium ----------
+function premiumLock(active, label) {
+  let el = document.getElementById('pm-lock');
+  if (active || PREVIEW) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'pm-lock'; el.className = 'pm-lock'; document.body.append(el); }
+  el.innerHTML = `<b>⭐ ${label} é Premium</b>Assine o Premium no painel do Faísca Live pra usar na sua live.`;
+}
+socket.on('premiumState', p => { if (W === 'batalha') premiumLock(p.active, 'A Batalha de presentes'); });
 
 // ---------- Prévia no painel (conteúdo de exemplo) ----------
 let demoDone = false, demoStats = false;
@@ -710,7 +721,9 @@ function demo() {
   const fakeTop = [{ uniqueId: 'ana', nickname: 'Ana', diamonds: 1200 }, { uniqueId: 'lucas', nickname: 'Lucas', diamonds: 640 }, { uniqueId: 'bia', nickname: 'Bia', diamonds: 99 }];
   if (!(stats.topGifters || []).length) { stats = { ...stats, topGifters: fakeTop }; demoStats = true; }
   if (W === 'alertas') {
-    const loop = () => { showAlert({ text: 'Ana enviou 5x Rose!', avatar: AV, giftImage: '/img/presente.svg', image: AV, imageKind: 'both', gift: { count: 5, total: 5 }, user: u('Ana'), color: '#ffb703', animation: 'pop', duration: 5 }); };
+    let roseImg = '';
+    fetch('/api/presentes').then(r => r.json()).then(l => { const g = l.find(x => x.name === 'Rose') || l[0]; if (g) roseImg = g.image; }).catch(() => {});
+    const loop = () => { showAlert({ text: 'Ana enviou 5x Rose!', avatar: AV, giftImage: roseImg, image: AV, imageKind: 'both', gift: { count: 5, total: 5 }, user: u('Ana'), color: '#ffb703', animation: 'pop', duration: 5 }); };
     loop(); setInterval(loop, 6000);
   }
   if (W === 'chat') [['Ana', 'Boa noite, galera! 👋', 3], ['Lucas', 'Que live top 🔥', 1], ['Bia', 'enviou 1x Rose', 0, true], ['Pedro', 'Manda um salve pra mim!', 5]].forEach(([n, c, l, s], i) => setTimeout(() => addChat({ user: u(n), comment: c, level: l, system: s }), i * 350));

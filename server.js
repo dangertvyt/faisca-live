@@ -11,6 +11,8 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
+import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
+import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -22,6 +24,22 @@ const SITE_EULER_KEY = process.env.EULER_API_KEY || '';      // chave Euler Stre
 const IDLE_DISCONNECT_MIN = Number(process.env.IDLE_DISCONNECT_MIN || 15);
 const MAX_SOUND_MB = Number(process.env.MAX_SOUND_MB || 5);
 const MAX_SOUNDS = Number(process.env.MAX_SOUNDS || 40);
+
+// ---------------------------------------------------------------------------
+// Premium (Mercado Pago Checkout Pro)
+// ---------------------------------------------------------------------------
+const PLANS = {
+  semanal: { name: 'Premium Semanal', price: 24.90, days: 7 },
+  mensal:  { name: 'Premium Mensal',  price: 49.90, days: 30 },
+  anual:   { name: 'Premium Anual',   price: 99.90, days: 365 }
+};
+const PREMIUM_FEATURES = ['arena', 'battle']; // o que só o Premium libera
+const MP_TOKEN = process.env.MP_ACCESS_TOKEN || '';
+const MP_SIGNING_KEY = process.env.MP_WEBHOOK_SECRET || '';
+const ADMIN_LOGINS = new Set(String(process.env.ADMIN_LOGINS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
+const configuredAppUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+const publicAppUrl = Boolean(configuredAppUrl && /^https:\/\//i.test(configuredAppUrl) && !/^https:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::|\/|$)/i.test(configuredAppUrl));
+const mpClient = MP_TOKEN ? new MercadoPagoConfig({ accessToken: MP_TOKEN, options: { timeout: 10000 } }) : null;
 
 fs.mkdirSync(CHANNELS_DIR, { recursive: true });
 fs.mkdirSync(SOUNDS_ROOT, { recursive: true });
@@ -68,6 +86,8 @@ function defaultConfig() {
     },
     points: { enabled: true, perChat: 1, perLike: 0.1, perFollow: 50, perShare: 20, perDiamond: 2, perJoin: 0, pointsPerLevel: 100, command: '!pontos' },
     // Rankings que ficam salvos entre uma live e outra (até zerar)
+    // Jogo Arena (boxe)
+    arena: arenaDefaults(),
     // Batalha de presentes: dois presentes disputam, quem chegar primeiro na meta vence a rodada
     battle: {
       title: 'Batalha de presentes', goal: 500, mode: 'count', autoRestart: true, restartSeconds: 10, showScore: true,
@@ -165,6 +185,38 @@ function tooMany(ip) {
 // ---------------------------------------------------------------------------
 const channels = new Map(); // id -> Channel
 
+// ---------------------------------------------------------------------------
+// Catálogo de presentes do site: as fotos oficiais que o próprio TikTok manda
+// nos eventos de presente, juntadas das lives de todas as contas.
+// ---------------------------------------------------------------------------
+const CATALOG_FILE = path.join(DATA_DIR, 'presentes.json');
+const giftCatalog = new Map(); // id -> { id, name, diamonds, image }
+const isOfficialImg = u => typeof u === 'string' && /^https:\/\//i.test(u);
+try {
+  for (const g of JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'))) if (g && g.id && g.name && isOfficialImg(g.image)) giftCatalog.set(String(g.id), g);
+} catch {}
+let catalogDirty = false, giftsBroadcastT = null;
+function catalogAdd(g) {
+  if (!g || !g.id || !g.name || !isOfficialImg(g.image) || String(g.id).startsWith('sim')) return false;
+  const id = String(g.id), old = giftCatalog.get(id);
+  const next = { id, name: String(g.name).slice(0, 60), diamonds: Number(g.diamonds) || old?.diamonds || 0, image: g.image };
+  if (old && old.name === next.name && old.image === next.image && old.diamonds === next.diamonds) return false;
+  giftCatalog.set(id, next); catalogDirty = true;
+  // avisa os painéis abertos (agrupado, pra não mandar a cada presente)
+  if (!giftsBroadcastT) giftsBroadcastT = setTimeout(() => { giftsBroadcastT = null; for (const ch of channels.values()) ch.emitAdmin('gifts', ch.giftList()); }, 2000);
+  return true;
+}
+function catalogList() { return [...giftCatalog.values()].sort((a, b) => a.diamonds - b.diamonds || a.name.localeCompare(b.name)); }
+function catalogImage(name) {
+  const n = String(name || '').trim().toLowerCase(); if (!n) return '';
+  for (const g of giftCatalog.values()) if (g.name.toLowerCase() === n) return g.image;
+  return '';
+}
+setInterval(() => {
+  if (!catalogDirty) return; catalogDirty = false;
+  fs.writeFile(CATALOG_FILE, JSON.stringify(catalogList()), e => { if (e) { catalogDirty = true; console.error('catálogo de presentes:', e.message); } });
+}, 10000).unref();
+
 class Channel {
   constructor(acc) {
     this.id = acc.id;
@@ -190,6 +242,7 @@ class Channel {
     // Placar da batalha (fica salvo) e imagens reais dos presentes de cada lado
     this.battle = Object.assign({ a: 0, b: 0, winsA: 0, winsB: 0, round: 1, winner: null, endedAt: 0, imgA: '', imgB: '' }, acc.battle || {});
     this.battleTimer = null;
+    this.arena = new Arena(this, acc.arena || {});
     this.room = 'c:' + acc.id;
     this.adminRoom = 'a:' + acc.id;
     this.connection = null;
@@ -209,6 +262,44 @@ class Channel {
     this.soundsDir = path.join(SOUNDS_ROOT, acc.overlayKey);
   }
 
+  // ---------------- Premium ----------------
+  premiumUntil() { return Number(this.acc.premiumUntil) || 0; }
+  isAdmin() { return ADMIN_LOGINS.has(String(this.acc.login).toLowerCase()); }
+  isPremium() { return this.isAdmin() || this.premiumUntil() > Date.now(); }
+  premiumInfo() { return { active: this.isPremium(), until: this.premiumUntil(), admin: this.isAdmin(), features: PREMIUM_FEATURES }; }
+  // Libera o Premium depois de um pagamento aprovado (uma vez por pagamento)
+  grantPremium(paymentId, plan, amount) {
+    const P = PLANS[plan]; if (!P) return false;
+    this.acc.payments ||= {};
+    if (this.acc.payments[paymentId]?.granted) return false;
+    const base = Math.max(Date.now(), this.premiumUntil());
+    this.acc.premiumUntil = base + P.days * 86400000;
+    this.acc.payments[paymentId] = { plan, amount, granted: Date.now() };
+    this.save();
+    this.addLog('premium', `Pagamento aprovado: ${P.name}. Premium até ${new Date(this.acc.premiumUntil).toLocaleDateString('pt-BR')}`);
+    this.emitAdmin('premium', this.premiumInfo());
+    this.emit('premiumState', { active: true });
+    return true;
+  }
+
+  // Todos os presentes que a conta pode escolher: catálogo do site + os da própria live.
+  // Só foto oficial do TikTok; os nomes comuns sem foto ainda entram, mas sem imagem.
+  giftList() {
+    const out = [], seen = new Set();
+    for (const g of [...catalogList(), ...this.gifts]) {
+      const k = g.name.toLowerCase(); if (seen.has(k) || !isOfficialImg(g.image)) continue;
+      seen.add(k); out.push({ id: g.id, name: g.name, diamonds: g.diamonds, image: g.image });
+    }
+    for (const f of FAKE_GIFTS) if (!seen.has(f.name.toLowerCase())) { seen.add(f.name.toLowerCase()); out.push({ ...f, image: '' }); }
+    return out.sort((a, b) => a.diamonds - b.diamonds || a.name.localeCompare(b.name));
+  }
+  // Foto oficial de um presente pelo nome (as imagens dadas primeiro, se forem oficiais)
+  giftImageFor(name, ...prefer) {
+    for (const u of prefer) if (isOfficialImg(u)) return u;
+    const n = String(name || '').trim().toLowerCase(); if (!n) return '';
+    const own = this.gifts.find(x => x.name.toLowerCase() === n && isOfficialImg(x.image));
+    return catalogImage(n) || own?.image || '';
+  }
   emptyStats() { return { viewers: 0, likes: 0, sessionLikes: 0, diamonds: 0, follows: 0, shares: 0, gifts: 0, subscribes: 0, joins: 0, messages: 0, topGifters: {} }; }
   publicStats() {
     const top = Object.values(this.stats.topGifters).sort((a, b) => b.diamonds - a.diamonds).slice(0, 10);
@@ -256,15 +347,17 @@ class Channel {
   battleState() {
     const B = this.config.battle || {}, st = this.battle;
     return { a: st.a, b: st.b, winsA: st.winsA, winsB: st.winsB, round: st.round, winner: st.winner, endedAt: st.endedAt,
-      goal: Math.max(1, Number(B.goal) || 500), imgA: B.a?.image || st.imgA || '', imgB: B.b?.image || st.imgB || '' };
+      goal: Math.max(1, Number(B.goal) || 500),
+      imgA: this.giftImageFor(B.a?.name, B.a?.image, st.imgA), imgB: this.giftImageFor(B.b?.name, B.b?.image, st.imgB) };
   }
   battleEmit() { this.emit('battle', this.battleState()); }
   battleGift(u, gift) {
+    if (!this.isPremium()) return; // Batalha de presentes é Premium
     const side = this.battleSideOf(gift);
     if (!side) return;
     const B = this.config.battle, st = this.battle;
     // guarda a imagem real do presente desse lado (vinda do TikTok)
-    if (gift.image && !gift.image.startsWith('/img/')) { const k = side === 'a' ? 'imgA' : 'imgB'; if (st[k] !== gift.image) { st[k] = gift.image; this.dirty = true; } }
+    if (isOfficialImg(gift.image)) { const k = side === 'a' ? 'imgA' : 'imgB'; if (st[k] !== gift.image) { st[k] = gift.image; this.dirty = true; } }
     if (st.winner) return; // entre uma rodada e outra não conta
     const amount = B.mode === 'coins' ? gift.total : gift.count;
     if (!amount) return;
@@ -314,6 +407,7 @@ class Channel {
     this.acc.points = this.points;
     this.acc.ranks = this.ranks;
     this.acc.battle = this.battle;
+    this.acc.arena = this.arena.save();
     saveJson(accFile(this.id), this.acc);
     this.dirty = false;
   }
@@ -398,11 +492,12 @@ class Channel {
       const gid = String(d.giftId || g.id || '');
       const gname = g.giftName || g.name || ext.name || '';
       const gimg = d.giftPictureUrl || pickImage(g.giftImage) || pickImage(g.image) || pickImage(g.icon) || pickImage(ext.image) || '';
+      catalogAdd({ id: gid, name: gname, diamonds: Number(g.diamondCount ?? 0), image: gimg });
       if (gid && gname && gimg && !this.gifts.some(x => x.id === gid)) {
         this.gifts.push({ id: gid, name: gname, diamonds: Number(g.diamondCount ?? 0), image: gimg });
         this.gifts.sort((a, b) => a.diamonds - b.diamonds);
         this.acc.gifts = this.gifts; this.dirty = true;
-        this.emitAdmin('gifts', [...this.gifts, ...FAKE_GIFTS.filter(f => !this.gifts.some(g => g.name.toLowerCase() === f.name.toLowerCase()))]);
+        this.emitAdmin('gifts', this.giftList());
       }
       if (giftType === 1 && !d.repeatEnd) return; // sequência ainda em andamento
       const known = this.gifts.find(x => x.id === gid);
@@ -412,7 +507,7 @@ class Channel {
         type: 'gift', user: normUser(d.user),
         gift: {
           id: gid, name: gname || known?.name || 'presente',
-          image: gimg || known?.image || '',
+          image: gimg || known?.image || catalogImage(gname) || '',
           diamonds, count, total: diamonds * count
         }
       });
@@ -470,7 +565,7 @@ class Channel {
     this.lastActivity = Date.now();
 
     switch (ev.type) {
-      case 'chat': S.messages++; this.addPoints(u, P.perChat); break;
+      case 'chat': S.messages++; this.addPoints(u, P.perChat); if (this.isPremium()) this.arena.onChat(u, ev.comment); break;
       case 'gift': {
         S.gifts += ev.gift.count; S.diamonds += ev.gift.total;
         const key = u.uniqueId || u.id;
@@ -480,16 +575,18 @@ class Channel {
         this.addPoints(u, P.perDiamond * ev.gift.total);
         this.addRank('coins', u, ev.gift.total);
         this.battleGift(u, ev.gift);
+        if (this.isPremium()) this.arena.onGift(u, ev.gift);
         this.timerAdd(T.perDiamond * ev.gift.total, `${u.nickname}: ${ev.gift.count}x ${ev.gift.name}`);
         break;
       }
-      case 'follow': S.follows++; this.addPoints(u, P.perFollow); this.timerAdd(T.perFollow, `${u.nickname} seguiu`); break;
-      case 'share': S.shares++; this.addPoints(u, P.perShare); this.timerAdd(T.perShare, `${u.nickname} compartilhou`); break;
+      case 'follow': if (this.isPremium()) this.arena.onFollowShare(u); S.follows++; this.addPoints(u, P.perFollow); this.timerAdd(T.perFollow, `${u.nickname} seguiu`); break;
+      case 'share': if (this.isPremium()) this.arena.onFollowShare(u); S.shares++; this.addPoints(u, P.perShare); this.timerAdd(T.perShare, `${u.nickname} compartilhou`); break;
       case 'subscribe': S.subscribes++; this.timerAdd(T.perSubscribe, `${u.nickname} se inscreveu`); break;
       case 'join': S.joins++; this.addPoints(u, P.perJoin); break;
       case 'like': {
         S.sessionLikes += ev.likes.count;
         this.addRank('likes', u, ev.likes.count);
+        if (this.isPremium()) this.arena.onLike(u, ev.likes.count);
         S.likes = ev.likes.total ? Math.max(S.likes, ev.likes.total) : S.likes + ev.likes.count;
         this.addPoints(u, P.perLike * ev.likes.count);
         if (Number(T.per100Likes)) this.timerAdd(Number(T.per100Likes) * ev.likes.count / 100, null);
@@ -686,14 +783,16 @@ class Channel {
     switch (body.type) {
       case 'chat': return this.handleEvent({ type: 'chat', user, comment: String(body.comment || 'Oi, tudo bem? 😄🔥').slice(0, 300) });
       case 'gift': {
-        const pool = this.gifts.length ? this.gifts : FAKE_GIFTS;
+        const all = this.giftList();
         const want = String(body.giftName || '').trim();
-        const all = [...pool, ...FAKE_GIFTS];
+        // sorteia entre os presentes baratos que já têm foto oficial
+        const withImg = all.filter(x => x.image), cheap = withImg.filter(x => x.diamonds <= 100);
+        const pool = cheap.length ? cheap : (withImg.length ? withImg : FAKE_GIFTS.slice(0, 5));
         // se o nome não existe na lista, simula um presente com esse nome
-        const g = (want && (all.find(x => x.name.toLowerCase() === want.toLowerCase()) || { id: 'sim-' + want.toLowerCase().replace(/\W+/g, '-'), name: want, diamonds: 0, image: '/img/presente.svg' }))
-          || FAKE_GIFTS[Math.floor(Math.random() * 5)];
+        const g = (want && (all.find(x => x.name.toLowerCase() === want.toLowerCase()) || { id: 'sim-' + want.toLowerCase().replace(/\W+/g, '-'), name: want, diamonds: 0, image: '' }))
+          || pool[Math.floor(Math.random() * pool.length)];
         const count = Math.min(999, Math.max(1, Number(body.count) || 1));
-        return this.handleEvent({ type: 'gift', user, gift: { id: g.id, name: g.name, image: g.image || '/img/presente.svg', diamonds: g.diamonds, count, total: g.diamonds * count } });
+        return this.handleEvent({ type: 'gift', user, gift: { id: g.id, name: g.name, image: g.image || catalogImage(g.name) || '', diamonds: g.diamonds, count, total: g.diamonds * count } });
       }
       case 'like': return this.handleEvent({ type: 'like', user, likes: { count: Math.min(500, Number(body.count) || 15), total: 0 } });
       case 'follow': case 'share': case 'subscribe': case 'join': return this.handleEvent({ type: body.type, user });
@@ -703,8 +802,9 @@ class Channel {
   testRule(id) {
     const r = this.config.rules.find(x => x.id === id);
     if (!r) return false;
-    const g = FAKE_GIFTS[2];
-    this.executeRule(r, { type: r.trigger.type, user: fakeUser('Teste'), comment: r.trigger.command || 'mensagem de teste', gift: { ...g, image: '/img/presente.svg', count: 3, total: g.diamonds * 3 }, likes: { count: 100 } });
+    const list = this.giftList(), want = String(r.trigger.giftName || '').trim().toLowerCase();
+    const g = (want && list.find(x => x.name.toLowerCase() === want)) || list.find(x => x.image && x.diamonds >= (r.trigger.minDiamonds || 0)) || FAKE_GIFTS[2];
+    this.executeRule(r, { type: r.trigger.type, user: fakeUser('Teste'), comment: r.trigger.command || 'mensagem de teste', gift: { ...g, image: g.image || '', count: 3, total: g.diamonds * 3 }, likes: { count: 100 } });
     return true;
   }
 
@@ -732,7 +832,7 @@ setInterval(() => {
     if (listeners) ch.lastActivity = Date.now();
     if (!listeners && Date.now() - ch.lastActivity > IDLE_DISCONNECT_MIN * 60000) {
       if (ch.wantConnected) ch.disconnectLive('Desconectado por inatividade (nenhum painel ou overlay aberto).');
-      if (!ch.wantConnected && !ch.timer.running) { if (ch.dirty) ch.save(); channels.delete(ch.id); }
+      if (!ch.wantConnected && !ch.timer.running && ['idle', 'waiting'].includes(ch.arena.phase)) { ch.arena.stop(); if (ch.dirty) ch.save(); channels.delete(ch.id); }
     }
   }
 }, 5000);
@@ -863,9 +963,15 @@ app.post('/api/overlay-key/reset', auth, (req, res) => {
 // ---------------------------------------------------------------------------
 // API: painel
 // ---------------------------------------------------------------------------
+// Catálogo público (sem dados de conta): usado nas prévias dos overlays e na página inicial
+app.get('/api/presentes', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json(catalogList().map(({ id, name, diamonds, image }) => ({ id, name, diamonds, image })));
+});
+
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: [...ch.gifts, ...FAKE_GIFTS.filter(f => !ch.gifts.some(g => g.name.toLowerCase() === f.name.toLowerCase()))], pointsTop: ch.topPoints(10), battle: ch.battleState(), sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
+  res.json({ premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
@@ -894,7 +1000,27 @@ app.post('/api/alert', auth, (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/points', auth, (req, res) => res.json(req.ch.topPoints(300)));
-app.post('/api/battle/:action', auth, (req, res) => {
+// Jogo Arena: simulador e controles
+function needPremium(req, res, next) {
+  if (req.ch.isPremium()) return next();
+  res.status(402).json({ error: 'Esta função é do Premium. Assine na aba Premium.', premium: true });
+}
+app.post('/api/arena/:action', auth, needPremium, (req, res) => {
+  const ch = req.ch, A = ch.arena, a = req.params.action, b = req.body || {};
+  const side = b.side === 1 || b.side === '1' ? 1 : b.side === 0 || b.side === '0' ? 0 : null;
+  switch (a) {
+    case 'join': A.join(fakeUser(b.name), 'teste'); break;
+    case 'power': A.powerup(fakeUser('Teste'), String(b.effect || ''), 1, side); break;
+    case 'cheer': { for (let i = 0; i < 5; i++) A.onChat(fakeUser(), side === 1 ? '2' : '1'); break; }
+    case 'energy': if (side !== null) { A.addEnergy(side, 40); A.emit(); } break;
+    case 'skip': A.skip(); break;
+    case 'reset': A.reset(); break;
+    case 'champions-reset': A.resetChampions(); break;
+    default: return res.status(400).json({ error: 'Ação desconhecida.' });
+  }
+  res.json(A.state());
+});
+app.post('/api/battle/:action', auth, needPremium, (req, res) => {
   const ch = req.ch, a = req.params.action;
   if (a === 'round') ch.battleNewRound();
   else if (a === 'reset') ch.battleResetAll();
@@ -902,7 +1028,7 @@ app.post('/api/battle/:action', auth, (req, res) => {
     const side = req.body?.side === 'b' ? 'b' : 'a', S = ch.config.battle[side] || {};
     const name = String(S.name || '').split(',')[0].trim() || 'Presente';
     const count = Math.min(999, Math.max(1, Number(req.body?.count) || 1));
-    ch.handleEvent({ type: 'gift', user: fakeUser(), gift: { id: S.giftId || 'sim-' + side, name, image: S.image || ch.battle[side === 'a' ? 'imgA' : 'imgB'] || '/img/presente.svg', diamonds: Number(S.coins) || 1, count, total: (Number(S.coins) || 1) * count } });
+    ch.handleEvent({ type: 'gift', user: fakeUser(), gift: { id: S.giftId || 'sim-' + side, name, image: ch.giftImageFor(name, S.image, ch.battle[side === 'a' ? 'imgA' : 'imgB']), diamonds: Number(S.coins) || 1, count, total: (Number(S.coins) || 1) * count } });
   } else return res.status(400).json({ error: 'Ação desconhecida.' });
   res.json(ch.battleState());
 });
@@ -938,6 +1064,92 @@ app.delete('/api/sounds/:name', auth, (req, res) => {
   res.json({ ok: true, sounds: req.ch.listSounds() });
 });
 
+// ---------------- Pagamentos (Checkout Pro) ----------------
+// Cria a preferência do plano escolhido e devolve o init_point (página de pagamento do Mercado Pago)
+app.post('/api/premium/checkout', auth, async (req, res) => {
+  const plan = String(req.body?.plan || '');
+  const P = PLANS[plan];
+  if (!P) return res.status(400).json({ error: 'Plano inválido.' });
+  if (!mpClient) return res.status(503).json({ error: 'Os pagamentos ainda não foram ligados neste site. O dono do site precisa colocar a credencial do Mercado Pago.' });
+  const ch = req.ch;
+  const baseUrl = configuredAppUrl || `${req.protocol}://${req.get('host')}`;
+  const ref = `${ch.id}:${plan}:${uid(8)}`;
+  try {
+    const preference = new Preference(mpClient);
+    const result = await preference.create({
+      body: {
+        items: [{ id: `faisca-${plan}`, title: `Faísca Live: ${P.name}`, description: `${P.days} dias de Premium (Arena e Batalha de presentes)`, quantity: 1, unit_price: P.price, currency_id: 'BRL' }],
+        back_urls: { success: `${baseUrl}/painel?pagamento=sucesso`, failure: `${baseUrl}/painel?pagamento=falhou`, pending: `${baseUrl}/painel?pagamento=pendente` },
+        // auto_return só com APP_URL público começando com https:// (o Mercado Pago recusa localhost)
+        ...(publicAppUrl ? { auto_return: 'approved' } : {}),
+        ...(publicAppUrl ? { notification_url: `${configuredAppUrl}/webhooks/mp` } : {}),
+        external_reference: ref,
+        metadata: { account: ch.id, plan },
+        statement_descriptor: 'FAISCA LIVE'
+      },
+      requestOptions: { idempotencyKey: ref }
+    });
+    ch.acc.pending ||= {};
+    ch.acc.pending[ref] = { plan, created: Date.now() };
+    ch.save();
+    // Sempre init_point: o Mercado Pago não tem mais ambiente separado de testes
+    res.json({ init_point: result.init_point });
+  } catch (e) {
+    console.error('[mp] erro ao criar preferência:', e?.message || e);
+    res.status(502).json({ error: 'Não foi possível abrir o pagamento agora. Tente de novo em instantes.' });
+  }
+});
+
+// Confere um pagamento direto no Mercado Pago e libera o Premium se estiver aprovado
+async function confirmPayment(paymentId) {
+  if (!mpClient || !paymentId) return { ok: false };
+  const p = await new Payment(mpClient).get({ id: String(paymentId) });
+  const [accId, plan] = String(p.external_reference || '').split(':');
+  const ch = accId && getChannel(accId);
+  if (!ch || !PLANS[plan]) return { ok: false, status: p.status };
+  // o valor pago precisa bater com o preço do plano
+  const paidOk = Math.abs(Number(p.transaction_amount) - PLANS[plan].price) < 0.01 && p.currency_id === 'BRL';
+  if (p.status === 'approved' && paidOk) { ch.grantPremium(String(p.id), plan, p.transaction_amount); return { ok: true, status: p.status, ch }; }
+  return { ok: false, status: p.status, ch };
+}
+
+// Volta do Mercado Pago: o painel manda o payment_id e o servidor confere no Mercado Pago (não confia na URL)
+app.post('/api/premium/verify', auth, async (req, res) => {
+  try {
+    const r = await confirmPayment(req.body?.payment_id);
+    if (r.ch && r.ch.id !== req.ch.id) return res.status(403).json({ error: 'Esse pagamento é de outra conta.' });
+    res.json({ status: r.status || 'desconhecido', premium: req.ch.premiumInfo() });
+  } catch (e) {
+    res.status(502).json({ error: 'Não foi possível conferir o pagamento agora.', premium: req.ch.premiumInfo() });
+  }
+});
+
+// Webhook do Mercado Pago: valida a assinatura (x-signature) e confere o pagamento na API
+const seenNotifications = new Map();
+app.post('/webhooks/mp', (req, res) => {
+  const dataId = String(req.query['data.id'] || req.body?.data?.id || '');
+  const type = String(req.body?.type || req.query.type || '');
+  if (MP_SIGNING_KEY) {
+    const signature = String(req.headers['x-signature'] || '');
+    const requestId = String(req.headers['x-request-id'] || '');
+    const parts = Object.fromEntries(signature.split(',').map(p => p.split('=').map(x => x.trim())));
+    const { ts, v1 } = parts;
+    if (!ts || !v1 || !dataId || !requestId) return res.status(400).end();
+    const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${ts};`;
+    const expected = crypto.createHmac('sha256', MP_SIGNING_KEY).update(manifest).digest('hex');
+    const valid = expected.length === v1.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));
+    if (!valid) return res.status(401).end();
+  }
+  res.status(200).end(); // responde na hora; processa depois
+  if (type !== 'payment' || !dataId) return;
+  const key = type + ':' + dataId;
+  if (seenNotifications.has(key) && Date.now() - seenNotifications.get(key) < 60000) return;
+  seenNotifications.set(key, Date.now());
+  if (seenNotifications.size > 5000) seenNotifications.clear();
+  // Nada é liberado sem conferir o pagamento direto na API do Mercado Pago
+  queueMicrotask(() => confirmPayment(dataId).catch(e => console.error('[mp] webhook:', e?.message || e)));
+});
+
 app.get('/healthz', (_req, res) => res.json({ ok: true, canais: channels.size }));
 
 // Excluir conta (pede a senha): apaga configurações, pontos, votos e sons
@@ -945,6 +1157,7 @@ app.post('/api/account/delete', auth, async (req, res) => {
   const ch = req.ch;
   if (!checkPassword(String(req.body?.password || ''), ch.acc)) return res.status(401).json({ error: 'Senha incorreta.' });
   await ch.disconnectLive('Conta excluída.');
+  ch.arena.stop(); clearTimeout(ch.battleTimer);
   index.byLogin.delete(ch.acc.login);
   index.byOverlay.delete(ch.acc.overlayKey);
   for (const t of ch.acc.tokens || []) index.byToken.delete(t);
@@ -987,6 +1200,9 @@ io.on('connection', socket => {
   socket.emit('timer', ch.timerState());
   socket.emit('pointsTop', ch.topPoints(10));
   socket.emit('battle', ch.battleState());
+  socket.emit('arena', ch.arena.state());
+  socket.emit('premiumState', { active: ch.isPremium() });
+  if (socket.data.admin) socket.emit('premium', ch.premiumInfo());
   socket.emit('connStatus', { status: ch.conn.status });
   if (socket.data.admin) socket.emit('conn', ch.conn);
 });

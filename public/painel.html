@@ -70,7 +70,7 @@
               <button class="btn sm" onclick="sim('join')">👋 Entrou</button>
             </div>
             <div class="row" style="margin-bottom:10px">
-              <div><label>Presente</label><select id="sim-gift"></select></div>
+              <div><label>Presente</label><div class="with-thumb"><span id="sim-gift-img"></span><select id="sim-gift"></select></div></div>
               <div style="flex:0 0 90px"><label>Qtd.</label><input type="number" id="sim-count" value="1" min="1"></div>
               <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="sim('gift',{giftName:simGift.value,count:simCount.value})">🎁 Enviar</button></div>
             </div>
@@ -94,6 +94,11 @@
         <div style="flex:0 0 auto"><button class="btn primary" onclick="editRule()">+ Nova regra</button></div>
       </div>
       <div class="rules" id="rules"></div>
+      <div class="card" style="margin-top:18px">
+        <h3>Presentes do TikTok</h3>
+        <p class="muted" style="margin-top:0">Fotos oficiais dos presentes que já chegaram nas lives conectadas ao Faísca. Clique num presente pra criar uma regra só pra ele.</p>
+        <div class="gift-pick gallery" id="gift-gallery"></div>
+      </div>
     </section>
 
     <!-- ===================== SONS ===================== -->
@@ -340,6 +345,7 @@
 
     <!-- ===================== BATALHA ===================== -->
     <section class="tab" id="tab-batalha">
+      <div class="banner lock" data-premium-lock hidden>⭐ A Batalha de presentes é do <b>Premium</b>. Você pode ver como funciona, mas ela só conta presentes na live depois de assinar. <button class="btn sm primary" onclick="showTab('premium')">Ver planos</button></div>
       <div class="row" style="align-items:center;margin-bottom:14px">
         <div style="flex:3"><h2>Batalha de presentes</h2><p class="muted" style="margin:0">Dois presentes disputam entre si. Quem assiste escolhe um lado mandando um deles, e quem chegar primeiro na meta vence a rodada. Cada lado pode disparar a própria ação.</p></div>
       </div>
@@ -384,7 +390,7 @@
             <h3>Lado A</h3>
             <div class="field"><label>Presente</label>
               <div class="gift-pick" data-bt-pick="a"></div>
-              <div class="hint">Clique no presente. Os que já chegaram na sua live aparecem com a imagem real.</div></div>
+              <div class="hint">Clique no presente. As fotos são as oficiais do TikTok: um presente ganha foto assim que alguém manda ele numa live conectada ao Faísca.</div></div>
             <div class="row">
               <div class="field"><label>Nome do presente no TikTok</label><input type="text" data-bind="battle.a.name" list="bt-names"></div>
               <div class="field"><label>Nome que aparece na tela</label><input type="text" data-bind="battle.a.label"></div>
@@ -401,7 +407,7 @@
             <h3>Lado B</h3>
             <div class="field"><label>Presente</label>
               <div class="gift-pick" data-bt-pick="b"></div>
-              <div class="hint">Clique no presente. Os que já chegaram na sua live aparecem com a imagem real.</div></div>
+              <div class="hint">Clique no presente. As fotos são as oficiais do TikTok: um presente ganha foto assim que alguém manda ele numa live conectada ao Faísca.</div></div>
             <div class="row">
               <div class="field"><label>Nome do presente no TikTok</label><input type="text" data-bind="battle.b.name" list="bt-names"></div>
               <div class="field"><label>Nome que aparece na tela</label><input type="text" data-bind="battle.b.label"></div>
@@ -417,6 +423,102 @@
         </div>
       </div>
       <datalist id="bt-names"></datalist>
+    </section>
+
+    <!-- ===================== JOGOS ===================== -->
+    <section class="tab" id="tab-jogos">
+      <div class="row" style="align-items:center;margin-bottom:14px">
+        <div style="flex:3"><h2>Jogos</h2><p class="muted" style="margin:0">Jogos que o chat joga com você, ao vivo.</p></div>
+      </div>
+      <div class="banner lock" data-premium-lock hidden>⭐ O jogo Arena é do <b>Premium</b>. Você pode ver como funciona, mas ele só roda na live depois de assinar. <button class="btn sm primary" onclick="showTab('premium')">Ver planos</button></div>
+      <div class="card game-hero">
+        <div class="gh-ic" aria-hidden="true">🥊</div>
+        <div>
+          <h3 style="margin:0 0 4px">Arena</h3>
+          <p class="muted" style="margin:0">Quem manda o presente de entrada sobe no ringue como boxeador, com a foto de perfil no rosto. Lutas de 1 a 3 rounds, nocaute em câmera lenta, e quem vence fica no ringue. O chat digita 1 ou 2 pra torcer, e presentes viram power-ups.</p>
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <div class="card">
+            <h3>Agora no ringue</h3>
+            <div id="ar-live" style="margin-bottom:12px"></div>
+            <div class="row tight" style="margin-bottom:8px">
+              <button class="btn sm" onclick="arena('join')">🥊 Entrar um lutador</button>
+              <button class="btn sm" onclick="arena('cheer',{side:0})">📣 Torcer 1</button>
+              <button class="btn sm" onclick="arena('cheer',{side:1})">📣 Torcer 2</button>
+              <button class="btn sm" onclick="arena('energy',{side:0})">⚡ Energia pro 1</button>
+            </div>
+            <div class="row tight">
+              <button class="btn sm" onclick="arena('skip')">⏭ Encerrar luta</button>
+              <button class="btn sm danger" onclick="confirm('Tirar todo mundo do ringue e da fila?')&&arena('reset')">Esvaziar ringue</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Como entrar e lutar</h3>
+            <div class="row">
+              <div class="field"><label>Presente para entrar</label><input type="text" data-bind="arena.joinGift" list="bt-names" placeholder="ex.: Rose"></div>
+              <div class="field"><label>Ou comando no chat</label><input type="text" data-bind="arena.joinCommand" placeholder="!entrar"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>Rounds por luta</label><select data-bind="arena.rounds"><option value="1">1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option></select></div>
+              <div class="field"><label>Duração do round (s)</label><input type="number" data-bind="arena.roundSeconds" min="10" max="120"></div>
+              <div class="field"><label>Máximo na fila</label><input type="number" data-bind="arena.maxQueue" min="1" max="100"></div>
+            </div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.winnerStays"> Quem vence fica no ringue</label></div>
+            <div class="section-title">Torcida</div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.teamVotes"> O chat escolhe um lado digitando 1 ou 2</label></div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.likeEnergy"> Curtidas dão energia pro lado da pessoa</label></div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.giftEnergy"> Outros presentes dão energia pro lado da pessoa</label></div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.followEnergy"> Seguir e compartilhar dão energia</label></div>
+            <div class="section-title">Tela</div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.background"> Mostrar o fundo da arena (desligue pra ficar transparente)</label></div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.hints"> Mostrar a dica de como entrar</label></div>
+          </div>
+          <div class="card">
+            <div class="row" style="align-items:center;margin-bottom:8px"><h3 style="margin:0">Campeões</h3><div style="flex:0 0 auto"><button class="btn sm danger" onclick="confirm('Zerar as vitórias de todo mundo?')&&arena('champions-reset')">Zerar</button></div></div>
+            <div style="max-height:320px;overflow-y:auto"><table class="table" id="ar-champs"></table></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>Power-ups</h3>
+            <p class="muted" style="font-size:.9rem;margin-top:0">Cada presente desta lista vira um efeito na luta, a favor do lado de quem mandou.</p>
+            <div class="field"><label>Sugestões prontas</label><div class="row tight" id="ar-presets"></div></div>
+            <div id="ar-pu"></div>
+            <button class="btn sm" id="ar-add">+ Power-up</button>
+            <div class="chips" id="ar-fx-help" style="margin-top:12px"></div>
+          </div>
+          <div id="ar-widgets"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PREMIUM ===================== -->
+    <section class="tab" id="tab-premium">
+      <h2>Premium</h2>
+      <p class="muted" style="margin-top:0">O Premium libera o <b>jogo Arena</b> e a <b>Batalha de presentes</b>. Todo o resto do Faísca continua grátis.</p>
+      <div class="banner info" id="pm-status"></div>
+      <div class="plans" id="pm-plans" role="radiogroup" aria-label="Escolha o plano"></div>
+      <div class="pm-pay">
+        <div><div class="muted" style="font-size:.9rem">Total</div><div class="pm-total" id="pm-total"></div></div>
+        <button type="button" class="btn mp-btn" id="pm-pay" data-mp-checkout-cta="checkout-pro" onclick="startMpCheckout()">Pagar com Mercado Pago</button>
+      </div>
+      <script>
+        // Único botão de pagamento: cria a preferência no servidor e vai pra página do Mercado Pago (init_point)
+        async function startMpCheckout() {
+          const btn = document.getElementById('pm-pay'), msg = document.getElementById('pm-msg');
+          btn.disabled = true; msg.textContent = 'Abrindo o Mercado Pago…';
+          try {
+            const r = await fetch('/api/premium/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-token': TOKEN }, body: JSON.stringify({ plan: chosenPlan }) });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok || !data.init_point) throw new Error(data.error || 'Não deu pra abrir o pagamento. Tente de novo.');
+            window.location.assign(data.init_point);
+          } catch (e) { msg.textContent = e.message; btn.disabled = !paymentsReady; }
+        }
+      </script>
+      <p class="hint">Você paga numa página segura do Mercado Pago, com Pix ou cartão, e volta pra cá. O Premium é liberado assim que o pagamento é aprovado. Não é assinatura: não renova sozinho.</p>
+      <div class="pm-msg" id="pm-msg" role="status" aria-live="polite"></div>
     </section>
 
     <!-- ===================== OVERLAYS ===================== -->
@@ -517,7 +619,7 @@
           <option value="join">Alguém entrar na live</option>
         </select>
       </div>
-      <div class="field" data-for="gift"><label>Presente (vazio = qualquer um)</label><input type="text" id="r-gift" list="gift-list" placeholder="ex.: Rose, Lion"><datalist id="gift-list"></datalist></div>
+      <div class="field" data-for="gift"><label>Presente (vazio = qualquer um)</label><div class="with-thumb"><span id="r-gift-img"></span><input type="text" id="r-gift" list="gift-list" placeholder="ex.: Rose, Lion"></div><datalist id="gift-list"></datalist></div>
       <div class="field" data-for="gift" style="flex:0 0 140px"><label>Mín. moedas</label><input type="number" id="r-mindiamonds" min="0"></div>
       <div class="field" data-for="likes"><label>A cada quantas curtidas</label><input type="number" id="r-likes" min="1"></div>
       <div class="field" data-for="command"><label>Comando</label><input type="text" id="r-command" placeholder="!dança"></div>

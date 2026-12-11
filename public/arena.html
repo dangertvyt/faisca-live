@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena — Faísca Live</title>
+<link rel="stylesheet" href="/css/fonts.css">
+<style>
+  :root { --red: #FF3D5A; --red-d: #B5122E; --blue: #3D8BFF; --blue-d: #1A4FB8; --gold: #FFD23F; --ink: #120D1C; --spring: cubic-bezier(.2, 1.5, .4, 1); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; color: #fff; font-family: 'Figtree', system-ui, sans-serif; }
+  .w { display: none; position: absolute; inset: 0; }
+  .w.on { display: block; }
+  .disp { font-family: 'Bricolage Grotesque', 'Figtree', sans-serif; font-weight: 800; }
+  .shadow { text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  @keyframes popin { 0% { transform: scale(0); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  @keyframes floaty { 50% { transform: translateY(-6px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* =================== RINGUE =================== */
+  #ringue { overflow: hidden; }
+  .stage { position: absolute; inset: 0; transform-origin: 50% 62%; transition: transform .9s cubic-bezier(.2, .8, .3, 1), filter .6s; }
+  .stage.zoom-0 { transform: scale(1.45) translate(9%, -4%); }
+  .stage.zoom-1 { transform: scale(1.45) translate(-9%, -4%); }
+  .stage.slowmo { filter: saturate(1.4) contrast(1.1); }
+  .bg { position: absolute; inset: 0; background: radial-gradient(70% 55% at 50% 30%, #3B2463 0%, #1C1033 55%, #0B0716 100%); }
+  .bg.clear { background: none; }
+  .crowd { position: absolute; left: -5%; right: -5%; top: 34%; height: 30%; background-image: radial-gradient(circle at 50% 35%, rgba(150, 120, 200, .55) 0 7px, transparent 8px), radial-gradient(circle at 50% 35%, rgba(110, 85, 160, .5) 0 8px, transparent 9px); background-size: 26px 30px, 34px 36px; background-position: 0 0, 13px 14px; filter: blur(1.2px); opacity: .55; -webkit-mask: linear-gradient(180deg, transparent, #000 30%, #000 80%, transparent); mask: linear-gradient(180deg, transparent, #000 30%, #000 80%, transparent); }
+  .flash { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px 6px rgba(255,255,255,.8); animation: flash .35s ease-out forwards; }
+  @keyframes flash { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(2.5); } }
+  .spot { position: absolute; top: -10%; width: 34%; height: 95%; background: linear-gradient(180deg, rgba(255, 240, 200, .35), rgba(255, 240, 200, 0) 85%); clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); filter: blur(6px); mix-blend-mode: screen; transform-origin: 50% 0; }
+  .spot.l { left: 8%; animation: sweepL 7s ease-in-out infinite alternate; }
+  .spot.r { right: 8%; animation: sweepR 7s ease-in-out infinite alternate; }
+  .spot.c { left: 33%; opacity: 0; transition: opacity .6s; }
+  @keyframes sweepL { from { transform: rotate(-14deg); } to { transform: rotate(10deg); } }
+  @keyframes sweepR { from { transform: rotate(14deg); } to { transform: rotate(-10deg); } }
+  .floor { position: absolute; left: 6%; right: 6%; bottom: 7%; height: 34%; background: linear-gradient(180deg, #3A2E58, #2A2042 60%, #1E1732); clip-path: polygon(14% 0, 86% 0, 100% 78%, 100% 100%, 0 100%, 0 78%); }
+  .floor::after { content: '⚡'; position: absolute; left: 50%; top: 24%; transform: translateX(-50%) scaleY(.45); font-size: 120px; opacity: .1; filter: grayscale(1); }
+  .apron { position: absolute; left: 6%; right: 6%; bottom: 7%; height: 7.5%; background: linear-gradient(180deg, #4B2A7A, #2C1650); display: grid; place-items: center; font-size: 22px; letter-spacing: .4em; color: rgba(255,255,255,.55); }
+  .post { position: absolute; width: 16px; border-radius: 6px; }
+  .post.bl { left: calc(6% + 14% * .88); bottom: 41%; height: 22%; background: linear-gradient(90deg, var(--red-d), var(--red)); }
+  .post.br { right: calc(6% + 14% * .88); bottom: 41%; height: 22%; background: linear-gradient(90deg, var(--blue), var(--blue-d)); }
+  .post.fl { left: 5%; bottom: 7%; height: 34%; width: 22px; background: linear-gradient(90deg, #ccc, #fff, #bbb); z-index: 6; }
+  .post.fr { right: 5%; bottom: 7%; height: 34%; width: 22px; background: linear-gradient(90deg, #bbb, #fff, #ccc); z-index: 6; }
+  .rope { position: absolute; left: 17%; right: 17%; height: 4px; border-radius: 3px; }
+  .rope.back1 { bottom: 59%; background: var(--red); } .rope.back2 { bottom: 53%; background: #fff; } .rope.back3 { bottom: 47%; background: var(--blue); }
+  .rope.front { left: 5.5%; right: 5.5%; height: 6px; z-index: 6; opacity: .92; box-shadow: 0 2px 4px rgba(0,0,0,.4); }
+  .rope.f1 { bottom: 34%; background: var(--red); } .rope.f2 { bottom: 26%; background: #f1f1f1; } .rope.f3 { bottom: 18%; background: var(--blue); }
+
+  /* Boxeadores */
+  .boxer { position: absolute; bottom: 15%; width: 230px; height: 300px; z-index: 4; transition: left .8s cubic-bezier(.2, .9, .3, 1), right .8s cubic-bezier(.2, .9, .3, 1), opacity .5s; }
+  .boxer.s0 { left: 30%; } .boxer.s1 { right: 30%; }
+  .boxer.s1 .body { transform: scaleX(-1); }
+  .boxer.enter.s0 { left: 2%; opacity: 0; } .boxer.enter.s1 { right: 2%; opacity: 0; }
+  .boxer.alone.s0 { left: calc(50% - 115px); }
+  .boxer .body { position: absolute; inset: 0; animation: bob .9s ease-in-out infinite; }
+  .boxer.s1 .body { animation-name: bobm; }
+  @keyframes bob { 50% { transform: translateY(5px); } }
+  @keyframes bobm { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateY(5px); } }
+  .boxer svg { position: absolute; left: 0; bottom: 0; width: 230px; height: 230px; overflow: visible; }
+  .boxer .arm { transition: transform .12s ease-out; transform-box: fill-box; }
+  .boxer .arm .glove { transition: transform .2s var(--spring); transform-box: fill-box; transform-origin: center; }
+  .boxer.giant .arm.front .glove { transform: scale(1.7); }
+  .boxer.punch-f .arm.front { transform: translateX(62px); }
+  .boxer.punch-b .arm.back { transform: translateX(58px) translateY(4px); }
+  .boxer.hook .arm.front { transform: translate(50px, -14px) rotate(-18deg); }
+  .boxer.hit .body { animation: hit .32s ease-out; }
+  @keyframes hit { 0% { transform: translateX(0); filter: brightness(2.2) sepia(1) hue-rotate(-40deg); } 40% { transform: translateX(-18px) rotate(-5deg); } 100% { transform: translateX(0); filter: none; } }
+  .boxer.s1.hit .body { animation-name: hitm; }
+  @keyframes hitm { 0% { transform: scaleX(-1); filter: brightness(2.2) sepia(1) hue-rotate(-40deg); } 40% { transform: scaleX(-1) translateX(-18px) rotate(-5deg); } 100% { transform: scaleX(-1); filter: none; } }
+  .boxer.stun .body { animation: wobble .6s ease-in-out infinite; }
+  @keyframes wobble { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+  .boxer.s1.stun .body { animation-name: wobblem; }
+  @keyframes wobblem { 0%, 100% { transform: scaleX(-1); } 25% { transform: scaleX(-1) rotate(-6deg); } 75% { transform: scaleX(-1) rotate(6deg); } }
+  .boxer.ko .body { animation: none; transition: transform 1.6s cubic-bezier(.3, .1, .3, 1); transform: translateY(14px) rotate(-84deg); transform-origin: 50% 96%; }
+  .boxer.s1.ko .body { transform: scaleX(-1) translateY(14px) rotate(-84deg); }
+  .boxer.win .arm { transform: translate(-6px, -78px) rotate(-12deg); }
+  .boxer.win .body { animation: jump .7s ease-in-out infinite; }
+  .boxer.s1.win .body { animation-name: jumpm; }
+  @keyframes jump { 50% { transform: translateY(-16px); } }
+  @keyframes jumpm { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateY(-16px); } }
+  .boxer .head { position: absolute; left: 50%; top: 34px; width: 112px; height: 112px; margin-left: -60px; border-radius: 50%; padding: 7px; background: linear-gradient(145deg, #ffffff, #cfc7dc); box-shadow: 0 6px 16px rgba(0,0,0,.45), inset 0 -6px 10px rgba(0,0,0,.15); z-index: 2; }
+  .boxer .head img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 4px solid var(--tc); background: #2a2235; display: block; }
+  .boxer.s1 .head { margin-left: -52px; }
+  .boxer .stars { position: absolute; left: 50%; top: 18px; width: 120px; height: 30px; margin-left: -60px; display: none; z-index: 3; font-size: 22px; text-align: center; animation: spin 1.2s linear infinite; }
+  .boxer.stun .stars { display: block; }
+  .boxer .bubble { position: absolute; inset: -30px -26px -8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(160, 230, 255, .35), rgba(61, 139, 255, .18) 60%, rgba(61, 139, 255, .45)); border: 3px solid rgba(160, 230, 255, .75); box-shadow: 0 0 30px rgba(61, 200, 255, .6); display: none; z-index: 5; animation: shieldPulse 1s ease-in-out infinite; }
+  .boxer.shield .bubble { display: block; }
+  @keyframes shieldPulse { 50% { transform: scale(1.04); opacity: .8; } }
+  .boxer .tag { position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); white-space: nowrap; font-size: 18px; padding: 3px 12px; border-radius: 10px; background: var(--tc); z-index: 7; }
+
+  /* Efeitos */
+  .pow { position: absolute; z-index: 8; pointer-events: none; display: grid; place-items: center; animation: pow .55s ease-out forwards; }
+  .pow svg { width: 150px; height: 150px; }
+  .pow b { position: absolute; font-size: 30px; color: #1a0f14; transform: rotate(-8deg); }
+  @keyframes pow { 0% { transform: scale(.2) rotate(-20deg); opacity: 1; } 40% { transform: scale(1.1) rotate(4deg); } 100% { transform: scale(1.25); opacity: 0; } }
+  .dmg { position: absolute; z-index: 9; font-size: 38px; color: #fff; -webkit-text-stroke: 2px #B5122E; paint-order: stroke; pointer-events: none; animation: dmg 1s ease-out forwards; }
+  .dmg.big { font-size: 56px; color: var(--gold); }
+  .dmg.blk { color: #9EE6FF; -webkit-text-stroke-color: #1A4FB8; font-size: 30px; }
+  @keyframes dmg { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { transform: translateY(-10px) scale(1.15); opacity: 1; } 100% { transform: translateY(-90px) scale(1); opacity: 0; } }
+  .bolt { position: absolute; z-index: 9; top: 0; width: 120px; height: 75%; pointer-events: none; animation: bolt .7s steps(2) forwards; filter: drop-shadow(0 0 18px #FFE45C) drop-shadow(0 0 40px #fff); }
+  @keyframes bolt { 0%, 40% { opacity: 1; } 50% { opacity: .2; } 60%, 80% { opacity: 1; } 100% { opacity: 0; } }
+  .whiteflash { position: absolute; inset: 0; background: #fff; z-index: 20; pointer-events: none; animation: wflash .45s ease-out forwards; }
+  @keyframes wflash { from { opacity: .85; } to { opacity: 0; } }
+  .banana { position: absolute; z-index: 7; font-size: 64px; bottom: 14%; animation: banana 1s cubic-bezier(.2, .8, .3, 1) forwards; }
+  @keyframes banana { 0% { transform: translateX(-160px) rotate(-200deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateX(0) rotate(0); } }
+  .heart { position: absolute; z-index: 8; font-size: 34px; pointer-events: none; animation: heartup 1.4s ease-out forwards; }
+  @keyframes heartup { 0% { transform: translateY(0) scale(.5); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-160px) scale(1.2); opacity: 0; } }
+
+  /* HUD */
+  .hud { position: absolute; top: 18px; left: 22px; right: 22px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 18px; align-items: start; z-index: 12; transition: opacity .4s; }
+  .plate { display: flex; align-items: center; gap: 12px; background: rgba(15, 10, 25, .78); border-radius: 18px; padding: 10px 14px; backdrop-filter: blur(4px); border: 2px solid var(--tc); min-height: 78px; }
+  .plate.r { flex-direction: row-reverse; text-align: right; }
+  .plate .av { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 3px solid var(--tc); flex: none; background: #2a2235; }
+  .plate .info { flex: 1; min-width: 0; }
+  .plate .nm { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plate .nm small { font-size: 13px; color: var(--gold); margin: 0 6px; }
+  .hp { position: relative; height: 16px; border-radius: 9px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 6px; }
+  .hp i { position: absolute; inset: 0 auto 0 0; width: 100%; border-radius: 9px; background: linear-gradient(90deg, #2ED3A0, #A6F26A); transition: width .35s ease-out, background .4s; }
+  .hp i.mid { background: linear-gradient(90deg, #FFB703, #FFD23F); } .hp i.low { background: linear-gradient(90deg, #FF3D5A, #FF7A59); }
+  .hp u { position: absolute; inset: 0 auto 0 0; width: 100%; background: rgba(255,255,255,.55); transition: width 1s .25s ease-out; text-decoration: none; }
+  .plate.r .hp i, .plate.r .hp u { inset: 0 0 0 auto; }
+  .en { height: 6px; border-radius: 4px; background: rgba(255,255,255,.1); margin-top: 5px; overflow: hidden; }
+  .en i { display: block; height: 100%; width: 0; background: var(--gold); box-shadow: 0 0 8px var(--gold); transition: width .3s; }
+  .plate.r .en i { margin-left: auto; }
+  .icons { font-size: 15px; margin-top: 3px; min-height: 18px; }
+  .center { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .rnd { background: rgba(15, 10, 25, .85); border-radius: 14px; padding: 6px 16px; text-align: center; border: 2px solid rgba(255,255,255,.15); }
+  .rnd b { display: block; font-size: 14px; letter-spacing: .18em; opacity: .8; }
+  .rnd span { font-size: 30px; font-variant-numeric: tabular-nums; }
+  .cheer { width: 320px; }
+  .cheer .bar { display: flex; height: 22px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(255,255,255,.2); background: rgba(15,10,25,.8); }
+  .cheer .bar i { display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; transition: flex-grow .5s; min-width: 34px; }
+  .cheer .bar i:first-child { background: var(--red); } .cheer .bar i:last-child { background: var(--blue); }
+  .cheer p { margin: 4px 0 0; text-align: center; font-size: 14px; font-weight: 700; opacity: .9; }
+
+  .big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; z-index: 15; pointer-events: none; }
+  .big .t { display: inline-block; font-size: 110px; line-height: 1; letter-spacing: -.02em; color: #fff; -webkit-text-stroke: 4px #120D1C; paint-order: stroke; text-shadow: 0 8px 0 rgba(0,0,0,.35); animation: bigIn .7s var(--spring) both; }
+  .big .t.gold { color: var(--gold); }
+  .big .s { font-size: 28px; margin-top: 8px; animation: bigIn .7s .15s var(--spring) both; }
+  @keyframes bigIn { from { transform: scale(2.4) rotate(-6deg); opacity: 0; } }
+  .vs { display: flex; align-items: center; justify-content: center; gap: 28px; }
+  .vs .n { font-size: 46px; padding: 6px 22px; border-radius: 16px; animation: slideL .6s var(--spring) both; }
+  .vs .n.b { animation-name: slideR; }
+  .vs .x { font-size: 80px; color: var(--gold); -webkit-text-stroke: 3px #120D1C; paint-order: stroke; animation: popin .6s .3s var(--spring) both; font-style: italic; }
+  @keyframes slideL { from { transform: translateX(-400px); opacity: 0; } }
+  @keyframes slideR { from { transform: translateX(400px); opacity: 0; } }
+  .pu-banner { position: absolute; top: 120px; left: 50%; z-index: 14; display: flex; align-items: center; gap: 12px; background: rgba(15,10,25,.9); border: 2px solid var(--tc); border-radius: 18px; padding: 8px 18px 8px 10px; font-size: 22px; white-space: nowrap; animation: puIn 2.6s ease-out forwards; transform: translateX(-50%); }
+  .pu-banner .e { font-size: 34px; }
+  .pu-banner img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+  .pu-banner small { display: block; font-size: 13px; opacity: .75; font-family: 'Figtree'; font-weight: 700; }
+  @keyframes puIn { 0% { transform: translate(-50%, -30px) scale(.6); opacity: 0; } 12% { transform: translate(-50%, 0) scale(1.05); opacity: 1; } 18% { transform: translate(-50%, 0) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -10px); } }
+  .hint img { width: 34px; height: 34px; object-fit: contain; vertical-align: middle; margin: -6px 2px -4px 4px; }
+  .hint { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: 3.5%; z-index: 13; background: rgba(15,10,25,.85); border-radius: 16px; padding: 10px 20px; font-size: 22px; white-space: nowrap; border: 2px solid rgba(255, 210, 63, .5); animation: floaty 2.4s ease-in-out infinite; }
+  .hint b { color: var(--gold); }
+  .waitbox { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; z-index: 13; }
+  .waitbox .t { font-size: 44px; -webkit-text-stroke: 2px #120D1C; paint-order: stroke; }
+  .waitbox .s { font-size: 22px; margin-top: 6px; opacity: .9; }
+  .winbox { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); z-index: 16; text-align: center; }
+  .winbox .ribbon { display: inline-flex; align-items: center; gap: 14px; background: var(--gold); color: #120D1C; border-radius: 20px; padding: 10px 26px 10px 12px; font-size: 40px; box-shadow: 0 14px 40px rgba(0,0,0,.45); animation: popin .7s var(--spring) both; }
+  .winbox .ribbon img { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; border: 4px solid #120D1C; }
+  .winbox .s { margin-top: 10px; font-size: 22px; font-weight: 800; animation: popin .6s .25s var(--spring) both; }
+  .cf { position: absolute; width: 10px; height: 14px; border-radius: 2px; z-index: 30; pointer-events: none; }
+
+  /* =================== WIDGETS =================== */
+  .wd { position: absolute; left: 20px; top: 20px; background: rgba(15, 10, 25, .84); border-radius: 22px; padding: 16px 18px; min-width: 320px; box-shadow: 0 14px 40px rgba(0,0,0,.4); border: 2px solid rgba(255,255,255,.12); animation: popin .6s var(--spring) both; }
+  .wd .lbl { display: inline-block; background: var(--gold); color: #120D1C; border-radius: 10px; padding: 3px 12px; font-size: 17px; letter-spacing: .06em; margin-bottom: 10px; }
+  .pu-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 14px; border: 2px solid rgba(255,255,255,.15); margin-bottom: 7px; font-size: 19px; }
+  .pu-row img { width: 36px; height: 36px; object-fit: contain; }
+  .pu-row .gi { width: 36px; text-align: center; font-size: 26px; }
+  .pu-row .ar { opacity: .6; }
+  .pu-row .ef { font-size: 22px; }
+  .pu-row.fire { animation: rowfire .7s var(--spring); border-color: var(--gold); background: rgba(255, 210, 63, .15); }
+  @keyframes rowfire { 0% { transform: scale(1); } 35% { transform: scale(1.12) rotate(-2deg); } 100% { transform: scale(1); } }
+  .champs { display: flex; gap: 16px; align-items: flex-end; }
+  .ch { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
+  .ch img { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; background: #2a2235; }
+  .ch.first img { width: 70px; height: 70px; border-color: var(--gold); box-shadow: 0 0 16px rgba(255,210,63,.6); }
+  .ch .cr { position: absolute; top: -26px; font-size: 26px; animation: floaty 1.6s ease-in-out infinite; }
+  .ch .nm { font-size: 16px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ch .wn { background: #fff; color: #120D1C; border-radius: 10px; padding: 2px 10px; font-size: 18px; }
+  .ch.first .wn { background: var(--gold); }
+  .live { display: inline-block; margin-left: 8px; background: var(--red); color: #fff; border-radius: 8px; padding: 2px 8px; font-size: 13px; vertical-align: 3px; animation: floaty 1.4s ease-in-out infinite; }
+  .now-card { display: flex; align-items: center; gap: 10px; border: 2px solid #fff; border-radius: 16px; padding: 10px 14px; font-size: 21px; }
+  .now-card img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); }
+  .now-card .pill { background: var(--red); border-radius: 10px; padding: 2px 10px; }
+  .queue { display: flex; gap: 6px; margin-top: 10px; align-items: center; font-size: 15px; opacity: .9; }
+  .queue img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.6); margin-right: -10px; }
+  .queue span { margin-left: 16px; }
+  .pm-lock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; background: rgba(15, 10, 25, .9); border: 2px solid #FFD23F; border-radius: 20px; padding: 18px 26px; text-align: center; font-family: 'Figtree', sans-serif; color: #fff; max-width: 80vw; }
+  .pm-lock b { display: block; font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; color: #FFD23F; margin-bottom: 4px; }
+  .offline { position: absolute; left: 10px; bottom: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; z-index: 99; }
+</style>
+</head>
+<body>
+<div class="offline" id="offline">Faísca Live: sem conexão</div>
+
+<!-- ============ RINGUE ============ -->
+<div class="w" id="ringue">
+  <div class="stage" id="stage">
+    <div class="bg" id="bg"></div>
+    <div class="crowd" id="crowd"></div>
+    <div class="spot l"></div><div class="spot r"></div><div class="spot c" id="spotc"></div>
+    <div class="rope back1"></div><div class="rope back2"></div><div class="rope back3"></div>
+    <div class="post bl"></div><div class="post br"></div>
+    <div class="floor"></div>
+    <div class="apron disp">FAÍSCA ARENA</div>
+    <div id="boxers"></div>
+    <div class="rope front f1"></div><div class="rope front f2"></div><div class="rope front f3"></div>
+    <div class="post fl"></div><div class="post fr"></div>
+    <div id="fxl"></div>
+  </div>
+  <div class="hud" id="hud"></div>
+  <div id="overlay"></div>
+  <div class="hint disp" id="hint"></div>
+</div>
+
+<!-- ============ WIDGETS ============ -->
+<div class="w" id="powerups"><div class="wd"><div class="lbl disp">POWER-UPS</div><div id="pu-list"></div></div></div>
+<div class="w" id="campeoes"><div class="wd"><div class="lbl disp">CAMPEÕES</div><span class="live disp" id="ch-live" hidden>• AO VIVO</span><div class="champs" id="ch-list"></div></div></div>
+<div class="w" id="proximo"><div class="wd"><div class="lbl disp">AGORA</div><div id="nx"></div></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/audio.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const KEY = q.get('k') || '';
+const W = { 'arena': 'ringue', 'ringue': 'ringue', 'arena-powerups': 'powerups', 'powerups': 'powerups', 'arena-campeoes': 'campeoes', 'campeoes': 'campeoes', 'arena-proximo': 'proximo', 'proximo': 'proximo' }[q.get('w') || 'ringue'] || 'ringue';
+const PREVIEW = q.has('preview');
+const SFX = !PREVIEW && q.get('som') !== '0' && W === 'ringue';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AV = '/img/avatar.svg';
+const TC = ['#FF3D5A', '#3D8BFF'];
+$(W).classList.add('on');
+let st = null, cfg = null, clockSkew = 0;
+
+// ---------- Sons do ringue (sintetizados) ----------
+let actx = null;
+function ac() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; }
+function noiseHit(vol = .5, freq = 300, dur = .18) {
+  if (!SFX) return; const c = ac(), n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = c.createGain(); g.gain.value = vol;
+  s.connect(f).connect(g).connect(c.destination); s.start();
+  const o = c.createOscillator(), og = c.createGain(); o.frequency.setValueAtTime(140, c.currentTime); o.frequency.exponentialRampToValueAtTime(50, c.currentTime + .15);
+  og.gain.setValueAtTime(vol, c.currentTime); og.gain.exponentialRampToValueAtTime(.001, c.currentTime + .18); o.connect(og).connect(c.destination); o.start(); o.stop(c.currentTime + .2);
+}
+function bell() {
+  if (!SFX) return; const c = ac();
+  [0, .35].forEach(t => [880, 1320, 2200].forEach((fr, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = fr; g.gain.setValueAtTime(.25 / (i + 1), c.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + t + 1.2); o.connect(g).connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + 1.3); }));
+}
+function crowd(dur = 2, vol = .25) {
+  if (!SFX) return; const c = ac(), n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+  const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .6; const g = c.createGain(); g.gain.value = vol;
+  s.connect(f).connect(g).connect(c.destination); s.start();
+}
+function zap() { if (!SFX) return; const c = ac(), o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(1800, c.currentTime); o.frequency.exponentialRampToValueAtTime(80, c.currentTime + .5); g.gain.setValueAtTime(.2, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .5); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + .55); }
+
+// ---------- Boxeador (desenho próprio) ----------
+function boxerSVG(side) {
+  const col = side ? ['#3D8BFF', '#1A4FB8'] : ['#FF3D5A', '#B5122E'];
+  return `<svg viewBox="0 0 200 200" aria-hidden="true">
+    <defs><linearGradient id="sk${side}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBF8FF"/><stop offset="1" stop-color="#D6CDE6"/></linearGradient>
+    <radialGradient id="gl${side}" cx=".35" cy=".3"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".25" stop-color="${col[0]}"/><stop offset="1" stop-color="${col[1]}"/></radialGradient></defs>
+    <ellipse cx="100" cy="196" rx="70" ry="9" fill="rgba(0,0,0,.35)"/>
+    <g class="arm back"><path d="M92 70 Q120 72 132 78" stroke="url(#sk${side})" stroke-width="20" stroke-linecap="round" fill="none"/><g class="glove"><circle cx="140" cy="78" r="21" fill="url(#gl${side})"/><rect x="118" y="70" width="10" height="17" rx="4" fill="#fff" opacity=".85"/></g></g>
+    <rect x="72" y="150" width="20" height="40" rx="9" fill="url(#sk${side})"/><rect x="104" y="150" width="20" height="40" rx="9" fill="url(#sk${side})"/>
+    <rect x="66" y="184" width="30" height="12" rx="6" fill="${col[1]}"/><rect x="100" y="184" width="30" height="12" rx="6" fill="${col[1]}"/>
+    <path d="M62 120 h74 l4 38 q-20 8 -40 2 q-20 6 -42 -2z" fill="${col[0]}"/><rect x="62" y="118" width="74" height="9" rx="3" fill="#fff"/>
+    <path d="M58 66 q8 -14 24 -14 h34 q16 0 24 14 l-6 56 h-70z" fill="url(#sk${side})"/>
+    <path d="M86 80 q14 6 28 0 M84 98 q16 6 32 0" stroke="rgba(120,100,150,.35)" stroke-width="3" fill="none"/>
+    <g class="arm front"><path d="M106 72 Q138 86 148 92" stroke="url(#sk${side})" stroke-width="22" stroke-linecap="round" fill="none"/><g class="glove"><circle cx="160" cy="94" r="25" fill="url(#gl${side})"/><rect x="134" y="85" width="11" height="19" rx="4" fill="#fff" opacity=".85"/></g></g>
+  </svg>`;
+}
+function ensureBoxer(side, f) {
+  const box = $('boxers');
+  let el = box.querySelector(`.boxer.s${side}`);
+  if (!f) { if (el) { el.style.opacity = 0; setTimeout(() => el.remove(), 500); } return null; }
+  if (!el || el.dataset.id !== f.uniqueId) {
+    if (el) el.remove();
+    el = document.createElement('div');
+    el.className = `boxer s${side} enter`; el.dataset.id = f.uniqueId;
+    el.style.setProperty('--tc', TC[side]);
+    el.innerHTML = `<div class="body">${boxerSVG(side)}<div class="head"><img src="${esc(f.avatar || AV)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'"></div><div class="stars">💫 ⭐ 💫</div><div class="bubble"></div></div><div class="tag disp shadow">${esc(f.nickname)}</div>`;
+    box.append(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('enter')));
+  }
+  return el;
+}
+
+// ---------- Renderização do ringue ----------
+const fmtT = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+let lastPhase = '';
+function renderRing() {
+  if (W !== 'ringue' || !st) return;
+  $('bg').classList.toggle('clear', cfg && cfg.arena && cfg.arena.background === false);
+  const fighting = ['intro', 'fight', 'break', 'ko', 'result'].includes(st.phase);
+  const b0 = ensureBoxer(0, st.f[0]), b1 = ensureBoxer(1, st.f[1]);
+  if (b0) b0.classList.toggle('alone', !st.f[1]);
+  for (const [i, el] of [[0, b0], [1, b1]]) {
+    if (!el) continue; const f = st.f[i];
+    el.classList.toggle('stun', !!f.stunned && st.phase === 'fight');
+    el.classList.toggle('shield', !!f.shield);
+    el.classList.toggle('giant', f.glove > 0);
+    el.classList.toggle('win', st.phase === 'result' && st.winner && st.winner.side === i);
+    if (st.phase !== 'ko' && st.phase !== 'result') el.classList.remove('ko');
+  }
+  // HUD
+  const hud = $('hud');
+  hud.style.opacity = fighting && st.f[0] && st.f[1] ? 1 : 0;
+  if (st.f[0] && st.f[1]) {
+    // monta a barra de cima uma vez por luta e depois só atualiza (assim a vida desce animando)
+    const key = st.f[0].uniqueId + '|' + st.f[1].uniqueId;
+    if (hud.dataset.key !== key) {
+      hud.dataset.key = key;
+      const plate = i => `<div class="plate ${i ? 'r' : ''}" style="--tc:${TC[i]}"><img class="av" src="${esc(st.f[i].avatar || AV)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'" alt=""><div class="info"><div class="nm disp" data-h="nm${i}"></div><div class="hp"><u data-h="tr${i}"></u><i data-h="hp${i}"></i></div><div class="en"><i data-h="en${i}"></i></div><div class="icons" data-h="ic${i}"></div></div></div>`;
+      hud.innerHTML = plate(0) + `<div class="center"><div class="rnd disp"><b data-h="rd"></b><span id="clock"></span></div><div class="cheer" data-h="cheer"><div class="bar"><i data-h="v0"></i><i data-h="v1"></i></div><p>Digite <b>1</b> ou <b>2</b> no chat pra torcer</p></div></div>` + plate(1);
+    }
+    const H = n => hud.querySelector(`[data-h="${n}"]`);
+    for (const i of [0, 1]) {
+      const f = st.f[i], pct = f.hp;
+      H('nm' + i).innerHTML = esc(f.nickname) + (f.streak > 1 ? `<small>🔥 ${f.streak} seguidas</small>` : '');
+      const hp = H('hp' + i); hp.style.width = pct + '%'; hp.className = pct < 30 ? 'low' : pct < 60 ? 'mid' : '';
+      H('tr' + i).style.width = pct + '%';
+      H('en' + i).style.width = f.energy + '%';
+      H('ic' + i).textContent = (f.shield ? '🛡️' : '') + (f.glove > 0 ? '🥊' : '') + (f.power ? '💥' : '') + (f.stunned ? '💫' : '');
+    }
+    H('rd').textContent = `ROUND ${Math.max(1, st.round)}/${st.rounds}`;
+    const left = st.phaseEndsAt ? st.phaseEndsAt - (Date.now() + clockSkew) : 0;
+    $('clock').textContent = st.phase === 'fight' ? fmtT(left) : st.phase === 'break' ? 'intervalo' : st.phase === 'ko' ? 'KO!' : st.phase === 'result' ? 'fim' : 'já!';
+    const tv = st.votes[0] + st.votes[1], p0 = tv ? Math.round(st.votes[0] / tv * 100) : 50;
+    H('cheer').style.display = cfg && cfg.arena && cfg.arena.teamVotes === false ? 'none' : '';
+    H('v0').style.flexGrow = p0; H('v0').textContent = `1 · ${p0}%`;
+    H('v1').style.flexGrow = 100 - p0; H('v1').textContent = `${100 - p0}% · 2`;
+  }
+  // Dica embaixo e telas de espera
+  const C = (cfg && cfg.arena) || {};
+  const joinTxt = C.joinGift ? `Mande <b>${esc(String(C.joinGift).split(',')[0])}</b>${st.joinGiftImage ? `<img src="${esc(st.joinGiftImage)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${C.joinCommand ? ` ou digite <b>${esc(C.joinCommand)}</b>` : ''} pra entrar no ringue` : (C.joinCommand ? `Digite <b>${esc(C.joinCommand)}</b> pra entrar no ringue` : '');
+  const hint = $('hint');
+  const showHint = C.hints !== false && (st.phase === 'idle' || st.phase === 'waiting' || (fighting && st.queueSize === 0));
+  hint.style.display = showHint && joinTxt ? '' : 'none';
+  hint.innerHTML = joinTxt + (st.queueSize ? ` · ${st.queueSize} na fila` : '');
+  const ov = $('overlay');
+  if (st.phase !== lastPhase) {
+    if (st.phase === 'idle') ov.innerHTML = `<div class="waitbox"><div class="t disp">O ringue está vazio</div><div class="s">Quem vai ser o primeiro a lutar?</div></div>`;
+    else if (st.phase === 'waiting') ov.innerHTML = `<div class="waitbox"><div class="t disp">${esc(st.f[0].nickname)} está esperando</div><div class="s">Quem encara? 🥊</div></div>`;
+    else if (st.phase === 'result' && st.winner) {
+      ov.innerHTML = `<div class="winbox"><div class="ribbon disp"><img src="${esc(st.winner.avatar || AV)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'" alt="">${esc(st.winner.nickname)} venceu!</div><div class="s shadow">por ${esc(st.winner.how)}${st.f[st.winner.side] && st.f[st.winner.side].streak > 1 ? ` · ${st.f[st.winner.side].streak} vitórias seguidas 🔥` : ''}</div></div>`;
+      confetti(innerWidth / 2, innerHeight * .3, 160); crowd(3, .35);
+    } else if (!['ko'].includes(st.phase)) ov.innerHTML = '';
+    $('spotc').style.opacity = st.phase === 'result' || st.phase === 'waiting' ? 1 : 0;
+    if (st.phase !== 'ko') $('stage').className = 'stage';
+    lastPhase = st.phase;
+  }
+}
+setInterval(() => { const c = $('clock'); if (c && st && st.phase === 'fight') c.textContent = fmtT(st.phaseEndsAt - (Date.now() + clockSkew)); }, 250);
+
+// ---------- Efeitos ----------
+function confetti(x, y, n) {
+  const colors = ['#FFD23F', '#FF3D5A', '#3D8BFF', '#2ED3A0', '#fff', '#B98CFF'];
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('div'); p.className = 'cf'; p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.background = colors[i % colors.length];
+    document.body.append(p);
+    const a = Math.random() * Math.PI * 2, v = 200 + Math.random() * 420;
+    p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px, ${Math.sin(a) * v + 380}px) rotate(${Math.random() * 900}deg)`, opacity: 0 }], { duration: 1800 + Math.random() * 1200, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => p.remove();
+  }
+}
+function boxerEl(side) { return $('boxers').querySelector(`.boxer.s${side}`); }
+function impactPoint(side) {
+  // ponto entre os dois, do lado de quem apanha
+  const foe = boxerEl(1 - side), r = foe ? foe.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+  const sr = $('stage').getBoundingClientRect();
+  return { x: (side === 0 ? r.left + r.width * .3 : r.left + r.width * .7) - sr.left, y: r.top + r.height * .28 - sr.top };
+}
+function add(el, ms) { $('fxl').append(el); setTimeout(() => el.remove(), ms); }
+const POW = ['POW!', 'BAM!', 'TUM!', 'PÁ!'];
+function onPunch(e) {
+  const me = boxerEl(e.side), foe = boxerEl(1 - e.side); if (!me) return;
+  const cls = e.kind === 'hook' ? 'hook' : Math.random() < .5 ? 'punch-f' : 'punch-b';
+  me.classList.remove('punch-f', 'punch-b', 'hook'); void me.offsetWidth; me.classList.add(e.kind === 'glove' || e.kind === 'power' ? 'punch-f' : cls);
+  setTimeout(() => me.classList.remove('punch-f', 'punch-b', 'hook'), 170);
+  const p = impactPoint(e.side);
+  if (e.blocked) { const d = document.createElement('div'); d.className = 'dmg blk disp'; d.textContent = 'BLOQUEOU'; d.style.left = (p.x - 60) + 'px'; d.style.top = (p.y - 20) + 'px'; add(d, 1000); noiseHit(.15, 1800, .08); return; }
+  if (foe) { foe.classList.remove('hit'); void foe.offsetWidth; foe.classList.add('hit'); setTimeout(() => foe.classList.remove('hit'), 340); }
+  const big = e.kind !== 'jab';
+  if (big || Math.random() < .45) {
+    const w = document.createElement('div'); w.className = 'pow disp'; w.style.left = (p.x - 75) + 'px'; w.style.top = (p.y - 75) + 'px';
+    w.innerHTML = `<svg viewBox="0 0 100 100"><path d="M50 2 61 30 92 18 74 44 98 58 68 62 76 94 50 74 24 94 32 62 2 58 26 44 8 18 39 30z" fill="${big ? '#FFD23F' : '#fff'}" stroke="#120D1C" stroke-width="4"/></svg><b>${e.kind === 'power' ? 'BOOM!' : POW[Math.floor(Math.random() * POW.length)]}</b>`;
+    if (!big) w.style.transform = 'scale(.7)';
+    add(w, 600);
+  }
+  const d = document.createElement('div'); d.className = 'dmg disp' + (big ? ' big' : ''); d.textContent = '-' + e.dmg;
+  d.style.left = (p.x + (Math.random() * 40 - 20)) + 'px'; d.style.top = (p.y - 30) + 'px'; add(d, 1000);
+  noiseHit(big ? .7 : .4, big ? 500 : 320, big ? .25 : .15);
+  if (Math.random() < .25) flashCam();
+}
+function flashCam() { const c = $('crowd').getBoundingClientRect(); const f = document.createElement('div'); f.className = 'flash'; f.style.left = (Math.random() * innerWidth) + 'px'; f.style.top = (c.top + Math.random() * c.height) + 'px'; document.body.append(f); setTimeout(() => f.remove(), 400); }
+setInterval(() => { if (W === 'ringue' && st && st.phase === 'fight' && Math.random() < .5) flashCam(); }, 700);
+function bigText(html, ms = 1600) { const ov = $('overlay'); const d = document.createElement('div'); d.className = 'big'; d.innerHTML = html; ov.append(d); setTimeout(() => d.remove(), ms); }
+const EFFECT_FX = {
+  lightning(side) { const foe = boxerEl(1 - side); if (!foe) return; const r = foe.getBoundingClientRect(), sr = $('stage').getBoundingClientRect(); const b = document.createElement('div'); b.className = 'bolt'; b.style.left = (r.left - sr.left + r.width / 2 - 60) + 'px'; b.innerHTML = '<svg viewBox="0 0 60 300" preserveAspectRatio="none" width="100%" height="100%"><path d="M38 0 10 130 30 130 14 300 52 110 30 110 50 0z" fill="#FFF7B0" stroke="#FFD23F" stroke-width="3"/></svg>'; add(b, 800); const w = document.createElement('div'); w.className = 'whiteflash'; document.body.append(w); setTimeout(() => w.remove(), 500); zap(); },
+  banana(side) { const foe = boxerEl(1 - side); if (!foe) return; const r = foe.getBoundingClientRect(), sr = $('stage').getBoundingClientRect(); const b = document.createElement('div'); b.className = 'banana'; b.textContent = '🍌'; b.style.left = (r.left - sr.left + r.width / 2 - 30) + 'px'; add(b, 3000); },
+  heal(side) { const me = boxerEl(side); if (!me) return; const r = me.getBoundingClientRect(), sr = $('stage').getBoundingClientRect(); for (let i = 0; i < 8; i++) setTimeout(() => { const h = document.createElement('div'); h.className = 'heart'; h.textContent = i % 2 ? '💚' : '➕'; h.style.left = (r.left - sr.left + 40 + Math.random() * (r.width - 80)) + 'px'; h.style.top = (r.top - sr.top + 80 + Math.random() * 100) + 'px'; add(h, 1500); }, i * 110); },
+  glove() {}, shield() {}, power() {}
+};
+const EFX = { glove: ['🥊', 'Luva gigante!'], lightning: ['⚡', 'Raio!'], shield: ['🛡️', 'Escudo!'], banana: ['🍌', 'Casca de banana!'], heal: ['💚', 'Cura!'], power: ['💥', 'Soco poderoso!'] };
+function onFx(e) {
+  if (W === 'powerups' && e.type === 'powerup') { document.querySelectorAll(`.pu-row[data-ef="${e.effect}"]`).forEach(r => { r.classList.remove('fire'); void r.offsetWidth; r.classList.add('fire'); }); return; }
+  if (W !== 'ringue') return;
+  switch (e.type) {
+    case 'punch': onPunch(e); break;
+    case 'intro': bigText(`<div class="vs"><span class="n disp" style="background:${TC[0]}">${esc(e.a)}</span><span class="x disp">VS</span><span class="n b disp" style="background:${TC[1]}">${esc(e.b)}</span></div>`, 3300); crowd(2.5, .3); break;
+    case 'round': bigText(`<div class="t disp">ROUND ${e.round}</div><div class="s disp shadow">LUTEM!</div>`, 1500); bell(); break;
+    case 'bell': bell(); bigText(`<div class="t disp" style="font-size:70px">FIM DO ROUND ${e.round}</div>`, 1800); break;
+    case 'join': if (st && st.phase !== 'idle') bigText(`<div class="s disp shadow" style="font-size:30px">🥊 ${esc(e.who.nickname)} entrou na fila!</div>`, 1800); break;
+    case 'powerup': {
+      const [em, nm] = EFX[e.effect] || ['✨', e.effect];
+      const b = document.createElement('div'); b.className = 'pu-banner disp'; b.style.setProperty('--tc', TC[e.side]);
+      b.innerHTML = `<span class="e">${em}</span><div>${nm}<small>${esc(e.by.nickname)} ajudou ${esc(st && st.f[e.side] ? st.f[e.side].nickname : '')}</small></div><img src="${esc(e.by.avatar || AV)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'" alt="">`;
+      const n = $('overlay').querySelectorAll('.pu-banner').length; b.style.top = (150 + n * 66) + 'px';
+      $('overlay').append(b); setTimeout(() => b.remove(), 2700);
+      (EFFECT_FX[e.effect] || (() => {}))(e.side);
+      break;
+    }
+    case 'ko': {
+      const loser = boxerEl(1 - e.side), stg = $('stage');
+      const w = document.createElement('div'); w.className = 'whiteflash'; document.body.append(w); setTimeout(() => w.remove(), 500);
+      noiseHit(.9, 600, .35);
+      stg.classList.add('slowmo', 'zoom-' + (1 - e.side));
+      if (loser) setTimeout(() => loser.classList.add('ko'), 250);
+      setTimeout(() => { bigText(`<div class="t gold disp">NOCAUTE!</div>`, 2600); crowd(3, .4); }, 700);
+      setTimeout(() => stg.classList.remove('zoom-0', 'zoom-1', 'slowmo'), 3600);
+      break;
+    }
+  }
+}
+
+// ---------- Widgets ----------
+function renderWidgets() {
+  if (!st) return;
+  if (W === 'powerups') {
+    $('pu-list').innerHTML = (st.powerups || []).map(p => `<div class="pu-row disp" data-ef="${esc(p.effect)}">${p.image ? `<img src="${esc(p.image)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}<span>${esc(p.gift)}</span><span class="ar">→</span><span class="ef">${p.emoji || ''}</span><span>${esc(p.name || p.effect)}</span></div>`).join('') || '<div class="pu-row">Nenhum power-up configurado</div>';
+  }
+  if (W === 'campeoes') {
+    const top = (st.champions || []).slice(0, 3);
+    const order = top.length === 3 ? [top[1], top[0], top[2]] : top;
+    const inRing = new Set(st.f.filter(Boolean).map(f => f.uniqueId));
+    $('ch-live').hidden = !top.some(c => inRing.has(c.uniqueId));
+    $('ch-list').innerHTML = order.map(c => { const first = c === top[0]; return `<div class="ch ${first ? 'first' : ''}">${first ? '<span class="cr">👑</span>' : ''}<img src="${esc(c.avatar || AV)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'" alt=""><span class="nm disp">${esc(c.nickname)}</span><span class="wn disp">${top.indexOf(c) + 1} · 🏆${c.wins}</span></div>`; }).join('') || '<div class="disp" style="font-size:18px;opacity:.8">Ninguém venceu ainda</div>';
+  }
+  if (W === 'proximo') {
+    let html = '';
+    if (st.phase === 'waiting' && st.f[0]) html = `<div class="now-card disp"><img src="${esc(st.f[0].avatar || AV)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'" alt=""><span class="pill">${esc(st.f[0].nickname)}</span> está esperando: quem encara?</div>`;
+    else if (st.f[0] && st.f[1]) html = `<div class="now-card disp"><span class="pill" style="background:${TC[0]}">${esc(st.f[0].nickname)}</span> × <span class="pill" style="background:${TC[1]}">${esc(st.f[1].nickname)}</span></div>`;
+    else html = `<div class="now-card disp">Ringue vazio: quem sobe primeiro?</div>`;
+    html += st.queue.length ? `<div class="queue">${st.queue.map(x => `<img src="${esc(x.avatar || AV)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'" alt="" title="${esc(x.nickname)}">`).join('')}<span class="disp">Próximo: ${esc(st.queue[0].nickname)}${st.queueSize > 1 ? ` e mais ${st.queueSize - 1}` : ''}</span></div>` : `<div class="queue"><span class="disp" style="margin:0">Mande ${esc(String(st.joinGift || '').split(',')[0] || 'o presente')} pra ser o próximo</span></div>`;
+    $('nx').innerHTML = html;
+  }
+}
+
+// ---------- Prévia no painel ----------
+function demoState() {
+  const now = Date.now();
+  return { phase: 'fight', round: 2, rounds: 3, phaseEndsAt: now + 21000, now, votes: [13, 8], winner: null, queueSize: 2, joinGift: 'Rose', joinCommand: '!entrar',
+    f: [{ uniqueId: 'ana', nickname: 'Ana', avatar: '', hp: 72, energy: 40, streak: 2, glove: 3 }, { uniqueId: 'leo', nickname: 'Leo', avatar: '', hp: 38, energy: 15, shield: false }],
+    queue: [{ nickname: 'Bia', avatar: '' }, { nickname: 'Caio', avatar: '' }],
+    champions: [{ uniqueId: 'ana', nickname: 'Ana', wins: 9 }, { uniqueId: 'jo', nickname: 'Jonas', wins: 7 }, { uniqueId: 'mr', nickname: 'Mr. W', wins: 6 }],
+    powerups: (st && st.powerups) || [] };
+}
+
+// ---------- Conexão ----------
+if (!KEY) document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Link inválido. Copie de novo no painel do Faísca Live.</div>';
+const socket = io({ auth: { overlay: KEY } });
+socket.on('connect', () => $('offline').style.display = 'none');
+socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
+socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link não vale mais. Copie o link novo no painel.</div>'; });
+socket.on('config', c => { cfg = c; renderRing(); renderWidgets(); });
+socket.on('arena', s => {
+  clockSkew = s.now - Date.now();
+  if (PREVIEW && s.phase === 'idle') { const d = demoState(); d.powerups = s.powerups; s = d; clockSkew = 0; }
+  st = s; renderRing(); renderWidgets();
+});
+socket.on('arenaFx', onFx);
+// ---------- Recurso Premium ----------
+function premiumLock(active, label) {
+  let el = document.getElementById('pm-lock');
+  if (active || PREVIEW) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'pm-lock'; el.className = 'pm-lock'; document.body.append(el); }
+  el.innerHTML = `<b>⭐ ${label} é Premium</b>Assine o Premium no painel do Faísca Live pra usar na sua live.`;
+}
+socket.on('premiumState', p => premiumLock(p.active, 'O jogo Arena'));
+</script>
+</body>
+</html>

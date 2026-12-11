@@ -219,4 +219,34 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .bt-live b { display: block; font-size: .95rem; color: var(--muted); margin-bottom: 2px; }
 .bt-live span { font-family: var(--display); font-weight: 800; font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .bt-live em { font-style: normal; font-family: var(--display); font-weight: 800; font-size: 1.4rem; color: var(--accent2); }
-.gift-pick button .emo { font-size: 34px; line-height: 44px; height: 44px; }
+.gift-pick button.noimg { justify-content: center; min-height: 92px; border-style: dashed; }
+.gift-pick.gallery { max-height: 340px; }
+.gthumb { width: 30px; height: 30px; object-fit: contain; flex: 0 0 auto; display: block; }
+.with-thumb { display: flex; align-items: center; gap: 8px; }
+.with-thumb > span:empty, .thumb-slot:empty { display: none; }
+.with-thumb > input, .with-thumb > select { flex: 1; min-width: 0; }
+.thumb-slot { display: inline-flex; }
+
+/* Jogos */
+.game-hero { display: flex; gap: 18px; align-items: center; background: linear-gradient(120deg, rgba(255, 61, 90, .16), rgba(61, 139, 255, .14)); }
+.game-hero .gh-ic { font-size: 54px; line-height: 1; }
+#ar-pu .list-row select { flex: 0 0 200px; width: 200px; }
+
+/* Premium */
+.banner.lock { background: rgba(255, 210, 63, .1); border-color: rgba(255, 210, 63, .35); }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 16px 0; }
+.plan { position: relative; display: flex; flex-direction: column; gap: 4px; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 18px; cursor: pointer; margin: 0; color: var(--text); font-size: .95rem; font-weight: 500; }
+.plan:hover { border-color: var(--muted); }
+.plan.on { border-color: var(--accent); background: rgba(255, 210, 63, .06); }
+.plan input { position: absolute; opacity: 0; pointer-events: none; }
+.plan:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.plan b { font-family: var(--display); font-size: 1.2rem; }
+.plan .price { font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1.1; }
+.plan .tagp { position: absolute; top: -10px; right: 12px; background: var(--accent2); color: #fff; font-size: .72rem; font-weight: 800; padding: 2px 8px; border-radius: 8px; }
+.pm-pay { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; flex-wrap: wrap; }
+.pm-total { font-family: var(--display); font-weight: 800; font-size: 1.6rem; }
+.mp-btn { background: #009EE3; border: 0; color: #fff; font-size: 1.02rem; padding: 12px 22px; }
+.mp-btn:hover { background: #0089c4; border: 0; }
+.pm-msg { margin-top: 12px; min-height: 1.4em; font-weight: 600; }
+.pm-msg .ok { color: var(--ok); } .pm-msg .err { color: var(--bad); }
+.nav button.is-premium { color: var(--accent); }

@@ -120,6 +120,15 @@
   .works { margin-top: 44px; color: var(--dimm); font-size: .95rem; }
   .works b { color: var(--paper); font-weight: 700; }
 
+  .pricing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 860px; }
+  .price-card { background: var(--stage); border: 1.5px solid var(--rule); border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .price-card.hl { border-color: var(--spark); box-shadow: 0 0 0 1px var(--spark), 0 20px 60px rgba(255, 210, 63, .08); }
+  .price-card h3 { font-family: var(--display); font-weight: 800; font-size: 1.3rem; margin: 0; }
+  .price-card .pv { font-family: var(--display); font-weight: 800; font-size: 2.4rem; line-height: 1; }
+  .price-card .pv small { font-family: var(--font); font-size: 1rem; font-weight: 600; color: var(--mist); }
+  .price-card p { color: var(--mist); margin: 0; flex: 1; }
+  .price-card .pl { list-style: none; padding: 0; margin: 0; color: var(--mist); }
+  .price-card .cta { margin-top: 8px; }
   .faq { max-width: 760px; }
   .faq details { border-top: 1px solid var(--rule); }
   .faq details:last-child { border-bottom: 1px solid var(--rule); }
@@ -155,7 +164,7 @@
 
   @media (max-width: 920px) {
     .hero { grid-template-columns: 1fr; gap: 48px; padding-top: 24px; }
-    .groups, .steps { grid-template-columns: 1fr; gap: 36px; }
+    .groups, .steps, .pricing { grid-template-columns: 1fr; gap: 36px; }
     .top-band { grid-template-columns: 1fr; text-align: left; gap: 16px; }
     .top nav { display: none; }
     .top .cta { margin-left: auto; }
@@ -177,6 +186,7 @@
   <nav aria-label="Seções">
     <a href="#recursos">Recursos</a>
     <a href="#comecar">Como começar</a>
+    <a href="#planos">Planos</a>
     <a href="#perguntas">Perguntas</a>
   </nav>
   <button class="cta sm ghost" data-open="entrar">Entrar</button>
@@ -205,7 +215,7 @@
           <div class="r"><span>👑 Ana</span><span id="d-top">1.300</span></div>
           <div class="r"><span>Lucas</span><span>860</span></div>
         </div>
-        <div class="d-alert" id="d-alert"><div class="pic"><i></i><img src="/img/presente.svg" alt=""></div><div class="txt" id="d-alert-txt">Ana mandou 10x Rosa!</div></div>
+        <div class="d-alert" id="d-alert"><div class="pic"><i></i><img alt="" referrerpolicy="no-referrer" style="display:none"></div><div class="txt" id="d-alert-txt">Ana mandou 10x Rosa!</div></div>
         <div class="d-chat" id="d-chat"></div>
         <div class="d-tts" id="d-tts"><span></span><span></span><span></span>lendo o chat</div>
         <div class="d-input">Diga algo…</div>
@@ -272,10 +282,33 @@
     </div>
   </section>
 
+  <section class="block" id="planos">
+    <div class="wrap">
+      <h2>Comece grátis. Libere os jogos quando quiser.</h2>
+      <p class="intro">Alertas, voz, metas, rankings, roleta e timer são grátis pra sempre. O Premium libera o jogo Arena e a Batalha de presentes.</p>
+      <div class="pricing">
+        <div class="price-card">
+          <h3>Grátis</h3>
+          <div class="pv">R$ 0</div>
+          <p>Tudo pra uma live completa: alertas com foto, voz, metas, timer, roleta, pontos, Top curtidas e Top moedas.</p>
+          <button class="cta ghost" data-open="cadastro">Criar conta grátis</button>
+        </div>
+        <div class="price-card hl">
+          <h3>Premium</h3>
+          <div class="pv">R$ 24,90 <small>por semana</small></div>
+          <ul class="pl"><li><b>R$ 49,90</b> por mês</li><li><b>R$ 99,90</b> por ano</li></ul>
+          <p>Tudo do grátis, mais o jogo <b>Arena</b> (boxe com a foto de quem entra no ringue) e a <b>Batalha de presentes</b>. Pagamento único pelo Mercado Pago, com Pix ou cartão.</p>
+          <button class="cta" data-open="cadastro">Começar agora</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="block" id="perguntas">
     <div class="wrap"><div class="faq">
       <h2>Perguntas frequentes</h2>
-      <details><summary>É grátis?</summary><p>Sim. Você cria a conta e usa todos os recursos sem pagar nada.</p></details>
+      <details><summary>É grátis?</summary><p>Sim. Alertas, voz, metas, rankings, roleta e timer são grátis. O Premium, a partir de R$ 24,90 por semana, libera o jogo Arena e a Batalha de presentes.</p></details>
+      <details><summary>O Premium renova sozinho?</summary><p>Não. Você paga uma vez pelo Mercado Pago, com Pix ou cartão, e o Premium fica ativo pelo período escolhido. Se comprar de novo antes de acabar, os dias são somados.</p></details>
       <details><summary>Preciso dar a senha do meu TikTok?</summary><p>Não. O Faísca só precisa do seu @. Ele lê os eventos públicos da sua live, os mesmos que qualquer espectador vê.</p></details>
       <details><summary>Funciona se eu fizer live pelo celular?</summary><p>O painel funciona no celular. Os overlays aparecem na tela da live quando você transmite pelo TikTok LIVE Studio ou pelo OBS no computador.</p></details>
       <details><summary>Por que às vezes não conecta?</summary><p>O Faísca só conecta quando você está ao vivo. Se a live ainda não começou, ele espera e tenta de novo sozinho. Confira também se o @ está escrito certo.</p></details>
@@ -361,7 +394,10 @@
     const votesEl = document.getElementById('d-votes'), bar = document.getElementById('d-bar'), topEl = document.getElementById('d-top'), tts = document.getElementById('d-tts'), eye = document.getElementById('d-eye');
     const screen = document.getElementById('demo');
     const msgs = [['Bia', 'boa noite!! 👋'], ['Pedro', 'que som é esse kkk'], ['Duda', 'bora subir no ranking'], ['Caio', 'vamos bater a meta 🔥'], ['Lara', 'primeira vez aqui ❤️'], ['Rafa', 'gira a roleta!']];
-    const alerts = [['Ana mandou 10x Rosa!', '/img/presente.svg', 10], ['Lucas mandou 2x Rosquinha!', '/img/presente.svg', 60], ['Bia começou a seguir!', '', 0]];
+    // Foto oficial do presente vem do catálogo do site (das lives reais); sem foto, o alerta aparece só com o texto
+    const alerts = [['Ana mandou 10x Rosa!', 'Rose', 10], ['Lucas mandou 2x Rosquinha!', 'Doughnut', 60], ['Bia começou a seguir!', '', 0]];
+    const giftImg = {};
+    fetch('/api/presentes').then(r => r.json()).then(l => { for (const g of l) giftImg[g.name] = g.image; }).catch(() => {});
     let votes = 4120, top = 1300, mi = 0, ai = 0;
     const fmt = n => n.toLocaleString('pt-BR');
     function addMsg(n, c, gift) {
@@ -381,7 +417,7 @@
       }
     }
     function fireAlert() {
-      const [t, img, v] = alerts[ai++ % alerts.length];
+      const [t, gname, v] = alerts[ai++ % alerts.length], img = gname ? giftImg[gname] || '' : '';
       txt.textContent = t;
       const im = alertEl.querySelector('img'); im.style.display = img ? '' : 'none'; if (img) im.src = img;
       alertEl.classList.remove('show'); void alertEl.offsetWidth; alertEl.classList.add('show');

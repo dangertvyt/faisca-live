@@ -18,6 +18,9 @@ Cada pessoa cria uma conta, coloca o próprio @ do TikTok e recebe links de over
 | Metas com barra de progresso (curtidas, seguidores, moedas, compartilhamentos, presentes, mensagens) | Metas |
 | Top curtidas: ranking de quem mais curtiu, salvo entre as lives, com overlay animado | Top curtidas |
 | Top moedas: ranking de quem mais mandou moedas em presentes, salvo entre as lives, com overlay animado | Top moedas |
+| Batalha de presentes: dois presentes disputam, quem chegar primeiro na meta vence a rodada | Batalha |
+| Fotos oficiais dos presentes do TikTok: o site guarda a foto de cada presente que chega em qualquer live conectada (arquivo `presentes.json` no volume) e usa em todo lugar | Ações e eventos |
+| Arena: jogo de boxe com a foto de quem entra, rounds, nocaute em câmera lenta, torcida 1/2 e power-ups por presente | Jogos |
 | Timer de subathon que ganha tempo com presentes, seguidores, compartilhamentos, inscrições e curtidas | Timer |
 | Roleta com opções, cores e chances | Roleta |
 | Pontos e níveis para os espectadores, comando `!pontos` e ranking | Pontos |
@@ -85,6 +88,10 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 | `MAX_SOUND_MB` | Tamanho máximo de cada som | 5 |
 | `MAX_SOUNDS` | Quantos sons cada conta pode enviar | 40 |
 | `CONTACT_EMAIL` | E-mail de contato mostrado nos Termos e na Privacidade | vazio |
+| `APP_URL` | Endereço público do site, com https (ex.: https://faisca.up.railway.app). Necessário pro Mercado Pago avisar os pagamentos | vazio |
+| `MP_ACCESS_TOKEN` | Access Token do Mercado Pago (Credenciais de produção = cobrança real; de teste = sem cobrança) | vazio |
+| `MP_WEBHOOK_SECRET` | Assinatura secreta das notificações (Webhooks) do Mercado Pago | vazio |
+| `ADMIN_LOGINS` | Usuários do Faísca que têm Premium liberado sempre (o dono do site), separados por vírgula | vazio |
 
 ---
 
