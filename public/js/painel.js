@@ -481,7 +481,7 @@ socket.on('conn', renderConn);
 socket.on('stats', renderStats);
 socket.on('event', addFeed);
 socket.on('log', addLog);
-socket.on('gifts', g => { gifts = g; renderSimGifts(); renderGiftGallery(); renderBattleTab(); if (cfg && cfg.arena) $$('[data-ar-i]').forEach(row => { const t = row.querySelector('[data-ar-thumb]'); if (t) t.innerHTML = gthumb(row.querySelector('[data-ar-k=gift]').value); }); });
+socket.on('gifts', g => { gifts = g; $('#gift-list').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${g.diamonds} 🪙</option>`).join(''); R('gift-img').innerHTML = gthumb(R('gift').value); renderSimGifts(); renderGiftGallery(); renderBattleTab(); if (cfg && cfg.arena) $$('[data-ar-i]').forEach(row => { const t = row.querySelector('[data-ar-thumb]'); if (t) t.innerHTML = gthumb(row.querySelector('[data-ar-k=gift]').value); }); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; });
 socket.on('alert', a => { if (audioHere.checked) FaiscaAudio.alert(a); });
 socket.on('speak', s => { if (audioHere.checked) FaiscaAudio.say(s.text); });
@@ -512,7 +512,7 @@ function renderGiftGallery() {
   const list = gifts.filter(g => g.image);
   $('#gift-gallery').innerHTML = list.length
     ? list.map(g => `<button type="button" data-gallery-gift="${esc(g.name)}" title="Criar regra para ${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span><small>${g.diamonds} 🪙</small></button>`).join('')
-    : '<div class="empty">Nenhum presente ainda. Conecte a sua live: cada presente que alguém mandar entra aqui com a foto oficial do TikTok.</div>';
+    : '<div class="empty">Catálogo de imagens ainda indisponível. As fotos oficiais aparecem quando a consulta ao TikTok funcionar ou quando os presentes forem recebidos.</div>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-gallery-gift]'); if (!b) return;

@@ -206,6 +206,21 @@ function catalogAdd(g) {
   if (!giftsBroadcastT) giftsBroadcastT = setTimeout(() => { giftsBroadcastT = null; for (const ch of channels.values()) ch.emitAdmin('gifts', ch.giftList()); }, 2000);
   return true;
 }
+// Consulta independente da conexão de live; falhas não interrompem a transmissão.
+let catalogRefresh = null;
+let catalogAttempt = 0;
+function refreshGiftCatalog(conn) {
+  if (catalogRefresh) return catalogRefresh;
+  if (Date.now() - catalogAttempt < 15 * 60 * 1000) return Promise.resolve();
+  catalogAttempt = Date.now();
+  catalogRefresh = (async () => {
+    try {
+      const raw = await conn.fetchAvailableGifts();
+      for (const gift of normalizeGiftList(raw)) catalogAdd(gift);
+    } catch (e) { console.warn('Catálogo de presentes indisponível:', e.message); }
+  })().finally(() => { catalogRefresh = null; });
+  return catalogRefresh;
+}
 function catalogList() { return [...giftCatalog.values()].sort((a, b) => a.diamonds - b.diamonds || a.name.localeCompare(b.name)); }
 function catalogImage(name) {
   const n = String(name || '').trim().toLowerCase(); if (!n) return '';
@@ -456,6 +471,7 @@ class Channel {
       await conn.connect();
       if (this.connection !== conn) return;
       this.setConn('conectado', `Conectado na live de @${username}!`);
+      void refreshGiftCatalog(conn);
     } catch (err) {
       if (this.connection !== conn) return;
       const msg = String(err?.message || err);
@@ -846,8 +862,8 @@ function pickImage(img) {
   return img.urlList?.[0] || img.url_list?.[0] || img.url?.[0] || img.urls?.[0] || '';
 }
 function normalizeGiftList(raw) {
-  const list = Array.isArray(raw) ? raw : (raw?.gifts || raw?.giftList || []);
-  return list.map(g => ({ id: String(g.id ?? g.giftId ?? ''), name: g.name || g.giftName || '', diamonds: g.diamondCount ?? g.diamond_count ?? 0, image: pickImage(g.image) || pickImage(g.icon) || '' }))
+  const list = Array.isArray(raw) ? raw : (raw?.gifts || raw?.giftList || raw?.data?.gifts || raw?.data?.gift_list || []);
+  return list.map(g => ({ id: String(g.id ?? g.giftId ?? ''), name: g.name || g.giftName || '', diamonds: g.diamondCount ?? g.diamond_count ?? 0, image: pickImage(g.image) || pickImage(g.icon) || pickImage(g.giftImage) || pickImage(g.gift_image) || g.giftPictureUrl || '' }))
     .filter(g => g.name).sort((a, b) => a.diamonds - b.diamonds);
 }
 function normUser(u = {}) {
@@ -1209,6 +1225,7 @@ io.on('connection', socket => {
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  ⚡ Faísca Live no ar: http://localhost:${PORT}\n`);
+  if (SITE_EULER_KEY) void refreshGiftCatalog(new TikTokLiveConnection('tiktok', { signApiKey: SITE_EULER_KEY, enableExtendedGiftInfo: false }));
   if (!SITE_EULER_KEY) console.log('  Dica: defina EULER_API_KEY para evitar limites de conexão com muitos usuários.\n');
 });
 
