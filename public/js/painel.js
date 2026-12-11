@@ -462,10 +462,30 @@ async function obsAction({ scene, source, seconds }) {
 }
 
 // ---------- Conta ----------
+let account = { hasPassword: true, google: null, googleReady: false };
 async function changePw() {
   await api('/api/password', { current: $('#pw-cur').value, next: $('#pw-new').value });
   $('#pw-cur').value = $('#pw-new').value = '';
-  toast('Senha trocada ✓');
+  toast(account.hasPassword ? 'Senha trocada ✓' : 'Senha criada ✓');
+  account.hasPassword = true; renderAccount();
+}
+// Conta: senha e Google
+function renderAccount() {
+  const a = account;
+  $('#pw-hint').hidden = a.hasPassword;
+  $('#pw-cur-f').hidden = !a.hasPassword;
+  $('#pw-btn').textContent = a.hasPassword ? 'Trocar senha' : 'Criar senha';
+  $('#del-pw-l').textContent = a.hasPassword ? 'Sua senha' : 'Digite seu usuário pra confirmar';
+  $('#del-pw').type = a.hasPassword ? 'password' : 'text';
+  $('#acc-google').hidden = !a.googleReady && !a.google;
+  $('#acc-google-txt').textContent = a.google ? `Conta Google ligada: ${a.google.email}. Você pode entrar com ela.` : 'Ligue sua conta Google pra entrar com um clique.';
+  $('#acc-google-link').hidden = !!a.google || !a.googleReady;
+  $('#acc-google-unlink').hidden = !a.google;
+}
+async function googleLink() { const r = await api('/api/google/link-start', {}); location.assign(r.url); }
+async function googleUnlink() {
+  if (!confirm('Desligar sua conta Google? Depois você entra só com usuário e senha.')) return;
+  await api('/api/google/unlink', {}); account.google = null; renderAccount(); toast('Google desligado');
 }
 async function resetOverlayKey() {
   if (!confirm('Gerar links novos? Você vai precisar trocar os links no LIVE Studio/OBS.')) return;
@@ -555,7 +575,7 @@ window.rSound = R('sound'); window.rVolume = R('volume');
 // ---------- Início ----------
 (async function init() {
   me = await api('/api/me');
-  cfg = me.config; gifts = me.gifts; giftFetchInfo = me.giftFetch || null; sounds = me.sounds; overlayKey = me.overlayKey;
+  if (me.account) account = me.account; cfg = me.config; gifts = me.gifts; giftFetchInfo = me.giftFetch || null; sounds = me.sounds; overlayKey = me.overlayKey;
   FaiscaAudio.setSoundBase(`/sons/${overlayKey}/`);
   $('#me-login').textContent = me.login;
   if (me.siteKey) $('#euler-hint').textContent = 'O site já tem uma chave. Só coloque a sua se quiser usar a sua própria.';
@@ -564,7 +584,9 @@ window.rSound = R('sound'); window.rVolume = R('volume');
   me.log.forEach(addLog);
   renderAll();
   battleState = me.battle; renderBattleLive();
-  premium = me.premium; PLANS = me.plans || {}; paymentsReady = !!me.paymentsReady; renderPremium(); handlePaymentReturn();
+  premium = me.premium; PLANS = me.plans || {}; paymentsReady = !!me.paymentsReady; renderPremium(); handlePaymentReturn(); renderAccount();
+  const gq = new URLSearchParams(location.search).get('google');
+  if (gq) { toast(gq === 'ligado' ? 'Conta Google ligada ✓' : 'Essa conta Google já está ligada em outra conta do Faísca.'); history.replaceState(null, '', location.pathname); }
   ARENA_FX = me.arenaEffects || {}; ARENA_PRESETS = me.arenaPresets || {}; arenaState = me.arena; renderArenaTab();
   showTab(store.get('faisca_tab', 'inicio'));
   checkAudioBanner();
@@ -619,7 +641,7 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 // ---------- Excluir conta ----------
 async function deleteAccount() {
   const pw = $('#del-pw').value;
-  if (!pw) { toast('Digite sua senha para excluir a conta'); return; }
+  if (!pw) { toast(account.hasPassword ? 'Digite sua senha para excluir a conta' : 'Digite seu usuário para excluir a conta'); return; }
   if (!confirm('Excluir sua conta de vez? Isso apaga tudo e não dá pra desfazer.')) return;
   try { await api('/api/account/delete', { password: pw }); } catch { return; }
   try { localStorage.removeItem('faisca_token'); } catch {}

@@ -157,6 +157,11 @@
   .auth input { background: var(--ink); border-color: var(--rule); padding: 11px 13px; }
   .auth input:focus { border-color: var(--spark); }
   .auth .err { color: #FF7A93; font-size: .9rem; min-height: 1.3em; margin: 2px 0 10px; }
+  .g-btn { display: block; text-align: center; padding: 12px 14px; border-radius: 12px; background: #fff; color: #1f1f1f; font-weight: 700; text-decoration: none; border: 1.5px solid #fff; }
+  .g-btn:hover { background: #f1f1f1; }
+  .g-btn:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+  .auth .or { display: flex; align-items: center; gap: 10px; color: var(--mist); font-size: .85rem; margin: 16px 0 6px; }
+  .auth .or::before, .auth .or::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
   .auth .swap { margin-top: 16px; text-align: center; color: var(--mist); font-size: .92rem; }
   .auth .swap button { background: none; border: 0; color: var(--spark); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
   .auth .x { position: absolute; top: 14px; right: 14px; background: none; border: 0; color: var(--mist); font-size: 1.4rem; cursor: pointer; width: 36px; height: 36px; border-radius: 10px; }
@@ -338,6 +343,10 @@
   <button class="x" type="button" aria-label="Fechar" onclick="authDlg.close()">×</button>
   <h2 id="auth-title">Entrar</h2>
   <p class="sub" id="auth-sub">Bom te ver de novo.</p>
+  <div id="g-box" hidden>
+    <a class="g-btn" href="/auth/google" id="g-btn">Entrar com o Google</a>
+    <div class="or"><span>ou com usuário e senha</span></div>
+  </div>
   <form id="form">
     <div class="field"><label for="login">Usuário</label><input type="text" id="login" autocomplete="username" placeholder="ex: joao.games" required></div>
     <div class="field"><label for="password">Senha</label><input type="password" id="password" autocomplete="current-password" required minlength="6"></div>
@@ -361,6 +370,7 @@
     document.getElementById('auth-sub').textContent = signup ? 'Grátis. Leva menos de um minuto.' : 'Bom te ver de novo.';
     document.getElementById('f-tiktok').hidden = !signup;
     document.getElementById('submit').textContent = signup ? 'Criar conta' : 'Entrar';
+    document.getElementById('g-btn').textContent = signup ? 'Criar conta com o Google' : 'Entrar com o Google';
     document.getElementById('password').autocomplete = signup ? 'new-password' : 'current-password';
     document.getElementById('err').textContent = '';
     document.getElementById('swap').innerHTML = signup ? 'Já tem conta? <button type="button" data-mode="entrar">Entrar</button>' : 'Ainda não tem conta? <button type="button" data-mode="cadastro">Criar conta grátis</button>';
@@ -384,8 +394,20 @@
     } catch (err) { document.getElementById('err').textContent = err.message; }
     btn.disabled = false;
   });
+  // Login com Google: o botão só aparece se o site tiver o Google ligado
+  fetch('/api/site').then(r => r.json()).then(s => { document.getElementById('g-box').hidden = !s.google; }).catch(() => {});
+  const ERROS = {
+    'google-off': 'O login com Google ainda não foi ligado neste site. Entre com usuário e senha.',
+    'google-cancelado': 'Você cancelou o login com Google.',
+    'google-expirou': 'O login com Google demorou demais. Tente de novo.',
+    'google-em-uso': 'Essa conta Google já está ligada em outra conta do Faísca.',
+    'google-erro': 'Não deu pra entrar com o Google agora. Tente de novo.',
+    'sessao': 'Sua sessão expirou. Entre de novo.'
+  };
+  const erro = new URLSearchParams(location.search).get('erro');
   if (location.hash === '#cadastro') openAuth('cadastro');
-  if (location.hash === '#entrar') openAuth('entrar');
+  if (location.hash === '#entrar' || erro) openAuth('entrar');
+  if (erro && ERROS[erro]) { document.getElementById('err').textContent = ERROS[erro]; history.replaceState(null, '', '/#entrar'); }
 
   // ---------- Demonstração no celular ----------
   (function demo() {

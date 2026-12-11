@@ -577,11 +577,18 @@
         </div>
         <div class="card">
           <h3>Sua conta</h3>
+          <div id="acc-google" class="acc-google" hidden>
+            <p class="muted" id="acc-google-txt" style="margin:0 0 10px;font-size:.9rem"></p>
+            <button class="btn sm" id="acc-google-link" onclick="googleLink()">Ligar minha conta Google</button>
+            <button class="btn sm ghost" id="acc-google-unlink" onclick="googleUnlink()">Desligar o Google</button>
+            <hr>
+          </div>
+          <p class="muted" id="pw-hint" style="font-size:.9rem;margin-top:0" hidden>Você entra com o Google. Se quiser, crie também uma senha pra entrar com usuário e senha.</p>
           <div class="row">
-            <div class="field"><label>Senha atual</label><input type="password" id="pw-cur" autocomplete="current-password"></div>
+            <div class="field" id="pw-cur-f"><label>Senha atual</label><input type="password" id="pw-cur" autocomplete="current-password"></div>
             <div class="field"><label>Nova senha</label><input type="password" id="pw-new" autocomplete="new-password"></div>
           </div>
-          <button class="btn sm" onclick="changePw()">Trocar senha</button>
+          <button class="btn sm" id="pw-btn" onclick="changePw()">Trocar senha</button>
           <hr>
           <p class="muted" style="font-size:.9rem">Se alguém pegou o link dos seus overlays, gere links novos. Os antigos param de funcionar.</p>
           <button class="btn sm danger" onclick="resetOverlayKey()">Gerar novos links de overlay</button>
@@ -591,7 +598,7 @@
         <div class="card danger-zone">
           <h3>Excluir conta</h3>
           <p class="muted" style="font-size:.9rem">Apaga sua conta, suas regras, sons, pontos dos espectadores e rankings. Não dá pra desfazer.</p>
-          <div class="row"><div class="field"><label for="del-pw">Sua senha</label><input type="password" id="del-pw" autocomplete="current-password"></div>
+          <div class="row"><div class="field"><label for="del-pw" id="del-pw-l">Sua senha</label><input type="password" id="del-pw" autocomplete="current-password"></div>
           <div class="field" style="flex:0 0 auto;align-self:flex-end"><button class="btn danger" onclick="deleteAccount()">Excluir minha conta</button></div></div>
         </div>
       </div>

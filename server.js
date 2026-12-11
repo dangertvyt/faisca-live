@@ -130,19 +130,21 @@ function saveJson(file, obj) { const tmp = file + '.' + process.pid + '.tmp'; fs
 // Contas
 // ---------------------------------------------------------------------------
 // Índice em memória: login -> id, token -> id, overlayKey -> id
-const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map() };
+const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map() };
 for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   const acc = loadJson(path.join(CHANNELS_DIR, f), null);
   if (!acc?.id) continue;
   index.byLogin.set(acc.login, acc.id);
   for (const t of acc.tokens || []) index.byToken.set(t, acc.id);
   index.byOverlay.set(acc.overlayKey, acc.id);
+  if (acc.google?.sub) index.byGoogle.set(acc.google.sub, acc.id);
 }
 
 function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') };
 }
 function checkPassword(pw, acc) {
+  if (!acc.hash || !acc.salt) return false; // conta criada pelo Google, sem senha
   const { hash } = hashPassword(pw, acc.salt);
   return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(acc.hash, 'hex'));
 }
@@ -994,6 +996,106 @@ app.post('/api/login', (req, res) => {
   res.json({ token });
 });
 
+// ---------------------------------------------------------------------------
+// Entrar com o Google (OAuth 2.0, fluxo com código no servidor)
+// Variáveis: GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET (Google Cloud → Credenciais)
+// ---------------------------------------------------------------------------
+const G_ID = process.env.GOOGLE_CLIENT_ID || '';
+const G_KEY = process.env.GOOGLE_CLIENT_SECRET || '';
+const googleReady = !!(G_ID && G_KEY);
+const googleStates = new Map(); // state -> { exp, link: id da conta (quando é pra ligar numa conta existente) }
+function siteBase(req) {
+  if (/^https:\/\//i.test(configuredAppUrl)) return configuredAppUrl.replace(/\/+$/, '');
+  return `${req.protocol}://${req.get('host')}`;
+}
+function readCookie(req, name) {
+  const m = String(req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(name + '='));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : '';
+}
+function googleLoginFromEmail(email, name) {
+  let base = String(email || '').split('@')[0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9._-]/g, '').slice(0, 24);
+  if (base.length < 3) base = (normName(name).replace(/[^a-z0-9]/g, '') || 'usuario').slice(0, 24);
+  if (base.length < 3) base = 'usuario';
+  let login = base;
+  for (let i = 0; index.byLogin.has(login); i++) login = base + Math.floor(Math.random() * 9000 + 1000);
+  return login;
+}
+app.get('/api/site', (_req, res) => res.json({ google: googleReady }));
+function newGoogleState(link) {
+  const now = Date.now();
+  for (const [k, v] of googleStates) if (v.exp < now) googleStates.delete(k);
+  const state = uid(24);
+  googleStates.set(state, { exp: now + 10 * 60e3, link });
+  return state;
+}
+// Painel: ligar o Google numa conta que já existe (código de uso único, sem o token no endereço)
+app.post('/api/google/link-start', auth, (req, res) => {
+  if (!googleReady) return res.status(503).json({ error: 'O login com Google ainda não foi ligado neste site.' });
+  res.json({ url: '/auth/google?s=' + newGoogleState(req.ch.id) });
+});
+// Começa o login com Google
+app.get('/auth/google', (req, res) => {
+  if (!googleReady) return res.redirect('/?erro=google-off#entrar');
+  let state = String(req.query.s || '');
+  const pending = state && googleStates.get(state);
+  if (state && (!pending || pending.exp < Date.now() || !pending.link)) return res.redirect('/?erro=google-expirou#entrar');
+  if (!state) state = newGoogleState(null);
+  res.setHeader('Set-Cookie', `g_state=${state}; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${req.secure ? '; Secure' : ''}`);
+  const q = new URLSearchParams({ client_id: G_ID, redirect_uri: siteBase(req) + '/auth/google/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' });
+  res.redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+});
+app.get('/auth/google/callback', async (req, res) => {
+  const fail = code => res.redirect(`/?erro=${code}#entrar`);
+  const state = String(req.query.state || ''), saved = googleStates.get(state);
+  googleStates.delete(state);
+  if (req.query.error) return fail('google-cancelado');
+  if (!googleReady || !saved || saved.exp < Date.now() || readCookie(req, 'g_state') !== state) return fail('google-expirou');
+  res.setHeader('Set-Cookie', `g_state=; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`);
+  try {
+    const tok = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', signal: AbortSignal.timeout(10000), headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code: String(req.query.code || ''), client_id: G_ID, client_secret: G_KEY, redirect_uri: siteBase(req) + '/auth/google/callback', grant_type: 'authorization_code' })
+    }).then(r => r.json());
+    if (!tok.access_token) throw new Error(tok.error_description || tok.error || 'sem access_token');
+    const info = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { signal: AbortSignal.timeout(10000), headers: { Authorization: 'Bearer ' + tok.access_token } }).then(r => r.json());
+    if (!info.sub || !info.email || info.email_verified === false) throw new Error('conta Google sem e-mail confirmado');
+    const google = { sub: String(info.sub), email: String(info.email).toLowerCase(), name: String(info.name || '').slice(0, 80), picture: String(info.picture || '') };
+    let id = index.byGoogle.get(google.sub);
+    if (saved.link) {
+      // ligar numa conta existente
+      if (id && id !== saved.link) return res.redirect('/painel?google=em-uso');
+      const ch = getChannel(saved.link); if (!ch) return fail('sessao');
+      if (ch.acc.google?.sub && ch.acc.google.sub !== google.sub) index.byGoogle.delete(ch.acc.google.sub);
+      ch.acc.google = google; index.byGoogle.set(google.sub, ch.id); ch.save();
+      return res.redirect('/painel?google=ligado');
+    }
+    if (!id) {
+      // primeira vez: cria a conta (sem senha; dá pra criar uma depois no painel)
+      id = uid(12);
+      const login = googleLoginFromEmail(google.email, google.name), overlayKey = uid(12);
+      const acc = { id, login, tokens: [], overlayKey, created: Date.now(), config: defaultConfig(), points: {}, google };
+      saveJson(accFile(id), acc);
+      index.byLogin.set(login, id); index.byOverlay.set(overlayKey, id); index.byGoogle.set(google.sub, id);
+    }
+    const ch = getChannel(id); if (!ch) return fail('google-erro');
+    ch.acc.google = { ...ch.acc.google, ...google };
+    const token = uid(24);
+    ch.acc.tokens = [...(ch.acc.tokens || []).slice(-4), token];
+    index.byToken.set(token, id); ch.save();
+    res.redirect('/painel#t=' + token);
+  } catch (e) {
+    console.error('[google]', e?.message || e);
+    fail('google-erro');
+  }
+});
+app.post('/api/google/unlink', auth, (req, res) => {
+  const acc = req.ch.acc;
+  if (!acc.google) return res.json({ ok: true });
+  if (!acc.hash) return res.status(400).json({ error: 'Crie uma senha antes de desligar o Google, senão você não consegue mais entrar.' });
+  index.byGoogle.delete(acc.google.sub); delete acc.google; req.ch.save();
+  res.json({ ok: true });
+});
+
 // Autenticação das rotas do painel
 function auth(req, res, next) {
   const token = req.get('x-token') || '';
@@ -1011,7 +1113,7 @@ app.post('/api/logout', auth, (req, res) => {
 });
 app.post('/api/password', auth, (req, res) => {
   const { current, next } = req.body || {};
-  if (!checkPassword(String(current || ''), req.ch.acc)) return res.status(401).json({ error: 'Senha atual incorreta.' });
+  if (req.ch.acc.hash && !checkPassword(String(current || ''), req.ch.acc)) return res.status(403).json({ error: 'Senha atual incorreta.' });
   if (String(next || '').length < 6) return res.status(400).json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' });
   Object.assign(req.ch.acc, hashPassword(String(next)));
   for (const t of req.ch.acc.tokens) if (t !== req.token) index.byToken.delete(t);
@@ -1049,7 +1151,7 @@ app.get('/api/presentes', (req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
+  res.json({ account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
@@ -1233,11 +1335,13 @@ app.get('/healthz', (_req, res) => res.json({ ok: true, canais: channels.size })
 // Excluir conta (pede a senha): apaga configurações, pontos, votos e sons
 app.post('/api/account/delete', auth, async (req, res) => {
   const ch = req.ch;
-  if (!checkPassword(String(req.body?.password || ''), ch.acc)) return res.status(401).json({ error: 'Senha incorreta.' });
+  const typed = String(req.body?.password || '');
+  if (ch.acc.hash ? !checkPassword(typed, ch.acc) : typed.trim().toLowerCase() !== ch.acc.login) return res.status(403).json({ error: ch.acc.hash ? 'Senha incorreta.' : 'Digite o seu usuário pra confirmar.' });
   await ch.disconnectLive('Conta excluída.');
   ch.arena.stop(); clearTimeout(ch.battleTimer);
   index.byLogin.delete(ch.acc.login);
   index.byOverlay.delete(ch.acc.overlayKey);
+  if (ch.acc.google?.sub) index.byGoogle.delete(ch.acc.google.sub);
   for (const t of ch.acc.tokens || []) index.byToken.delete(t);
   channels.delete(ch.id);
   ch.dirty = false;
