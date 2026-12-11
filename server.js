@@ -130,7 +130,7 @@ function saveJson(file, obj) { const tmp = file + '.' + process.pid + '.tmp'; fs
 // Contas
 // ---------------------------------------------------------------------------
 // Índice em memória: login -> id, token -> id, overlayKey -> id
-const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map() };
+const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map(), byAffiliate: new Map() };
 for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   const acc = loadJson(path.join(CHANNELS_DIR, f), null);
   if (!acc?.id) continue;
@@ -138,6 +138,54 @@ for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   for (const t of acc.tokens || []) index.byToken.set(t, acc.id);
   index.byOverlay.set(acc.overlayKey, acc.id);
   if (acc.google?.sub) index.byGoogle.set(acc.google.sub, acc.id);
+  if (acc.affiliate?.code) index.byAffiliate.set(acc.affiliate.code, acc.id);
+}
+
+// ---------------------------------------------------------------------------
+// Cupons, códigos de parceria e afiliados (configurados no painel de administração)
+// ---------------------------------------------------------------------------
+const SITE_FILE = path.join(DATA_DIR, 'site.json');
+const site = loadJson(SITE_FILE, {});
+site.coupons ||= []; site.partnerCodes ||= []; site.sales ||= [];
+site.affiliate = { enabled: true, commissionPct: 20, buyerDiscountPct: 10, ...(site.affiliate || {}) };
+function saveSite() { saveJson(SITE_FILE, site); }
+const round2 = n => Math.round(n * 100) / 100;
+const normCode = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
+const CODE_RE = /^[A-Z0-9_-]{3,24}$/;
+function codeTaken(code) {
+  return site.coupons.some(c => c.code === code) || site.partnerCodes.some(c => c.code === code) || index.byAffiliate.has(code);
+}
+const expired = c => c.expires && Date.now() > c.expires;
+// Preço de um plano com um código (cupom do site ou código de afiliado)
+function quotePlan(ch, plan, rawCode) {
+  const P = PLANS[plan]; if (!P) return { error: 'Plano inválido.' };
+  const code = normCode(rawCode);
+  let discount = 0, kind = null, label = '', error = '';
+  if (code) {
+    const c = site.coupons.find(x => x.code === code);
+    const partner = site.partnerCodes.find(x => x.code === code);
+    const affId = index.byAffiliate.get(code);
+    if (c) {
+      if (!c.active || expired(c)) error = 'Esse cupom não está mais valendo.';
+      else if (c.maxUses && c.uses >= c.maxUses) error = 'Esse cupom já foi usado o máximo de vezes.';
+      else if (c.plans?.length && !c.plans.includes(plan)) error = 'Esse cupom não vale pra este plano.';
+      else { discount = c.type === 'fixed' ? Number(c.value) : P.price * Number(c.value) / 100; kind = 'coupon'; label = c.type === 'fixed' ? `Cupom ${code}: ${brlStr(c.value)} de desconto` : `Cupom ${code}: ${c.value}% de desconto`; }
+    } else if (affId && site.affiliate.enabled) {
+      if (affId === ch.id) error = 'Você não pode usar o seu próprio código de afiliado.';
+      else { discount = P.price * site.affiliate.buyerDiscountPct / 100; kind = 'affiliate'; label = `Código ${code}: ${site.affiliate.buyerDiscountPct}% de desconto`; }
+    } else if (partner) error = 'Esse é um código de Premium grátis. Use em "Tenho um código de Premium".';
+    else error = 'Código não encontrado.';
+  }
+  discount = round2(Math.max(0, Math.min(discount, P.price - 1)));
+  return { plan, base: P.price, price: round2(P.price - discount), discount, code: error ? '' : code, kind: error ? null : kind, label, error };
+}
+function brlStr(n) { return 'R$ ' + Number(n).toFixed(2).replace('.', ','); }
+// Resumo de afiliado (o que a pessoa ganhou, recebeu e tem pra receber)
+function affiliateSummary(acc) {
+  const a = acc.affiliate; if (!a) return null;
+  const earned = round2((a.earnings || []).reduce((t, e) => t + e.commission, 0));
+  const paid = round2((a.paidOut || []).reduce((t, e) => t + e.amount, 0));
+  return { code: a.code, pix: a.pix || '', joined: a.joined, sales: (a.earnings || []).length, earned, paid, balance: round2(earned - paid) };
 }
 
 function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
@@ -335,8 +383,21 @@ class Channel {
   // ---------------- Premium ----------------
   premiumUntil() { return Number(this.acc.premiumUntil) || 0; }
   isAdmin() { return ADMIN_LOGINS.has(String(this.acc.login).toLowerCase()); }
-  isPremium() { return this.isAdmin() || this.premiumUntil() > Date.now(); }
-  premiumInfo() { return { active: this.isPremium(), until: this.premiumUntil(), admin: this.isAdmin(), features: PREMIUM_FEATURES }; }
+  isPremium() { return this.isAdmin() || !!this.acc.premiumForever || this.premiumUntil() > Date.now(); }
+  premiumInfo() { return { active: this.isPremium(), until: this.premiumUntil(), forever: !!this.acc.premiumForever, admin: this.isAdmin(), features: PREMIUM_FEATURES }; }
+  // Administrador liberou ou tirou o Premium desta conta
+  setPremiumByAdmin(action, days, by) {
+    const acc = this.acc;
+    if (action === 'forever') acc.premiumForever = true;
+    else if (action === 'remove') { acc.premiumForever = false; acc.premiumUntil = 0; }
+    else acc.premiumUntil = Math.max(Date.now(), this.premiumUntil()) + days * 86400000;
+    (acc.premiumGrants ||= []).push({ action, days, by, at: Date.now() });
+    acc.premiumGrants = acc.premiumGrants.slice(-50);
+    this.save();
+    this.addLog('premium', action === 'remove' ? 'O Premium desta conta foi desligado.' : 'O Premium desta conta foi liberado.');
+    this.emitAdmin('premium', this.premiumInfo());
+    this.emit('premiumState', { active: this.isPremium() });
+  }
   // Libera o Premium depois de um pagamento aprovado (uma vez por pagamento)
   grantPremium(paymentId, plan, amount) {
     const P = PLANS[plan]; if (!P) return false;
@@ -979,6 +1040,7 @@ app.post('/api/register', (req, res) => {
   const { salt, hash } = hashPassword(password);
   const config = defaultConfig(); config.username = tiktok;
   const acc = { id, login, salt, hash, tokens: [token], overlayKey, created: Date.now(), config, points: {} };
+  const refCode = normCode(req.body?.ref); if (refCode && index.byAffiliate.has(refCode)) acc.referredBy = refCode;
   saveJson(accFile(id), acc);
   index.byLogin.set(login, id); index.byToken.set(token, id); index.byOverlay.set(overlayKey, id);
   res.json({ token });
@@ -1021,11 +1083,11 @@ function googleLoginFromEmail(email, name) {
   return login;
 }
 app.get('/api/site', (_req, res) => res.json({ google: googleReady }));
-function newGoogleState(link) {
+function newGoogleState(link, ref = '') {
   const now = Date.now();
   for (const [k, v] of googleStates) if (v.exp < now) googleStates.delete(k);
   const state = uid(24);
-  googleStates.set(state, { exp: now + 10 * 60e3, link });
+  googleStates.set(state, { exp: now + 10 * 60e3, link, ref });
   return state;
 }
 // Painel: ligar o Google numa conta que já existe (código de uso único, sem o token no endereço)
@@ -1039,7 +1101,7 @@ app.get('/auth/google', (req, res) => {
   let state = String(req.query.s || '');
   const pending = state && googleStates.get(state);
   if (state && (!pending || pending.exp < Date.now() || !pending.link)) return res.redirect('/?erro=google-expirou#entrar');
-  if (!state) state = newGoogleState(null);
+  if (!state) state = newGoogleState(null, normCode(req.query.ref));
   res.setHeader('Set-Cookie', `g_state=${state}; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${req.secure ? '; Secure' : ''}`);
   const q = new URLSearchParams({ client_id: G_ID, redirect_uri: siteBase(req) + '/auth/google/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' });
   res.redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q);
@@ -1074,6 +1136,7 @@ app.get('/auth/google/callback', async (req, res) => {
       id = uid(12);
       const login = googleLoginFromEmail(google.email, google.name), overlayKey = uid(12);
       const acc = { id, login, tokens: [], overlayKey, created: Date.now(), config: defaultConfig(), points: {}, google };
+      if (saved.ref && index.byAffiliate.has(saved.ref)) acc.referredBy = saved.ref;
       saveJson(accFile(id), acc);
       index.byLogin.set(login, id); index.byOverlay.set(overlayKey, id); index.byGoogle.set(google.sub, id);
     }
@@ -1096,7 +1159,7 @@ app.post('/api/google/unlink', auth, (req, res) => {
   res.json({ ok: true });
 });
 
-// Autenticação das rotas do painel
+// Autenticação das rotas do painel (o painel de administração fica mais abaixo)
 function auth(req, res, next) {
   const token = req.get('x-token') || '';
   const id = index.byToken.get(token);
@@ -1151,7 +1214,7 @@ app.get('/api/presentes', (req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
+  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
@@ -1252,25 +1315,28 @@ app.post('/api/premium/checkout', auth, async (req, res) => {
   if (!P) return res.status(400).json({ error: 'Plano inválido.' });
   if (!mpClient) return res.status(503).json({ error: 'Os pagamentos ainda não foram ligados neste site. O dono do site precisa colocar a credencial do Mercado Pago.' });
   const ch = req.ch;
+  const q = quotePlan(ch, plan, req.body?.code);
+  if (q.error) return res.status(400).json({ error: q.error });
   const baseUrl = configuredAppUrl || `${req.protocol}://${req.get('host')}`;
   const ref = `${ch.id}:${plan}:${uid(8)}`;
   try {
     const preference = new Preference(mpClient);
     const result = await preference.create({
       body: {
-        items: [{ id: `faisca-${plan}`, title: `Faísca Live: ${P.name}`, description: `${P.days} dias de Premium (Arena e Batalha de presentes)`, quantity: 1, unit_price: P.price, currency_id: 'BRL' }],
+        items: [{ id: `faisca-${plan}`, title: `Faísca Live: ${P.name}`, description: `${P.days} dias de Premium (Arena e Batalha de presentes)${q.code ? ' · ' + q.label : ''}`, quantity: 1, unit_price: q.price, currency_id: 'BRL' }],
         back_urls: { success: `${baseUrl}/painel?pagamento=sucesso`, failure: `${baseUrl}/painel?pagamento=falhou`, pending: `${baseUrl}/painel?pagamento=pendente` },
         // auto_return só com APP_URL público começando com https:// (o Mercado Pago recusa localhost)
         ...(publicAppUrl ? { auto_return: 'approved' } : {}),
         ...(publicAppUrl ? { notification_url: `${configuredAppUrl}/webhooks/mp` } : {}),
         external_reference: ref,
-        metadata: { account: ch.id, plan },
+        metadata: { account: ch.id, plan, code: q.code || '' },
         statement_descriptor: 'FAISCA LIVE'
       },
       requestOptions: { idempotencyKey: ref }
     });
     ch.acc.pending ||= {};
-    ch.acc.pending[ref] = { plan, created: Date.now() };
+    ch.acc.pending[ref] = { plan, price: q.price, code: q.code, kind: q.kind, created: Date.now() };
+    for (const [k, v] of Object.entries(ch.acc.pending)) if (Date.now() - v.created > 30 * 86400000) delete ch.acc.pending[k];
     ch.save();
     // Sempre init_point: o Mercado Pago não tem mais ambiente separado de testes
     res.json({ init_point: result.init_point });
@@ -1284,14 +1350,81 @@ app.post('/api/premium/checkout', auth, async (req, res) => {
 async function confirmPayment(paymentId) {
   if (!mpClient || !paymentId) return { ok: false };
   const p = await new Payment(mpClient).get({ id: String(paymentId) });
-  const [accId, plan] = String(p.external_reference || '').split(':');
+  const ref = String(p.external_reference || '');
+  const [accId, plan] = ref.split(':');
   const ch = accId && getChannel(accId);
   if (!ch || !PLANS[plan]) return { ok: false, status: p.status };
-  // o valor pago precisa bater com o preço do plano
-  const paidOk = Math.abs(Number(p.transaction_amount) - PLANS[plan].price) < 0.01 && p.currency_id === 'BRL';
-  if (p.status === 'approved' && paidOk) { ch.grantPremium(String(p.id), plan, p.transaction_amount); return { ok: true, status: p.status, ch }; }
+  // o valor pago precisa bater com o preço combinado (plano, ou plano com desconto salvo no pedido)
+  const order = ch.acc.pending?.[ref];
+  const expected = order && order.plan === plan && Number(order.price) > 0 ? Number(order.price) : PLANS[plan].price;
+  const paidOk = Math.abs(Number(p.transaction_amount) - expected) < 0.01 && p.currency_id === 'BRL';
+  if (p.status === 'approved' && paidOk) {
+    if (ch.grantPremium(String(p.id), plan, p.transaction_amount)) afterSale(ch, String(p.id), plan, Number(p.transaction_amount), order);
+    return { ok: true, status: p.status, ch };
+  }
   return { ok: false, status: p.status, ch };
 }
+
+// Depois de uma venda aprovada (uma vez por pagamento): conta o cupom e paga a comissão do afiliado
+function afterSale(ch, paymentId, plan, amount, order) {
+  const sale = { paymentId, at: Date.now(), login: ch.acc.login, plan, amount, code: order?.code || '', kind: order?.kind || null };
+  if (order?.kind === 'coupon') { const c = site.coupons.find(x => x.code === order.code); if (c) c.uses = (c.uses || 0) + 1; }
+  if (order?.kind === 'affiliate') {
+    const affId = index.byAffiliate.get(order.code), aff = affId && affId !== ch.id && getChannel(affId);
+    if (aff && aff.acc.affiliate) {
+      const commission = round2(amount * site.affiliate.commissionPct / 100);
+      (aff.acc.affiliate.earnings ||= []).push({ paymentId, plan, amount, commission, at: Date.now(), buyer: ch.acc.login });
+      aff.save(); sale.commission = commission; sale.affiliate = aff.acc.login;
+      aff.addLog('premium', `Você ganhou ${brlStr(commission)} de comissão: alguém assinou com o seu código ${order.code}.`);
+      aff.emitAdmin('affiliate', affiliateSummary(aff.acc));
+    }
+  }
+  site.sales.push(sale); site.sales = site.sales.slice(-2000); saveSite();
+}
+
+// Preço com cupom/código (mostra no painel antes de pagar)
+app.post('/api/premium/quote', auth, (req, res) => {
+  const q = quotePlan(req.ch, String(req.body?.plan || ''), req.body?.code);
+  res.json(q);
+});
+// Código de Premium grátis (parceiros e influenciadores)
+app.post('/api/premium/redeem', auth, (req, res) => {
+  if (tooMany(req.ip)) return res.status(429).json({ error: 'Muitas tentativas. Espere alguns minutos.' });
+  const code = normCode(req.body?.code), ch = req.ch;
+  const c = site.partnerCodes.find(x => x.code === code);
+  if (!c) return res.status(404).json({ error: site.coupons.some(x => x.code === code) || index.byAffiliate.has(code) ? 'Esse é um código de desconto. Use no campo de cupom, antes de pagar.' : 'Código não encontrado.' });
+  if (!c.active || expired(c)) return res.status(400).json({ error: 'Esse código não está mais valendo.' });
+  if ((c.redeemed || []).includes(ch.id)) return res.status(400).json({ error: 'Você já usou esse código.' });
+  if (c.maxUses && (c.redeemed || []).length >= c.maxUses) return res.status(400).json({ error: 'Esse código já foi usado o máximo de vezes.' });
+  (c.redeemed ||= []).push(ch.id); saveSite();
+  ch.setPremiumByAdmin('add', c.days, 'código ' + code);
+  res.json({ ok: true, days: c.days, premium: ch.premiumInfo() });
+});
+app.get('/api/affiliate', auth, (req, res) => {
+  const A = site.affiliate, acc = req.ch.acc;
+  res.json({ enabled: A.enabled, commissionPct: A.commissionPct, buyerDiscountPct: A.buyerDiscountPct, me: affiliateSummary(acc),
+    recent: (acc.affiliate?.earnings || []).slice(-15).reverse().map(e => ({ at: e.at, plan: e.plan, amount: e.amount, commission: e.commission })),
+    payouts: (acc.affiliate?.paidOut || []).slice(-10).reverse() });
+});
+app.post('/api/affiliate/join', auth, (req, res) => {
+  const acc = req.ch.acc;
+  if (!site.affiliate.enabled) return res.status(400).json({ error: 'O programa de afiliados está fechado no momento.' });
+  if (acc.affiliate) return res.json({ me: affiliateSummary(acc) });
+  const pix = String(req.body?.pix || '').trim().slice(0, 120);
+  if (pix.length < 5) return res.status(400).json({ error: 'Coloque a sua chave Pix pra receber as comissões.' });
+  let code = normCode(req.body?.code) || normCode(acc.login).replace(/[^A-Z0-9_-]/g, '');
+  if (!CODE_RE.test(code)) return res.status(400).json({ error: 'O código deve ter de 3 a 24 letras, números, traço ou _.' });
+  if (codeTaken(code)) return res.status(409).json({ error: 'Esse código já existe. Escolha outro.' });
+  acc.affiliate = { code, pix, joined: Date.now(), earnings: [], paidOut: [] };
+  index.byAffiliate.set(code, acc.id); req.ch.save();
+  res.json({ me: affiliateSummary(acc) });
+});
+app.post('/api/affiliate/pix', auth, (req, res) => {
+  const acc = req.ch.acc; if (!acc.affiliate) return res.status(400).json({ error: 'Você ainda não é afiliado.' });
+  const pix = String(req.body?.pix || '').trim().slice(0, 120);
+  if (pix.length < 5) return res.status(400).json({ error: 'Chave Pix inválida.' });
+  acc.affiliate.pix = pix; req.ch.save(); res.json({ me: affiliateSummary(acc) });
+});
 
 // Volta do Mercado Pago: o painel manda o payment_id e o servidor confere no Mercado Pago (não confia na URL)
 app.post('/api/premium/verify', auth, async (req, res) => {
@@ -1330,6 +1463,118 @@ app.post('/webhooks/mp', (req, res) => {
   queueMicrotask(() => confirmPayment(dataId).catch(e => console.error('[mp] webhook:', e?.message || e)));
 });
 
+// ---------------------------------------------------------------------------
+// Administração: só para os logins em ADMIN_LOGINS. Para os outros, as rotas nem existem (404).
+// ---------------------------------------------------------------------------
+function requireAdmin(req, res, next) {
+  if (!req.ch.isAdmin()) return res.status(404).json({ error: 'Não encontrado.' });
+  next();
+}
+const ADMIN_DIR = path.join(__dirname, 'admin');
+app.get('/api/admin/ui', auth, requireAdmin, (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ html: fs.readFileSync(path.join(ADMIN_DIR, 'ui.html'), 'utf8'), js: fs.readFileSync(path.join(ADMIN_DIR, 'ui.js'), 'utf8') });
+});
+function accountSummary(acc) {
+  return {
+    id: acc.id, login: acc.login, created: acc.created || 0, google: acc.google?.email || '', tiktok: acc.config?.username || '',
+    until: Number(acc.premiumUntil) || 0, forever: !!acc.premiumForever, admin: ADMIN_LOGINS.has(String(acc.login).toLowerCase())
+  };
+}
+app.get('/api/admin/accounts', auth, requireAdmin, (req, res) => {
+  const q = normName(req.query.q).replace(/^@/, '');
+  const all = [];
+  for (const id of index.byLogin.values()) {
+    const acc = channels.get(id)?.acc || loadJson(accFile(id), null);
+    if (acc) all.push(accountSummary(acc));
+  }
+  const now = Date.now();
+  const found = all.filter(a => !q || [a.login, a.google, a.tiktok].some(x => normName(x).includes(q)))
+    .sort((a, b) => b.created - a.created);
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    total: all.length, premium: all.filter(a => a.admin || a.forever || a.until > now).length, google: all.filter(a => a.google).length,
+    accounts: found.slice(0, 50), more: found.length > 50
+  });
+});
+function allAccounts() {
+  const out = [];
+  for (const id of index.byLogin.values()) { const acc = channels.get(id)?.acc || loadJson(accFile(id), null); if (acc) out.push(acc); }
+  return out;
+}
+app.get('/api/admin/site', auth, requireAdmin, (_req, res) => {
+  const affiliates = allAccounts().filter(a => a.affiliate).map(a => ({ id: a.id, login: a.login, ...affiliateSummary(a) })).sort((x, y) => y.balance - x.balance || y.sales - x.sales);
+  const since = Date.now() - 30 * 86400000, last30 = site.sales.filter(x => x.at > since);
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    affiliate: site.affiliate, plans: PLANS,
+    coupons: site.coupons, partnerCodes: site.partnerCodes.map(c => ({ ...c, redeemed: undefined, used: (c.redeemed || []).length })),
+    affiliates,
+    sales: { count30: last30.length, total30: round2(last30.reduce((t, x) => t + x.amount, 0)), countAll: site.sales.length, totalAll: round2(site.sales.reduce((t, x) => t + x.amount, 0)), recent: site.sales.slice(-20).reverse() }
+  });
+});
+app.post('/api/admin/coupons', auth, requireAdmin, (req, res) => {
+  const b = req.body || {}, code = normCode(b.code);
+  if (!CODE_RE.test(code)) return res.status(400).json({ error: 'O código deve ter de 3 a 24 letras, números, traço ou _.' });
+  if (codeTaken(code)) return res.status(409).json({ error: 'Já existe um código com esse nome.' });
+  const type = b.type === 'fixed' ? 'fixed' : 'percent', value = round2(Number(b.value) || 0);
+  if (value <= 0 || (type === 'percent' && value > 95)) return res.status(400).json({ error: type === 'percent' ? 'O desconto vai de 1% a 95%.' : 'Coloque o valor do desconto em reais.' });
+  const plans = (Array.isArray(b.plans) ? b.plans : []).filter(x => PLANS[x]);
+  const expires = b.expires ? new Date(b.expires + 'T23:59:59-03:00').getTime() || 0 : 0;
+  site.coupons.push({ code, type, value, plans, maxUses: Math.max(0, Math.round(Number(b.maxUses) || 0)), uses: 0, expires, note: String(b.note || '').slice(0, 80), active: true, created: Date.now() });
+  saveSite(); res.json({ ok: true });
+});
+app.post('/api/admin/codes', auth, requireAdmin, (req, res) => {
+  const b = req.body || {};
+  let code = normCode(b.code);
+  if (!code) do { code = 'FAISCA-' + crypto.randomBytes(3).toString('hex').toUpperCase(); } while (codeTaken(code));
+  if (!CODE_RE.test(code)) return res.status(400).json({ error: 'O código deve ter de 3 a 24 letras, números, traço ou _.' });
+  if (codeTaken(code)) return res.status(409).json({ error: 'Já existe um código com esse nome.' });
+  const days = Math.round(Number(b.days) || 0);
+  if (days < 1 || days > 3660) return res.status(400).json({ error: 'Coloque quantos dias de Premium o código dá (de 1 a 3660).' });
+  const expires = b.expires ? new Date(b.expires + 'T23:59:59-03:00').getTime() || 0 : 0;
+  site.partnerCodes.push({ code, days, maxUses: Math.max(0, Math.round(Number(b.maxUses) || 0)), redeemed: [], expires, note: String(b.note || '').slice(0, 80), active: true, created: Date.now() });
+  saveSite(); res.json({ ok: true, code });
+});
+app.post('/api/admin/code-action', auth, requireAdmin, (req, res) => {
+  const { kind, code, action } = req.body || {};
+  const list = kind === 'coupon' ? site.coupons : kind === 'partner' ? site.partnerCodes : null;
+  const i = list ? list.findIndex(x => x.code === normCode(code)) : -1;
+  if (i < 0) return res.status(404).json({ error: 'Código não encontrado.' });
+  if (action === 'toggle') list[i].active = !list[i].active;
+  else if (action === 'delete') list.splice(i, 1);
+  else return res.status(400).json({ error: 'Ação inválida.' });
+  saveSite(); res.json({ ok: true });
+});
+app.post('/api/admin/affiliate-settings', auth, requireAdmin, (req, res) => {
+  const b = req.body || {};
+  const pct = (v, d) => Math.max(0, Math.min(90, Math.round(Number(v ?? d))));
+  site.affiliate = { enabled: !!b.enabled, commissionPct: pct(b.commissionPct, 20), buyerDiscountPct: pct(b.buyerDiscountPct, 10) };
+  saveSite(); res.json({ ok: true, affiliate: site.affiliate });
+});
+app.post('/api/admin/affiliate-paid', auth, requireAdmin, (req, res) => {
+  const id = String(req.body?.id || ''), amount = round2(Number(req.body?.amount) || 0);
+  const ch = /^[\w-]{4,40}$/.test(id) && getChannel(id);
+  if (!ch || !ch.acc.affiliate) return res.status(404).json({ error: 'Afiliado não encontrado.' });
+  const sum = affiliateSummary(ch.acc);
+  if (amount <= 0 || amount > sum.balance + 0.001) return res.status(400).json({ error: `O valor tem que ser entre R$ 0,01 e o saldo (${brlStr(sum.balance)}).` });
+  (ch.acc.affiliate.paidOut ||= []).push({ amount, at: Date.now(), note: String(req.body?.note || '').slice(0, 80), by: req.ch.acc.login });
+  ch.save(); ch.addLog('premium', `Você recebeu ${brlStr(amount)} de comissão de afiliado.`);
+  ch.emitAdmin('affiliate', affiliateSummary(ch.acc));
+  res.json({ ok: true });
+});
+app.post('/api/admin/premium', auth, requireAdmin, (req, res) => {
+  const { id, action } = req.body || {};
+  const days = Math.round(Number(req.body?.days) || 0);
+  if (!['add', 'forever', 'remove'].includes(action)) return res.status(400).json({ error: 'Ação inválida.' });
+  if (action === 'add' && (days < 1 || days > 3660)) return res.status(400).json({ error: 'Número de dias inválido.' });
+  const ch = typeof id === 'string' && /^[\w-]{4,40}$/.test(id) && getChannel(id);
+  if (!ch) return res.status(404).json({ error: 'Conta não encontrada.' });
+  ch.setPremiumByAdmin(action, days, req.ch.acc.login);
+  console.log(`[admin] ${req.ch.acc.login}: ${action}${action === 'add' ? ' ' + days + ' dias' : ''} → ${ch.acc.login}`);
+  res.json(accountSummary(ch.acc));
+});
+
 app.get('/healthz', (_req, res) => res.json({ ok: true, canais: channels.size }));
 
 // Excluir conta (pede a senha): apaga configurações, pontos, votos e sons
@@ -1342,6 +1587,7 @@ app.post('/api/account/delete', auth, async (req, res) => {
   index.byLogin.delete(ch.acc.login);
   index.byOverlay.delete(ch.acc.overlayKey);
   if (ch.acc.google?.sub) index.byGoogle.delete(ch.acc.google.sub);
+  if (ch.acc.affiliate?.code) index.byAffiliate.delete(ch.acc.affiliate.code);
   for (const t of ch.acc.tokens || []) index.byToken.delete(t);
   channels.delete(ch.id);
   ch.dirty = false;

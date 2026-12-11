@@ -42,6 +42,7 @@ const ICONS = {
   roleta: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
   curtidas: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
   premium: '<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>',
+  afiliados: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 8v6M14 11h6"/>',
   jogos: '<rect x="2" y="7" width="20" height="12" rx="4"/><path d="M7 11v4M5 13h4M15 12h.01M18 14h.01"/>',
   batalha: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>',
   moedas: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/>',
@@ -49,10 +50,11 @@ const ICONS = {
   overlays: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['overlays', 'Overlays'], ['config', 'Configurações']];
+const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['afiliados', 'Afiliados'], ['overlays', 'Overlays'], ['config', 'Configurações']];
 $('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
+  if (id === 'afiliados') loadAffiliate().catch(() => {});
   $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + id));
   store.set('faisca_tab', id);
@@ -585,6 +587,10 @@ window.rSound = R('sound'); window.rVolume = R('volume');
   renderAll();
   battleState = me.battle; renderBattleLive();
   premium = me.premium; PLANS = me.plans || {}; paymentsReady = !!me.paymentsReady; renderPremium(); handlePaymentReturn(); renderAccount();
+  if (premium.admin) loadAdminUi();
+  me_login = me.login || '';
+  { let ref = me.referredBy || ''; try { ref = ref || localStorage.getItem('faisca_ref') || ''; } catch {} if (ref && !$('#pm-code').value) { $('#pm-code').value = ref; applyCode(true); } }
+  const afBtn = document.querySelector('.nav button[data-tab="afiliados"]'); if (afBtn) afBtn.hidden = !me.affiliateOpen;
   const gq = new URLSearchParams(location.search).get('google');
   if (gq) { toast(gq === 'ligado' ? 'Conta Google ligada ✓' : 'Essa conta Google já está ligada em outra conta do Faísca.'); history.replaceState(null, '', location.pathname); }
   ARENA_FX = me.arenaEffects || {}; ARENA_PRESETS = me.arenaPresets || {}; arenaState = me.arena; renderArenaTab();
@@ -748,12 +754,79 @@ socket.on('arena', s => { arenaState = s; renderArenaLive(); });
 // ---------- Premium (Mercado Pago) ----------
 let premium = { active: false }, PLANS = {}, paymentsReady = false, chosenPlan = 'mensal';
 const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// Aba de administração: o servidor só manda pra administradores (não fica no código público do painel)
+let adminLoaded = false;
+async function loadAdminUi() {
+  if (adminLoaded) return; adminLoaded = true;
+  try {
+    const ui = await api('/api/admin/ui');
+    const ref = $('#tab-config'); ref.insertAdjacentHTML('afterend', ui.html);
+    const btn = document.createElement('button'); btn.dataset.tab = 'admin';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Administração';
+    $('#nav').appendChild(btn);
+    new Function('api', '$', '$$', 'esc', 'toast', ui.js)(api, $, $$, esc, toast);
+    if (store.get('faisca_tab', '') === 'admin') showTab('admin');
+  } catch { adminLoaded = false; }
+}
+// ---------- Cupom, código de Premium e afiliados ----------
+let quote = null;
+async function applyCode(silent) {
+  const code = $('#pm-code').value.trim(), msg = $('#pm-code-msg');
+  if (!code) { quote = null; msg.textContent = ''; renderPremium(); return; }
+  try {
+    quote = await api('/api/premium/quote', { plan: chosenPlan, code });
+    if (quote.error) { msg.className = 'pm-code-msg err'; msg.textContent = quote.error; quote = null; }
+    else { msg.className = 'pm-code-msg ok'; msg.textContent = `✓ ${quote.label}`; }
+  } catch { quote = null; }
+  renderPremium();
+}
+$('#pm-code-apply').addEventListener('click', () => applyCode());
+$('#pm-code').addEventListener('keydown', e => { if (e.key === 'Enter') applyCode(); });
+$('#pm-code').addEventListener('input', () => { if (quote) { quote = null; $('#pm-code-msg').textContent = ''; renderPremium(); } });
+$('#pm-redeem-btn').addEventListener('click', async () => {
+  const code = $('#pm-redeem').value.trim(); if (!code) return toast('Digite o código');
+  const r = await api('/api/premium/redeem', { code });
+  premium = r.premium; renderPremium(); $('#pm-redeem').value = '';
+  toast(`Código resgatado: ${r.days} dias de Premium ✓`);
+});
+const brlTxt = n => 'R$ ' + Number(n || 0).toFixed(2).replace('.', ',');
+const dShort = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+async function loadAffiliate() {
+  const r = await api('/api/affiliate');
+  $('#af-intro').innerHTML = `Divulgue o Faísca e ganhe <b>${r.commissionPct}%</b> de cada assinatura feita com o seu código. Quem usa o seu código ganha <b>${r.buyerDiscountPct}% de desconto</b>.`;
+  $('#af-closed').hidden = r.enabled || !!r.me;
+  $('#af-join').hidden = !!r.me || !r.enabled;
+  $('#af-panel').hidden = !r.me;
+  if (!$('#af-code').value && me_login) $('#af-code').value = me_login.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (!r.me) return;
+  const m = r.me;
+  $('#af-stats').innerHTML = `<div class="stat"><b>${m.sales}</b><span>vendas com seu código</span></div><div class="stat"><b>${brlTxt(m.earned)}</b><span>ganho no total</span></div><div class="stat"><b>${brlTxt(m.paid)}</b><span>já recebido</span></div><div class="stat"><b>${brlTxt(m.balance)}</b><span>a receber</span></div>`;
+  $('#af-mycode').value = m.code;
+  $('#af-link').value = `${location.origin}/?ref=${encodeURIComponent(m.code)}`;
+  $('#af-how').textContent = `Quem entra pelo seu link já fica com o seu código. Quem chegar de outro jeito pode digitar ${m.code} no campo de cupom, antes de pagar.`;
+  if (document.activeElement !== $('#af-pix2')) $('#af-pix2').value = m.pix;
+  $('#af-sales').innerHTML = r.recent.length ? `<table class="tbl"><tr><th>Data</th><th>Plano</th><th>Valor pago</th><th>Sua comissão</th></tr>${r.recent.map(e => `<tr><td>${dShort(e.at)}</td><td>${esc(e.plan)}</td><td>${brlTxt(e.amount)}</td><td><b>${brlTxt(e.commission)}</b></td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma venda ainda. Compartilhe o seu link na sua live, nos stories e com amigos que fazem live.</p>';
+  $('#af-payouts').innerHTML = r.payouts.length ? r.payouts.map(p => `<div class="muted" style="font-size:.88rem">✓ ${dShort(p.at)}: ${brlTxt(p.amount)} recebido${p.note ? ' (' + esc(p.note) + ')' : ''}</div>`).join('') : '';
+}
+let me_login = '';
+$('#af-join-btn').addEventListener('click', async () => {
+  await api('/api/affiliate/join', { code: $('#af-code').value, pix: $('#af-pix').value });
+  toast('Agora você é afiliado ✓'); loadAffiliate();
+});
+$('#af-pix-save').addEventListener('click', async () => { await api('/api/affiliate/pix', { pix: $('#af-pix2').value }); toast('Chave Pix salva ✓'); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const el = document.getElementById(b.dataset.copy);
+  navigator.clipboard.writeText(el.value).then(() => toast('Copiado ✓'), () => { el.select(); document.execCommand('copy'); toast('Copiado ✓'); });
+});
+socket.on('affiliate', () => { if ($('#tab-afiliados').classList.contains('active')) loadAffiliate(); });
 function renderPremium() {
   document.querySelectorAll('[data-premium-lock]').forEach(b => b.hidden = !!premium.active);
   const navBtn = document.querySelector('.nav button[data-tab="premium"]');
   if (navBtn) navBtn.classList.toggle('is-premium', !!premium.active);
   const st = $('#pm-status'); if (!st) return;
   if (premium.admin) st.innerHTML = '✅ Sua conta é de administrador: o Premium está sempre liberado.';
+  else if (premium.forever) st.innerHTML = '✅ O Premium desta conta está liberado pra sempre.';
   else if (premium.active) st.innerHTML = `✅ Seu Premium está ativo até <b>${new Date(premium.until).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}</b>. Se comprar outro plano, os dias são somados.`;
   else st.innerHTML = 'Você está no plano grátis. Escolha um plano pra liberar o Arena e a Batalha de presentes.';
   const per = { semanal: 'por 7 dias', mensal: 'por 30 dias', anual: 'por 1 ano' };
@@ -764,7 +837,8 @@ function renderPremium() {
       <b>${esc(p.name.replace('Premium ', ''))}</b>
       <span class="price">${brl(p.price)}</span>
       <span class="muted">${per[k] || p.days + ' dias'}</span></label>`).join('');
-  $('#pm-total').textContent = PLANS[chosenPlan] ? brl(PLANS[chosenPlan].price) : '';
+  if (quote && quote.plan !== chosenPlan) { const c = $('#pm-code').value; quote = null; if (c) setTimeout(() => applyCode(true), 0); }
+  $('#pm-total').innerHTML = !PLANS[chosenPlan] ? '' : quote ? `<s class="muted" style="font-size:.6em">${brl(quote.base)}</s> ${brl(quote.price)}` : brl(PLANS[chosenPlan].price);
   $('#pm-pay').disabled = !paymentsReady;
   if (!paymentsReady) $('#pm-msg').innerHTML = '<span class="muted">Os pagamentos ainda não foram ligados neste site.</span>';
 }

@@ -1,0 +1,96 @@
+<section class="tab" id="tab-admin">
+  <h2>Administração</h2>
+  <p class="muted" style="margin-top:0">Só a sua conta de administrador vê esta aba.</p>
+  <div class="adm-tabs" role="tablist">
+    <button class="on" data-adm-sec="vendas">Vendas</button>
+    <button data-adm-sec="cupons">Cupons de desconto</button>
+    <button data-adm-sec="codigos">Códigos de parceria</button>
+    <button data-adm-sec="afiliados">Afiliados</button>
+    <button data-adm-sec="contas">Contas</button>
+  </div>
+
+  <div class="adm-sec on" id="adm-vendas">
+    <div class="stats" id="adm-sales-stats"></div>
+    <div class="card"><h3>Últimas vendas</h3><div id="adm-sales"></div></div>
+  </div>
+
+  <div class="adm-sec" id="adm-cupons">
+    <div class="card">
+      <h3>Criar cupom</h3>
+      <p class="muted" style="margin-top:0;font-size:.9rem">A pessoa digita o cupom antes de pagar e ganha o desconto.</p>
+      <div class="row">
+        <div class="field"><label for="cp-code">Código</label><input type="text" id="cp-code" placeholder="ex.: NATAL20" autocapitalize="characters"></div>
+        <div class="field"><label for="cp-type">Tipo</label><select id="cp-type"><option value="percent">% de desconto</option><option value="fixed">R$ de desconto</option></select></div>
+        <div class="field"><label for="cp-value">Desconto</label><input type="number" id="cp-value" min="1" step="0.01" placeholder="ex.: 20"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="cp-max">Máximo de usos (0 = sem limite)</label><input type="number" id="cp-max" min="0" value="0"></div>
+        <div class="field"><label for="cp-exp">Vale até (opcional)</label><input type="date" id="cp-exp"></div>
+        <div class="field"><label>Vale pros planos</label><div class="adm-checks" id="cp-plans"></div></div>
+      </div>
+      <div class="field"><label for="cp-note">Anotação (só você vê)</label><input type="text" id="cp-note" placeholder="ex.: promoção de Natal"></div>
+      <button class="btn primary" id="cp-create">Criar cupom</button>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Cupons</h3><div id="cp-list"></div></div>
+  </div>
+
+  <div class="adm-sec" id="adm-codigos">
+    <div class="card">
+      <h3>Criar código de parceria</h3>
+      <p class="muted" style="margin-top:0;font-size:.9rem">Dá dias de Premium de graça. Mande pra influenciadores e parceiros: eles resgatam na aba Premium.</p>
+      <div class="row">
+        <div class="field"><label for="pc-code">Código (vazio = gerar um)</label><input type="text" id="pc-code" placeholder="ex.: PARCEIRO-ANA" autocapitalize="characters"></div>
+        <div class="field"><label for="pc-days">Dias de Premium</label><input type="number" id="pc-days" min="1" value="30"></div>
+        <div class="field"><label for="pc-max">Quantas pessoas podem usar (0 = sem limite)</label><input type="number" id="pc-max" min="0" value="1"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="pc-exp">Vale até (opcional)</label><input type="date" id="pc-exp"></div>
+        <div class="field" style="flex:2"><label for="pc-note">Pra quem é (só você vê)</label><input type="text" id="pc-note" placeholder="ex.: @fulano, parceria de dezembro"></div>
+      </div>
+      <button class="btn primary" id="pc-create">Criar código</button>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Códigos</h3><div id="pc-list"></div></div>
+  </div>
+
+  <div class="adm-sec" id="adm-afiliados">
+    <div class="card">
+      <h3>Regras do programa</h3>
+      <div class="row" style="align-items:flex-end">
+        <div class="field"><label class="switch"><input type="checkbox" id="af-on"> Programa aberto</label></div>
+        <div class="field"><label for="af-com">Comissão do afiliado (%)</label><input type="number" id="af-com" min="0" max="90"></div>
+        <div class="field"><label for="af-disc">Desconto de quem usa o código (%)</label><input type="number" id="af-disc" min="0" max="90"></div>
+        <div class="field" style="flex:0 0 auto"><button class="btn primary" id="af-save">Salvar</button></div>
+      </div>
+      <p class="hint">A comissão é calculada sobre o valor pago. Você paga os afiliados por Pix e marca aqui quanto pagou.</p>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Afiliados</h3><div id="af-list"></div></div>
+  </div>
+
+  <div class="adm-sec" id="adm-contas">
+    <div class="stats" id="adm-stats"></div>
+    <div class="card">
+      <div class="row" style="align-items:flex-end">
+        <div class="field" style="flex:1"><label for="adm-q">Procurar conta</label><input type="search" id="adm-q" placeholder="Usuário, e-mail do Google ou @ do TikTok" autocomplete="off"></div>
+        <div class="field" style="flex:0 0 auto"><button class="btn" id="adm-search">Procurar</button></div>
+      </div>
+      <div id="adm-list"></div>
+    </div>
+  </div>
+
+  <style>
+    .adm-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 18px; }
+    .adm-tabs button { background: var(--card); border: 1px solid var(--line); color: inherit; font: inherit; font-weight: 600; font-size: .9rem; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+    .adm-tabs button.on { background: var(--accent); color: #1a1205; border-color: var(--accent); }
+    .adm-sec { display: none; } .adm-sec.on { display: block; }
+    .adm-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+    .adm-row:first-child { border-top: 0; }
+    .adm-who { display: flex; flex-direction: column; gap: 3px; min-width: 220px; }
+    .adm-who b { font-size: 1rem; }
+    .adm-st { font-size: .82rem; font-weight: 700; }
+    .adm-st.on { color: #4ade80; } .adm-st.adm { color: var(--accent); } .adm-st.off { color: var(--muted); }
+    .adm-act { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .adm-checks { display: flex; gap: 12px; flex-wrap: wrap; padding-top: 8px; }
+    .adm-checks label { display: flex; gap: 6px; align-items: center; font-weight: 500; }
+    .adm-code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .5px; }
+  </style>
+</section>

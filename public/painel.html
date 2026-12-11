@@ -504,6 +504,11 @@
       <p class="muted" style="margin-top:0">O Premium libera o <b>jogo Arena</b> e a <b>Batalha de presentes</b>. Todo o resto do Faísca continua grátis.</p>
       <div class="banner info" id="pm-status"></div>
       <div class="plans" id="pm-plans" role="radiogroup" aria-label="Escolha o plano"></div>
+      <div class="pm-code">
+        <div class="field" style="flex:1;margin:0"><label for="pm-code">Cupom ou código de afiliado</label><input type="text" id="pm-code" placeholder="Opcional" autocomplete="off" autocapitalize="characters"></div>
+        <button type="button" class="btn sm" id="pm-code-apply">Aplicar</button>
+      </div>
+      <div class="pm-code-msg" id="pm-code-msg" role="status" aria-live="polite"></div>
       <div class="pm-pay">
         <div><div class="muted" style="font-size:.9rem">Total</div><div class="pm-total" id="pm-total"></div></div>
         <button type="button" class="btn mp-btn" id="pm-pay" data-mp-checkout-cta="checkout-pro" onclick="startMpCheckout()">Pagar com Mercado Pago</button>
@@ -514,7 +519,7 @@
           const btn = document.getElementById('pm-pay'), msg = document.getElementById('pm-msg');
           btn.disabled = true; msg.textContent = 'Abrindo o Mercado Pago…';
           try {
-            const r = await fetch('/api/premium/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-token': TOKEN }, body: JSON.stringify({ plan: chosenPlan }) });
+            const r = await fetch('/api/premium/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-token': TOKEN }, body: JSON.stringify({ plan: chosenPlan, code: document.getElementById('pm-code').value.trim() }) });
             const data = await r.json().catch(() => ({}));
             if (!r.ok || !data.init_point) throw new Error(data.error || 'Não deu pra abrir o pagamento. Tente de novo.');
             window.location.assign(data.init_point);
@@ -523,6 +528,47 @@
       </script>
       <p class="hint">Você paga numa página segura do Mercado Pago, com Pix ou cartão, e volta pra cá. O Premium é liberado assim que o pagamento é aprovado. Não é assinatura: não renova sozinho.</p>
       <div class="pm-msg" id="pm-msg" role="status" aria-live="polite"></div>
+      <div class="card" style="margin-top:22px">
+        <h3>Tenho um código de Premium</h3>
+        <p class="muted" style="margin-top:0;font-size:.9rem">Ganhou um código de parceria? Coloque aqui pra liberar os dias de Premium grátis.</p>
+        <div class="pm-code">
+          <div class="field" style="flex:1;margin:0"><label for="pm-redeem">Código</label><input type="text" id="pm-redeem" autocomplete="off" autocapitalize="characters"></div>
+          <button type="button" class="btn sm primary" id="pm-redeem-btn">Resgatar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== AFILIADOS ===================== -->
+    <section class="tab" id="tab-afiliados">
+      <h2>Afiliados</h2>
+      <p class="muted" style="margin-top:0" id="af-intro"></p>
+      <div id="af-join" class="card" hidden>
+        <h3>Quero ser afiliado</h3>
+        <div class="row">
+          <div class="field"><label for="af-code">Seu código</label><input type="text" id="af-code" autocomplete="off" autocapitalize="characters" placeholder="ex.: JOAOGAMES"><div class="hint">É o que as pessoas digitam pra ganhar o desconto. Letras, números, traço ou _.</div></div>
+          <div class="field"><label for="af-pix">Sua chave Pix</label><input type="text" id="af-pix" autocomplete="off" placeholder="CPF, e-mail, celular ou chave aleatória"><div class="hint">É pra onde vão as suas comissões.</div></div>
+        </div>
+        <button class="btn primary" id="af-join-btn">Virar afiliado</button>
+      </div>
+      <div id="af-panel" hidden>
+        <div class="stats" id="af-stats"></div>
+        <div class="grid2">
+          <div class="card">
+            <h3>Divulgue</h3>
+            <div class="field"><label>Seu código</label><div class="copy-row"><input type="text" id="af-mycode" readonly><button class="btn sm" data-copy="af-mycode">Copiar</button></div></div>
+            <div class="field"><label>Seu link</label><div class="copy-row"><input type="text" id="af-link" readonly><button class="btn sm" data-copy="af-link">Copiar</button></div></div>
+            <p class="hint" id="af-how"></p>
+          </div>
+          <div class="card">
+            <h3>Receber</h3>
+            <div class="field"><label for="af-pix2">Chave Pix</label><div class="copy-row"><input type="text" id="af-pix2" autocomplete="off"><button class="btn sm" id="af-pix-save">Salvar</button></div></div>
+            <p class="hint">As comissões são pagas pelo dono do Faísca por Pix nessa chave. Quando ele pagar, aparece aqui embaixo.</p>
+            <div id="af-payouts"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px"><h3>Suas vendas</h3><div id="af-sales"></div></div>
+      </div>
+      <div id="af-closed" class="banner info" hidden>O programa de afiliados está fechado no momento.</div>
     </section>
 
     <!-- ===================== OVERLAYS ===================== -->

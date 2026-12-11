@@ -92,6 +92,7 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 | `MP_ACCESS_TOKEN` | Access Token do Mercado Pago (Credenciais de produção = cobrança real; de teste = sem cobrança) | vazio |
 | `MP_WEBHOOK_SECRET` | Assinatura secreta das notificações (Webhooks) do Mercado Pago | vazio |
 | `ADMIN_LOGINS` | Usuários do Faísca que têm Premium liberado sempre (o dono do site), separados por vírgula | vazio |
+| (painel de admin) | A conta em `ADMIN_LOGINS` ganha a aba Administração: vendas, cupons de desconto, códigos de Premium grátis pra parceiros, afiliados (comissão paga por Pix, marcada no painel) e Premium manual | — |
 | `GOOGLE_CLIENT_ID` | ID do cliente OAuth do Google (Aplicativo da Web). Com ele e o de baixo, aparece o botão "Entrar com o Google" | vazio |
 | `GOOGLE_CLIENT_SECRET` | Chave secreta desse mesmo cliente OAuth. URI de redirecionamento: `https://SEU-SITE/auth/google/callback` | vazio |
 

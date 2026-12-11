@@ -222,6 +222,13 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .bt-live em { font-style: normal; font-family: var(--display); font-weight: 800; font-size: 1.4rem; color: var(--accent2); }
 .gift-pick button.noimg { justify-content: center; min-height: 92px; border-style: dashed; }
 .gift-pick.gallery { max-height: 340px; }
+.pm-code { display: flex; align-items: flex-end; gap: 10px; margin-top: 16px; max-width: 520px; }
+.pm-code-msg { font-size: .9rem; min-height: 1.3em; margin-top: 6px; }
+.pm-code-msg.ok { color: #4ade80; } .pm-code-msg.err { color: #ff7a93; }
+.copy-row { display: flex; gap: 8px; } .copy-row input { flex: 1; min-width: 0; }
+.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tbl th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 8px; border-bottom: 1px solid var(--line); }
 .gift-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; font-size: 13px; }
 .gift-admin .muted { flex: 1 1 320px; }
 .gthumb { width: 30px; height: 30px; object-fit: contain; flex: 0 0 auto; display: block; }

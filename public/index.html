@@ -358,6 +358,8 @@
 </dialog>
 
 <script>
+  // Link de afiliado (?ref=CODIGO): guarda pra usar como desconto na hora de assinar
+  { const ref = new URLSearchParams(location.search).get('ref'); if (ref) try { localStorage.setItem('faisca_ref', ref.toUpperCase().slice(0, 24)); } catch {} }
   try { if (localStorage.getItem('faisca_token')) location.replace('/painel'); } catch {}
 
   // ---------- Janela de entrar / criar conta ----------
@@ -384,7 +386,8 @@
   document.getElementById('form').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = document.getElementById('submit'); btn.disabled = true;
-    const body = { login: login.value, password: password.value, tiktok: tiktok.value };
+    let ref = ''; try { ref = localStorage.getItem('faisca_ref') || ''; } catch {}
+    const body = { login: login.value, password: password.value, tiktok: tiktok.value, ref };
     try {
       const r = await fetch('/api/' + (mode === 'entrar' ? 'login' : 'register'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json();
@@ -396,6 +399,7 @@
   });
   // Login com Google: o botão só aparece se o site tiver o Google ligado
   fetch('/api/site').then(r => r.json()).then(s => { document.getElementById('g-box').hidden = !s.google; }).catch(() => {});
+  try { const ref = localStorage.getItem('faisca_ref'); if (ref) document.getElementById('g-btn').href = '/auth/google?ref=' + encodeURIComponent(ref); } catch {}
   const ERROS = {
     'google-off': 'O login com Google ainda não foi ligado neste site. Entre com usuário e senha.',
     'google-cancelado': 'Você cancelou o login com Google.',
