@@ -10,7 +10,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
-import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
+import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEulerRoute } from 'tiktok-live-connector';
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
@@ -190,47 +190,100 @@ const channels = new Map(); // id -> Channel
 // nos eventos de presente, juntadas das lives de todas as contas.
 // ---------------------------------------------------------------------------
 const CATALOG_FILE = path.join(DATA_DIR, 'presentes.json');
-const giftCatalog = new Map(); // id -> { id, name, diamonds, image }
+// id -> { id, name (nome mostrado, em português quando o TikTok manda), names (todos os nomes já vistos), diamonds, image, pt }
+const giftCatalog = new Map();
 const isOfficialImg = u => typeof u === 'string' && /^https:\/\//i.test(u);
+const normName = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 try {
-  for (const g of JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'))) if (g && g.id && g.name && isOfficialImg(g.image)) giftCatalog.set(String(g.id), g);
+  for (const g of JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'))) {
+    if (!g || !g.id || !g.name || !isOfficialImg(g.image)) continue;
+    giftCatalog.set(String(g.id), { ...g, names: Array.isArray(g.names) && g.names.length ? g.names : [g.name] });
+  }
 } catch {}
 let catalogDirty = false, giftsBroadcastT = null;
-function catalogAdd(g) {
+// lang: 'pt' (lista em português do TikTok), 'en' (lista em inglês) ou vazio (evento de presente da live)
+function catalogAdd(g, lang = '') {
   if (!g || !g.id || !g.name || !isOfficialImg(g.image) || String(g.id).startsWith('sim')) return false;
-  const id = String(g.id), old = giftCatalog.get(id);
-  const next = { id, name: String(g.name).slice(0, 60), diamonds: Number(g.diamonds) || old?.diamonds || 0, image: g.image };
-  if (old && old.name === next.name && old.image === next.image && old.diamonds === next.diamonds) return false;
+  const id = String(g.id), old = giftCatalog.get(id), name = String(g.name).slice(0, 60);
+  const names = [...new Set([...(old?.names || []), name])];
+  const pt = lang === 'pt' || !!old?.pt;
+  const shown = lang === 'pt' ? name : (old?.pt ? old.name : (lang === 'en' && old ? old.name : name));
+  const next = { id, name: shown, names, diamonds: Number(g.diamonds) || old?.diamonds || 0, image: g.image, pt };
+  if (old && old.name === next.name && old.image === next.image && old.diamonds === next.diamonds && old.names.length === names.length && old.pt === pt) return false;
   giftCatalog.set(id, next); catalogDirty = true;
   // avisa os painéis abertos (agrupado, pra não mandar a cada presente)
   if (!giftsBroadcastT) giftsBroadcastT = setTimeout(() => { giftsBroadcastT = null; for (const ch of channels.values()) ch.emitAdmin('gifts', ch.giftList()); }, 2000);
   return true;
 }
-// Consulta independente da conexão de live; falhas não interrompem a transmissão.
-let catalogRefresh = null;
-let catalogAttempt = 0;
-function refreshGiftCatalog(conn) {
-  if (catalogRefresh) return catalogRefresh;
-  if (Date.now() - catalogAttempt < 15 * 60 * 1000) return Promise.resolve();
-  catalogAttempt = Date.now();
-  catalogRefresh = (async () => {
-    try {
-      const raw = await conn.fetchAvailableGifts();
-      for (const gift of normalizeGiftList(raw)) catalogAdd(gift);
-    } catch (e) { console.warn('Catálogo de presentes indisponível:', e.message); }
-  })().finally(() => { catalogRefresh = null; });
-  return catalogRefresh;
-}
 function catalogList() { return [...giftCatalog.values()].sort((a, b) => a.diamonds - b.diamonds || a.name.localeCompare(b.name)); }
-function catalogImage(name) {
-  const n = String(name || '').trim().toLowerCase(); if (!n) return '';
-  for (const g of giftCatalog.values()) if (g.name.toLowerCase() === n) return g.image;
-  return '';
+function catalogByName(name) {
+  const n = normName(name); if (!n) return null;
+  for (const g of giftCatalog.values()) if (g.names.some(x => normName(x) === n)) return g;
+  return null;
+}
+function catalogImage(name) { return catalogByName(name)?.image || ''; }
+// Todos os nomes (em qualquer idioma) e o id de um presente, pra comparar com o que a pessoa escolheu
+function giftKeys(gift) {
+  const keys = new Set([normName(gift?.name)]);
+  const id = String(gift?.id || '');
+  if (id) keys.add(id);
+  const c = (id && giftCatalog.get(id)) || catalogByName(gift?.name);
+  if (c) { keys.add(String(c.id)); for (const n of c.names) keys.add(normName(n)); }
+  keys.delete('');
+  return keys;
+}
+// wanted: nomes separados por vírgula (ex.: "Rose, Rosa") ou ids
+function giftMatches(gift, wanted) {
+  const want = String(wanted || '').split(',').map(normName).filter(Boolean);
+  if (!want.length) return false;
+  const keys = giftKeys(gift);
+  return want.some(w => keys.has(w));
 }
 setInterval(() => {
   if (!catalogDirty) return; catalogDirty = false;
   fs.writeFile(CATALOG_FILE, JSON.stringify(catalogList()), e => { if (e) { catalogDirty = true; console.error('catálogo de presentes:', e.message); } });
 }, 10000).unref();
+
+// Lista completa de presentes do TikTok (nome em português + foto oficial), buscada quando uma live conecta.
+// Tenta pela Euler Stream e, se não der, direto no TikTok. Repete no máximo a cada 12 h quando dá certo.
+const giftFetch = { lastOk: 0, lastTry: 0, count: 0, error: '' };
+function findGiftArray(raw, depth = 0) {
+  if (!raw || depth > 5) return null;
+  if (Array.isArray(raw)) return raw.length && raw.some(g => g && typeof g === 'object' && (g.name || g.giftName) && (g.image || g.icon)) ? raw : null;
+  if (typeof raw !== 'object') return null;
+  for (const k of ['gifts', 'giftList', 'gift_list', 'data']) { const r = findGiftArray(raw[k], depth + 1); if (r) return r; }
+  for (const v of Object.values(raw)) { const r = findGiftArray(v, depth + 1); if (r) return r; }
+  return null;
+}
+async function fetchTikTokGiftList(conn, force = false) {
+  const now = Date.now();
+  if (!force && (now - giftFetch.lastOk < 12 * 3600e3 || now - giftFetch.lastTry < 20 * 60e3)) return;
+  const wc = conn?.webClient, roomId = conn?.roomId;
+  if (!wc || !roomId) return;
+  giftFetch.lastTry = now;
+  const errors = []; let total = 0;
+  for (const [lang, tag] of [['en-US', 'en'], ['pt-BR', 'pt']]) {
+    let list = [];
+    if (wc.apiClient) {
+      try { list = normalizeGiftList(findGiftArray(await fetchRoomGiftsFromEulerRoute({ webClient: wc, apiClient: wc.apiClient, roomId, webcastLanguage: lang })) || []); }
+      catch (e) { errors.push(`Euler (${tag}): ${String(e?.message || e).slice(0, 120)}`); }
+    }
+    if (!list.length) {
+      try {
+        const raw = await wc.getJsonObjectFromWebcastApi('gift/list/', { ...wc.clientParams, room_id: roomId, app_language: lang, browser_language: lang, webcast_language: lang }, false);
+        list = normalizeGiftList(findGiftArray(raw) || []);
+        if (!list.length) errors.push(`TikTok (${tag}): lista vazia`);
+      } catch (e) { errors.push(`TikTok (${tag}): ${String(e?.message || e).slice(0, 120)}`); }
+    }
+    for (const g of list) catalogAdd(g, tag);
+    total += list.length;
+  }
+  giftFetch.error = total ? '' : errors.join(' · ');
+  if (total) { giftFetch.lastOk = Date.now(); giftFetch.count = total; }
+  console.log(total ? `[presentes] lista do TikTok: ${total} presentes recebidos (catálogo: ${giftCatalog.size})` : `[presentes] não deu pra buscar a lista do TikTok: ${giftFetch.error}`);
+  for (const ch of channels.values()) if (ch.isAdmin()) ch.emitAdmin('giftFetch', giftFetchInfo());
+}
+function giftFetchInfo() { return { catalog: giftCatalog.size, lastOk: giftFetch.lastOk, lastTry: giftFetch.lastTry, error: giftFetch.error }; }
 
 class Channel {
   constructor(acc) {
@@ -301,19 +354,24 @@ class Channel {
   // Só foto oficial do TikTok; os nomes comuns sem foto ainda entram, mas sem imagem.
   giftList() {
     const out = [], seen = new Set();
+    const isSeen = g => [...giftKeys(g)].some(k => seen.has(k));
     for (const g of [...catalogList(), ...this.gifts]) {
-      const k = g.name.toLowerCase(); if (seen.has(k) || !isOfficialImg(g.image)) continue;
-      seen.add(k); out.push({ id: g.id, name: g.name, diamonds: g.diamonds, image: g.image });
+      if (!isOfficialImg(g.image) || isSeen(g)) continue;
+      for (const k of giftKeys(g)) seen.add(k);
+      const c = giftCatalog.get(String(g.id));
+      out.push({ id: g.id, name: g.name, names: c ? c.names : [g.name], diamonds: g.diamonds, image: g.image });
     }
-    for (const f of FAKE_GIFTS) if (!seen.has(f.name.toLowerCase())) { seen.add(f.name.toLowerCase()); out.push({ ...f, image: '' }); }
+    // nomes comuns sem foto ainda: só servem pro simulador e pra sugestão de nomes nas regras
+    for (const f of FAKE_GIFTS) if (!isSeen(f)) { for (const k of giftKeys(f)) seen.add(k); out.push({ ...f, names: [f.name], image: '' }); }
     return out.sort((a, b) => a.diamonds - b.diamonds || a.name.localeCompare(b.name));
   }
   // Foto oficial de um presente pelo nome (as imagens dadas primeiro, se forem oficiais)
+  giftMatches(gift, wanted) { return giftMatches(gift, wanted); }
   giftImageFor(name, ...prefer) {
     for (const u of prefer) if (isOfficialImg(u)) return u;
     const n = String(name || '').trim().toLowerCase(); if (!n) return '';
     const own = this.gifts.find(x => x.name.toLowerCase() === n && isOfficialImg(x.image));
-    return catalogImage(n) || own?.image || '';
+    return catalogImage(name) || own?.image || '';
   }
   emptyStats() { return { viewers: 0, likes: 0, sessionLikes: 0, diamonds: 0, follows: 0, shares: 0, gifts: 0, subscribes: 0, joins: 0, messages: 0, topGifters: {} }; }
   publicStats() {
@@ -350,12 +408,10 @@ class Channel {
   // ---------------- Batalha de presentes ----------------
   battleSideOf(gift) {
     const B = this.config.battle || {};
-    const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const g = norm(gift.name), id = String(gift.id || '');
+    const id = String(gift.id || '');
     for (const side of ['a', 'b']) {
       const S = B[side] || {};
-      const names = String(S.name || '').split(',').map(norm).filter(Boolean);
-      if (names.includes(g) || (S.giftId && String(S.giftId) === id) || (id && names.includes(id))) return side;
+      if ((S.giftId && String(S.giftId) === id) || giftMatches(gift, S.name)) return side;
     }
     return null;
   }
@@ -471,7 +527,7 @@ class Channel {
       await conn.connect();
       if (this.connection !== conn) return;
       this.setConn('conectado', `Conectado na live de @${username}!`);
-      void refreshGiftCatalog(conn);
+      fetchTikTokGiftList(conn).catch(e => console.error('[presentes]', e?.message || e));
     } catch (err) {
       if (this.connection !== conn) return;
       const msg = String(err?.message || err);
@@ -522,7 +578,7 @@ class Channel {
       this.handleEvent({
         type: 'gift', user: normUser(d.user),
         gift: {
-          id: gid, name: gname || known?.name || 'presente',
+          id: gid, name: (giftCatalog.get(gid)?.pt && giftCatalog.get(gid).name) || gname || known?.name || 'presente',
           image: gimg || known?.image || catalogImage(gname) || '',
           diamonds, count, total: diamonds * count
         }
@@ -671,11 +727,7 @@ class Channel {
     switch (tr.type) {
       case 'gift': {
         if (ev.type !== 'gift') return false;
-        if (tr.giftName) {
-          const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-          const names = tr.giftName.split(',').map(norm).filter(Boolean), gn = norm(ev.gift.name);
-          if (!names.includes(gn) && !names.includes(ev.gift.id)) return false;
-        }
+        if (tr.giftName && !giftMatches(ev.gift, tr.giftName)) return false;
         return ev.gift.total >= (Number(tr.minDiamonds) || 0);
       }
       case 'follow': case 'share': case 'subscribe': case 'join': case 'chat': return ev.type === tr.type;
@@ -805,7 +857,8 @@ class Channel {
         const withImg = all.filter(x => x.image), cheap = withImg.filter(x => x.diamonds <= 100);
         const pool = cheap.length ? cheap : (withImg.length ? withImg : FAKE_GIFTS.slice(0, 5));
         // se o nome não existe na lista, simula um presente com esse nome
-        const g = (want && (all.find(x => x.name.toLowerCase() === want.toLowerCase()) || { id: 'sim-' + want.toLowerCase().replace(/\W+/g, '-'), name: want, diamonds: 0, image: '' }))
+        const c = want && catalogByName(want);
+        const g = (want && (all.find(x => x.name.toLowerCase() === want.toLowerCase()) || (c && { id: c.id, name: c.name, diamonds: c.diamonds, image: c.image }) || { id: 'sim-' + want.toLowerCase().replace(/\W+/g, '-'), name: want, diamonds: 0, image: '' }))
           || pool[Math.floor(Math.random() * pool.length)];
         const count = Math.min(999, Math.max(1, Number(body.count) || 1));
         return this.handleEvent({ type: 'gift', user, gift: { id: g.id, name: g.name, image: g.image || catalogImage(g.name) || '', diamonds: g.diamonds, count, total: g.diamonds * count } });
@@ -862,8 +915,8 @@ function pickImage(img) {
   return img.urlList?.[0] || img.url_list?.[0] || img.url?.[0] || img.urls?.[0] || '';
 }
 function normalizeGiftList(raw) {
-  const list = Array.isArray(raw) ? raw : (raw?.gifts || raw?.giftList || raw?.data?.gifts || raw?.data?.gift_list || []);
-  return list.map(g => ({ id: String(g.id ?? g.giftId ?? ''), name: g.name || g.giftName || '', diamonds: g.diamondCount ?? g.diamond_count ?? 0, image: pickImage(g.image) || pickImage(g.icon) || pickImage(g.giftImage) || pickImage(g.gift_image) || g.giftPictureUrl || '' }))
+  const list = Array.isArray(raw) ? raw : (raw?.gifts || raw?.giftList || []);
+  return list.map(g => ({ id: String(g.id ?? g.giftId ?? ''), name: g.name || g.giftName || '', diamonds: g.diamondCount ?? g.diamond_count ?? 0, image: pickImage(g.image) || pickImage(g.icon) || '' }))
     .filter(g => g.name).sort((a, b) => a.diamonds - b.diamonds);
 }
 function normUser(u = {}) {
@@ -979,15 +1032,24 @@ app.post('/api/overlay-key/reset', auth, (req, res) => {
 // ---------------------------------------------------------------------------
 // API: painel
 // ---------------------------------------------------------------------------
+// Administrador: busca a lista completa de presentes agora (precisa estar conectado numa live)
+app.post('/api/presentes/buscar', auth, async (req, res) => {
+  if (!req.ch.isAdmin()) return res.status(403).json({ error: 'Só o administrador do site pode fazer isso.' });
+  const conn = req.ch.connection;
+  if (!conn || !conn.roomId) return res.status(409).json({ error: 'Conecte numa live primeiro. A lista de presentes vem da sala da live.' });
+  await fetchTikTokGiftList(conn, true);
+  res.json(giftFetchInfo());
+});
+
 // Catálogo público (sem dados de conta): usado nas prévias dos overlays e na página inicial
 app.get('/api/presentes', (req, res) => {
   res.set('Cache-Control', 'public, max-age=300');
-  res.json(catalogList().map(({ id, name, diamonds, image }) => ({ id, name, diamonds, image })));
+  res.json(catalogList().map(({ id, name, names, diamonds, image }) => ({ id, name, names, diamonds, image })));
 });
 
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
+  res.json({ premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
@@ -1225,7 +1287,6 @@ io.on('connection', socket => {
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  ⚡ Faísca Live no ar: http://localhost:${PORT}\n`);
-  if (SITE_EULER_KEY) void refreshGiftCatalog(new TikTokLiveConnection('tiktok', { signApiKey: SITE_EULER_KEY, enableExtendedGiftInfo: false }));
   if (!SITE_EULER_KEY) console.log('  Dica: defina EULER_API_KEY para evitar limites de conexão com muitos usuários.\n');
 });
 

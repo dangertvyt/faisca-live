@@ -481,7 +481,7 @@ socket.on('conn', renderConn);
 socket.on('stats', renderStats);
 socket.on('event', addFeed);
 socket.on('log', addLog);
-socket.on('gifts', g => { gifts = g; $('#gift-list').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${g.diamonds} 🪙</option>`).join(''); R('gift-img').innerHTML = gthumb(R('gift').value); renderSimGifts(); renderGiftGallery(); renderBattleTab(); if (cfg && cfg.arena) $$('[data-ar-i]').forEach(row => { const t = row.querySelector('[data-ar-thumb]'); if (t) t.innerHTML = gthumb(row.querySelector('[data-ar-k=gift]').value); }); });
+socket.on('gifts', g => { gifts = g; renderSimGifts(); renderGiftGallery(); renderBattleTab(); if (cfg && cfg.arena) $$('[data-ar-i]').forEach(row => { const t = row.querySelector('[data-ar-thumb]'); if (t) t.innerHTML = gthumb(row.querySelector('[data-ar-k=gift]').value); }); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; });
 socket.on('alert', a => { if (audioHere.checked) FaiscaAudio.alert(a); });
 socket.on('speak', s => { if (audioHere.checked) FaiscaAudio.say(s.text); });
@@ -495,11 +495,14 @@ socket.on('config', c => {
 document.addEventListener('input', () => { window._lastEdit = Date.now(); });
 
 // Foto oficial de um presente pelo nome (vazio se ainda não chegou em nenhuma live)
-function giftImg(name) {
-  const n = String(name || '').split(',')[0].trim().toLowerCase();
-  const g = n && gifts.find(x => x.name.toLowerCase() === n && x.image);
-  return g ? g.image : '';
+// Acha o presente por qualquer nome dele (português ou inglês) ou pelo id
+const gnorm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function findGift(name, id) {
+  if (id) { const byId = gifts.find(x => String(x.id) === String(id)); if (byId) return byId; }
+  const n = gnorm(String(name || '').split(',')[0]); if (!n) return null;
+  return gifts.find(x => gnorm(x.name) === n || (x.names || []).some(y => gnorm(y) === n)) || null;
 }
+function giftImg(name) { const g = findGift(name); return g && g.image ? g.image : ''; }
 function gthumb(name) { const u = giftImg(name); return u ? `<img class="gthumb" src="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; }
 function renderSimGifts() {
   const cur = $('#sim-gift').value;
@@ -508,11 +511,27 @@ function renderSimGifts() {
   $('#sim-gift-img').innerHTML = gthumb($('#sim-gift').value);
 }
 $('#sim-gift').addEventListener('change', () => { $('#sim-gift-img').innerHTML = gthumb($('#sim-gift').value); });
+let giftFetchInfo = null;
+function renderGiftAdmin() {
+  const box = $('#gift-admin'); if (!box) return;
+  box.hidden = !giftFetchInfo; if (!giftFetchInfo) return;
+  const f = giftFetchInfo, when = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  $('#gift-admin-msg').textContent = `Só você vê isto (administrador). ${f.catalog} presentes com foto no site. `
+    + (f.lastOk ? `Última lista completa do TikTok: ${when(f.lastOk)}.` : f.error ? `A busca da lista completa falhou: ${f.error}` : 'A lista completa ainda não foi buscada: ela vem quando você conecta numa live.');
+}
+$('#gift-fetch').addEventListener('click', async () => {
+  const b = $('#gift-fetch'); b.disabled = true; $('#gift-admin-msg').textContent = 'Buscando a lista no TikTok…';
+  try { giftFetchInfo = await api('/api/presentes/buscar', {}); renderGiftAdmin(); }
+  catch (e) { $('#gift-admin-msg').textContent = e.message; }
+  b.disabled = false;
+});
+socket.on('giftFetch', f => { giftFetchInfo = f; renderGiftAdmin(); });
 function renderGiftGallery() {
+  renderGiftAdmin();
   const list = gifts.filter(g => g.image);
   $('#gift-gallery').innerHTML = list.length
     ? list.map(g => `<button type="button" data-gallery-gift="${esc(g.name)}" title="Criar regra para ${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span><small>${g.diamonds} 🪙</small></button>`).join('')
-    : '<div class="empty">Catálogo de imagens ainda indisponível. As fotos oficiais aparecem quando a consulta ao TikTok funcionar ou quando os presentes forem recebidos.</div>';
+    : '<div class="empty">Nenhum presente ainda. Conecte a sua live: cada presente que alguém mandar entra aqui com a foto oficial do TikTok.</div>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-gallery-gift]'); if (!b) return;
@@ -536,7 +555,7 @@ window.rSound = R('sound'); window.rVolume = R('volume');
 // ---------- Início ----------
 (async function init() {
   me = await api('/api/me');
-  cfg = me.config; gifts = me.gifts; sounds = me.sounds; overlayKey = me.overlayKey;
+  cfg = me.config; gifts = me.gifts; giftFetchInfo = me.giftFetch || null; sounds = me.sounds; overlayKey = me.overlayKey;
   FaiscaAudio.setSoundBase(`/sons/${overlayKey}/`);
   $('#me-login').textContent = me.login;
   if (me.siteKey) $('#euler-hint').textContent = 'O site já tem uma chave. Só coloque a sua se quiser usar a sua própria.';
@@ -610,18 +629,19 @@ async function deleteAccount() {
 // ---------- Batalha de presentes ----------
 // Presentes com a foto oficial do TikTok primeiro; os que ainda não têm foto aparecem só com o nome
 let battleState = null;
+// Só presentes com a foto oficial do TikTok
 function btGiftList() {
-  const list = gifts.map(g => ({ name: g.name, id: g.id, image: g.image || '', coins: g.diamonds }));
-  return [...list.filter(g => g.image), ...list.filter(g => !g.image)];
+  return gifts.filter(g => g.image).map(g => ({ name: g.name, names: g.names || [g.name], id: g.id, image: g.image, coins: g.diamonds }));
 }
 function renderBattleTab() {
   if (!cfg || !cfg.battle || !$('#tab-batalha')) return;
   const list = btGiftList();
   $('#bt-names').innerHTML = list.map(g => `<option value="${esc(g.name)}">`).join('');
   for (const k of ['a', 'b']) {
-    const S = cfg.battle[k] || {}, chosen = String(S.name || '').toLowerCase();
+    const S = cfg.battle[k] || {}, chosenGift = findGift(S.name, S.giftId);
     const box = document.querySelector(`[data-bt-pick="${k}"]`);
-    box.innerHTML = list.map(g => `<button type="button" class="${g.name.toLowerCase() === chosen ? 'on' : ''}${g.image ? '' : ' noimg'}" data-bt-side="${k}" data-gname="${esc(g.name)}" title="${esc(g.name)}">${g.image ? `<img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer">` : ''}<span>${esc(g.name)}</span>${g.coins ? `<small>${g.coins} 🪙</small>` : ''}</button>`).join('');
+    if (!list.length) { box.innerHTML = '<div class="empty">Nenhum presente com foto ainda. Conecte numa live: a lista completa do TikTok é buscada nessa hora, e cada presente que chegar também entra aqui.</div>'; }
+    else box.innerHTML = list.map(g => `<button type="button" class="${chosenGift && String(chosenGift.id) === String(g.id) ? 'on' : ''}" data-bt-side="${k}" data-gname="${esc(g.name)}" title="${esc(g.name)}">${g.image ? `<img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer">` : ''}<span>${esc(g.name)}</span>${g.coins ? `<small>${g.coins} 🪙</small>` : ''}</button>`).join('');
     const snd = document.querySelector(`[data-bt-sound="${k}"]`); snd.innerHTML = soundOptions(S.winSound || ''); snd.value = S.winSound || '';
     const rs = document.querySelector(`[data-bt-rule="${k}"]`);
     rs.innerHTML = '<option value="">— nenhuma —</option>' + cfg.rules.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');

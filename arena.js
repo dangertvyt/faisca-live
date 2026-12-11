@@ -242,10 +242,8 @@ export class Arena {
 
   onGift(u, gift) {
     const C = this.cfg;
-    const g = norm(gift.name);
-    const joinNames = String(C.joinGift || '').split(',').map(norm).filter(Boolean);
-    if (joinNames.includes(g)) { this.join(u, 'presente'); return; }
-    const pu = (C.powerups || []).find(p => norm(p.gift) === g);
+    if (C.joinGift && this.ch.giftMatches(gift, C.joinGift)) { this.join(u, 'presente'); return; }
+    const pu = (C.powerups || []).find(p => p.gift && this.ch.giftMatches(gift, p.gift));
     if (pu) { this.powerup(u, pu.effect, gift.count); return; }
     if (C.giftEnergy !== false) { const s = this.sideOf(u); if (s !== null) this.addEnergy(s, Math.min(60, gift.total * 2)); }
   }
