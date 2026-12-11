@@ -34,7 +34,7 @@ const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').
 // ---------------------------------------------------------------------------
 function defaultConfig() {
   return {
-    v: 4,
+    v: 5,
     username: '',
     signApiKey: '',
     tts: {
@@ -46,8 +46,7 @@ function defaultConfig() {
     rules: [
       rule('Novo seguidor', { type: 'follow' }, 'preset:ding', { text: '{nome} começou a seguir!', image: 'avatar', duration: 5, color: '#ff4d6d', animation: 'pop' }),
       rule('Qualquer presente', { type: 'gift', giftName: '', minDiamonds: 1 }, 'preset:moeda', { text: '{nome} enviou {quantidade}x {presente}!', image: 'both', duration: 6, color: '#ffb703', animation: 'slide' }, '{nome} enviou {presente}'),
-      rule('Presente grande (100+ diamantes)', { type: 'gift', giftName: '', minDiamonds: 100 }, 'preset:fanfarra', { text: 'UAU! {nome} mandou {presente}!', image: 'both', duration: 8, color: '#8338ec', animation: 'zoom' }, 'Muito obrigado {nome}!'),
-      festVoteRule(),
+      rule('Presente grande (100+ moedas)', { type: 'gift', giftName: '', minDiamonds: 100 }, 'preset:fanfarra', { text: 'UAU! {nome} mandou {presente}!', image: 'both', duration: 8, color: '#8338ec', animation: 'zoom' }, 'Muito obrigado {nome}!'),
       rule('Compartilhou a live', { type: 'share' }, 'preset:pop', { text: '{nome} compartilhou a live!', image: 'avatar', duration: 4, color: '#06d6a0', animation: 'slide' }),
       { ...rule('Comando !roleta', { type: 'command', command: '!roleta' }, '', { show: false }), wheel: true, cooldown: 30, enabled: false }
     ],
@@ -68,17 +67,23 @@ function defaultConfig() {
       ]
     },
     points: { enabled: true, perChat: 1, perLike: 0.1, perFollow: 50, perShare: 20, perDiamond: 2, perJoin: 0, pointsPerLevel: 100, command: '!pontos' },
-    fest: { title: 'LIVE Fest', giftNames: 'Voto do Fest', mode: 'count', target: 1000, topN: 5, color: '#ff7a59', showGoal: true, showLast: true },
+    // Rankings que ficam salvos entre uma live e outra (até zerar)
+    // Batalha de presentes: dois presentes disputam, quem chegar primeiro na meta vence a rodada
+    battle: {
+      title: 'Batalha de presentes', goal: 500, mode: 'count', autoRestart: true, restartSeconds: 10, showScore: true,
+      a: { name: 'Rose', label: 'Rosa', image: '', color: '#FF3D7F', winSound: 'preset:fanfarra', winTts: '{lado} venceu a batalha!', ruleId: '' },
+      b: { name: 'Heart Me', label: 'Heart Me', image: '', color: '#FFFFFF', winSound: 'preset:fanfarra', winTts: '{lado} venceu a batalha!', ruleId: '' }
+    },
+    ranks: {
+      likes: { title: 'Top curtidas', topN: 5, color: '#FF3D7F', showTotal: true, showLast: true },
+      coins: { title: 'Top moedas', topN: 5, color: '#FFD23F', showTotal: true, showLast: true }
+    },
     chat: { maxMessages: 8, showAvatars: true, hideAfterSeconds: 0, showEvents: true, showLevels: true },
     emojis: { enabled: true, likesHearts: true, maxPerMessage: 6 },
     obs: { enabled: false, url: 'ws://127.0.0.1:4455', password: '' }
   };
 }
 
-function festVoteRule() {
-  return rule('Voto do Fest', { type: 'gift', giftName: 'Voto do Fest', minDiamonds: 0 }, 'preset:subida',
-    { text: '{nome} mandou {quantidade} votos!', image: 'both', duration: 5, color: '#ff4d8d', animation: 'zoom' }, 'Valeu pelos votos, {nome}!');
-}
 function rule(name, trigger, sound, overlay = {}, tts = '') {
   return {
     id: uid(), enabled: true, name, trigger,
@@ -132,6 +137,17 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.json({ limit: `${MAX_SOUND_MB * 1.5 + 1}mb` }));
+// Termos e Privacidade: o e-mail de contato vem da variável CONTACT_EMAIL
+const CONTACT_EMAIL = process.env.CONTACT_EMAIL || '';
+for (const page of ['termos', 'privacidade']) {
+  app.get(['/' + page, '/' + page + '.html'], (_req, res) => {
+    const html = fs.readFileSync(path.join(__dirname, 'public', page + '.html'), 'utf8');
+    const contato = CONTACT_EMAIL
+      ? `<a href="mailto:${CONTACT_EMAIL.replace(/[<>"&]/g, '')}">${CONTACT_EMAIL.replace(/[<>"&]/g, '')}</a>`
+      : 'pelo contato informado pelo responsável por este site';
+    res.type('html').send(html.replace('__CONTATO__', contato));
+  });
+}
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use('/sons', express.static(SOUNDS_ROOT, { maxAge: '1h' }));
 
@@ -159,21 +175,21 @@ class Channel {
       for (const r of this.config.rules) if (r.trigger?.type === 'gift' && r.overlay?.image === 'gift') r.overlay.image = 'both';
       this.config.v = 2;
     }
-    // v3: o voto do LIVE Fest ("Voto do Fest") passa a ser o presente padrão dos votos
-    if (this.config.v < 3) {
-      if (!String(this.config.fest?.giftNames || '').trim()) this.config.fest.giftNames = 'Voto do Fest';
-      this.config.v = 3;
-    }
-    // v4: alerta próprio para o Voto do Fest (ele vale 0 diamantes, então o alerta de presente não pegava)
-    if (this.config.v < 4) {
-      if (!this.config.rules.some(r => r.trigger?.type === 'gift' && /voto do fest/i.test(r.trigger?.giftName || ''))) {
-        const i = this.config.rules.findIndex(r => r.trigger?.type === 'gift');
-        this.config.rules.splice(i >= 0 ? i : this.config.rules.length, 0, festVoteRule());
-      }
-      this.config.v = 4;
+    // v5: o LIVE Fest saiu; no lugar dele entram os rankings de curtidas e de moedas
+    if (this.config.v < 5) {
+      delete this.config.fest;
+      this.config.rules = this.config.rules.filter(r => !/voto do fest/i.test(r.trigger?.giftName || ''));
+      this.config.goals = (this.config.goals || []).filter(g => g.type !== 'festVotes');
+      delete acc.fest;
+      this.config.v = 5;
     }
     this.points = acc.points || {};
-    this.fest = acc.fest && typeof acc.fest === 'object' ? acc.fest : { total: 0, voters: {}, last: null }; // votos do LIVE Fest (ficam salvos)
+    // Rankings salvos: quem mais curtiu e quem mais mandou moedas (em presentes)
+    this.ranks = acc.ranks && typeof acc.ranks === 'object' ? acc.ranks : {};
+    for (const k of ['likes', 'coins']) this.ranks[k] ||= { total: 0, people: {}, last: null, since: Date.now() };
+    // Placar da batalha (fica salvo) e imagens reais dos presentes de cada lado
+    this.battle = Object.assign({ a: 0, b: 0, winsA: 0, winsB: 0, round: 1, winner: null, endedAt: 0, imgA: '', imgB: '' }, acc.battle || {});
+    this.battleTimer = null;
     this.room = 'c:' + acc.id;
     this.adminRoom = 'a:' + acc.id;
     this.connection = null;
@@ -196,38 +212,98 @@ class Channel {
   emptyStats() { return { viewers: 0, likes: 0, sessionLikes: 0, diamonds: 0, follows: 0, shares: 0, gifts: 0, subscribes: 0, joins: 0, messages: 0, topGifters: {} }; }
   publicStats() {
     const top = Object.values(this.stats.topGifters).sort((a, b) => b.diamonds - a.diamonds).slice(0, 10);
-    return { ...this.stats, topGifters: top, festVotes: this.fest.total, fest: this.festPublic() };
+    return { ...this.stats, topGifters: top, ranks: this.ranksPublic() };
   }
-  festPublic() {
-    const n = Math.max(1, Math.min(20, Number(this.config.fest?.topN) || 5));
-    const top = Object.values(this.fest.voters).sort((a, b) => b.votes - a.votes).slice(0, n);
-    return { total: this.fest.total, top, last: this.fest.last, icon: this.fest.icon || '/img/voto.svg' };
+  ranksPublic() {
+    const out = {};
+    for (const k of ['likes', 'coins']) {
+      const R = this.ranks[k], C = this.config.ranks?.[k] || {};
+      const n = Math.max(1, Math.min(20, Number(C.topN) || 5));
+      out[k] = { total: R.total, last: R.last, since: R.since, top: Object.values(R.people).sort((a, b) => b.value - a.value).slice(0, n) };
+    }
+    return out;
   }
-  // Conta votos do LIVE Fest: presentes da lista (ou todos, se a lista estiver vazia)
-  countFestVote(u, gift) {
-    const F = this.config.fest || {};
-    const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const names = String(F.giftNames || '').split(',').map(norm).filter(Boolean);
-    const gname = norm(gift.name);
-    // O voto do LIVE Fest pode chegar com o nome em português ou em inglês ("Voto do Fest", "Fest Vote"...)
-    const isFestVoteName = n => /vot[eo]s?/.test(n) && /fest/.test(n);
-    const match = !names.length
-      || names.includes(gname) || names.includes(String(gift.id))
-      || names.some(n => n.length >= 4 && gname.includes(n))
-      || (names.some(isFestVoteName) && isFestVoteName(gname));
-    if (!match) return;
-    const votes = F.mode === 'diamonds' ? gift.total : gift.count;
-    if (!votes) return;
-    const key = u.uniqueId || u.id;
-    const v = this.fest.voters[key] || { uniqueId: u.uniqueId, nickname: u.nickname, avatar: u.avatar, votes: 0 };
-    v.votes += votes; v.nickname = u.nickname || v.nickname; v.avatar = u.avatar || v.avatar;
-    this.fest.voters[key] = v;
-    this.fest.total += votes;
-    this.fest.last = { uniqueId: u.uniqueId, nickname: u.nickname, avatar: u.avatar, votes, t: Date.now() };
-    // guarda a imagem real do voto (vinda do TikTok) para mostrar no overlay
-    if (gift.image && !gift.image.startsWith('/img/presente')) this.fest.icon = gift.image;
+  // Soma no ranking salvo (k = 'likes' ou 'coins')
+  addRank(k, u, amount) {
+    amount = Number(amount) || 0;
+    if (!amount || !u) return;
+    const R = this.ranks[k], key = u.uniqueId || u.id;
+    const p = R.people[key] || { uniqueId: u.uniqueId, nickname: u.nickname, avatar: u.avatar, value: 0 };
+    p.value += amount; p.nickname = u.nickname || p.nickname; p.avatar = u.avatar || p.avatar;
+    R.people[key] = p;
+    R.total += amount;
+    R.last = { uniqueId: u.uniqueId, nickname: u.nickname, avatar: u.avatar, value: amount, t: Date.now() };
+    // limita o tamanho guardado (mantém os 2000 maiores)
+    const keys = Object.keys(R.people);
+    if (keys.length > 2500) {
+      const keep = new Set(keys.sort((a, b) => R.people[b].value - R.people[a].value).slice(0, 2000));
+      for (const x of keys) if (!keep.has(x)) delete R.people[x];
+    }
     this.dirty = true;
   }
+  // ---------------- Batalha de presentes ----------------
+  battleSideOf(gift) {
+    const B = this.config.battle || {};
+    const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const g = norm(gift.name), id = String(gift.id || '');
+    for (const side of ['a', 'b']) {
+      const S = B[side] || {};
+      const names = String(S.name || '').split(',').map(norm).filter(Boolean);
+      if (names.includes(g) || (S.giftId && String(S.giftId) === id) || (id && names.includes(id))) return side;
+    }
+    return null;
+  }
+  battleState() {
+    const B = this.config.battle || {}, st = this.battle;
+    return { a: st.a, b: st.b, winsA: st.winsA, winsB: st.winsB, round: st.round, winner: st.winner, endedAt: st.endedAt,
+      goal: Math.max(1, Number(B.goal) || 500), imgA: B.a?.image || st.imgA || '', imgB: B.b?.image || st.imgB || '' };
+  }
+  battleEmit() { this.emit('battle', this.battleState()); }
+  battleGift(u, gift) {
+    const side = this.battleSideOf(gift);
+    if (!side) return;
+    const B = this.config.battle, st = this.battle;
+    // guarda a imagem real do presente desse lado (vinda do TikTok)
+    if (gift.image && !gift.image.startsWith('/img/')) { const k = side === 'a' ? 'imgA' : 'imgB'; if (st[k] !== gift.image) { st[k] = gift.image; this.dirty = true; } }
+    if (st.winner) return; // entre uma rodada e outra não conta
+    const amount = B.mode === 'coins' ? gift.total : gift.count;
+    if (!amount) return;
+    st[side] += amount;
+    this.dirty = true;
+    this.emit('battleHit', { side, amount, user: { nickname: u.nickname, avatar: u.avatar, uniqueId: u.uniqueId } });
+    const goal = Math.max(1, Number(B.goal) || 500);
+    if (st[side] >= goal) this.battleWin(side, u);
+    else this.battleEmit();
+  }
+  battleWin(side, u) {
+    const B = this.config.battle, st = this.battle, S = B[side] || {};
+    st.winner = side; st.endedAt = Date.now();
+    if (side === 'a') st.winsA++; else st.winsB++;
+    this.dirty = true;
+    this.battleEmit();
+    const label = S.label || S.name || (side === 'a' ? 'Lado A' : 'Lado B');
+    this.addLog('batalha', `Rodada ${st.round}: ${label} venceu (${st.a} x ${st.b})`);
+    const tts = this.config.tts.readEvents ? noEmoji(String(S.winTts || '').replaceAll('{lado}', label).replaceAll('{nome}', u?.nickname || '')) : '';
+    if (S.winSound || tts) this.emit('alert', { id: uid(), show: false, text: '', sound: S.winSound ? { src: S.winSound, volume: 1 } : null, tts });
+    // ação própria do lado vencedor: dispara uma das regras
+    const r = S.ruleId && this.config.rules.find(x => x.id === S.ruleId);
+    if (r) this.executeRule(r, { type: 'gift', user: u || fakeUser('Batalha'), gift: { name: label, count: 1, total: 0 }, comment: '' });
+    clearTimeout(this.battleTimer);
+    if (B.autoRestart) this.battleTimer = setTimeout(() => this.battleNewRound(), Math.max(3, Number(B.restartSeconds) || 10) * 1000);
+  }
+  battleNewRound() {
+    clearTimeout(this.battleTimer);
+    const st = this.battle;
+    if (st.winner) st.round++;
+    st.a = 0; st.b = 0; st.winner = null; st.endedAt = 0;
+    this.dirty = true; this.battleEmit();
+  }
+  battleResetAll() {
+    clearTimeout(this.battleTimer);
+    Object.assign(this.battle, { a: 0, b: 0, winsA: 0, winsB: 0, round: 1, winner: null, endedAt: 0 });
+    this.dirty = true; this.battleEmit();
+  }
+
   overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return rest; }
 
   emit(ev, data) { io.to(this.room).emit(ev, data); }
@@ -236,7 +312,8 @@ class Channel {
   save() {
     this.acc.config = this.config;
     this.acc.points = this.points;
-    this.acc.fest = this.fest;
+    this.acc.ranks = this.ranks;
+    this.acc.battle = this.battle;
     saveJson(accFile(this.id), this.acc);
     this.dirty = false;
   }
@@ -379,6 +456,7 @@ class Channel {
       .replaceAll('{presente}', ev.gift?.name || '')
       .replaceAll('{quantidade}', String(ev.gift?.count ?? ''))
       .replaceAll('{diamantes}', String(ev.gift?.total ?? ''))
+      .replaceAll('{moedas}', String(ev.gift?.total ?? ''))
       .replaceAll('{mensagem}', ev.comment || '')
       .replaceAll('{curtidas}', String(ev.likes?.count ?? ''))
       .replaceAll('{pontos}', String(Math.floor(p)))
@@ -400,7 +478,8 @@ class Channel {
         tg.diamonds += ev.gift.total; tg.nickname = u.nickname; tg.avatar = u.avatar || tg.avatar;
         S.topGifters[key] = tg;
         this.addPoints(u, P.perDiamond * ev.gift.total);
-        this.countFestVote(u, ev.gift);
+        this.addRank('coins', u, ev.gift.total);
+        this.battleGift(u, ev.gift);
         this.timerAdd(T.perDiamond * ev.gift.total, `${u.nickname}: ${ev.gift.count}x ${ev.gift.name}`);
         break;
       }
@@ -410,6 +489,7 @@ class Channel {
       case 'join': S.joins++; this.addPoints(u, P.perJoin); break;
       case 'like': {
         S.sessionLikes += ev.likes.count;
+        this.addRank('likes', u, ev.likes.count);
         S.likes = ev.likes.total ? Math.max(S.likes, ev.likes.total) : S.likes + ev.likes.count;
         this.addPoints(u, P.perLike * ev.likes.count);
         if (Number(T.per100Likes)) this.timerAdd(Number(T.per100Likes) * ev.likes.count / 100, null);
@@ -480,9 +560,8 @@ class Channel {
         if (ev.type !== 'gift') return false;
         if (tr.giftName) {
           const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-          const isVote = n => /vot[eo]/.test(n) && /fest/.test(n);
           const names = tr.giftName.split(',').map(norm).filter(Boolean), gn = norm(ev.gift.name);
-          if (!names.includes(gn) && !names.includes(ev.gift.id) && !(names.some(isVote) && isVote(gn))) return false;
+          if (!names.includes(gn) && !names.includes(ev.gift.id)) return false;
         }
         return ev.gift.total >= (Number(tr.minDiamonds) || 0);
       }
@@ -610,7 +689,7 @@ class Channel {
         const pool = this.gifts.length ? this.gifts : FAKE_GIFTS;
         const want = String(body.giftName || '').trim();
         const all = [...pool, ...FAKE_GIFTS];
-        // se o nome não existe na lista, simula um presente com esse nome (ex.: "Voto do Fest")
+        // se o nome não existe na lista, simula um presente com esse nome
         const g = (want && (all.find(x => x.name.toLowerCase() === want.toLowerCase()) || { id: 'sim-' + want.toLowerCase().replace(/\W+/g, '-'), name: want, diamonds: 0, image: '/img/presente.svg' }))
           || FAKE_GIFTS[Math.floor(Math.random() * 5)];
         const count = Math.min(999, Math.max(1, Number(body.count) || 1));
@@ -685,8 +764,7 @@ const FAKE_GIFTS = [
   { id: '5655', name: 'Rose', diamonds: 1 }, { id: '5269', name: 'TikTok', diamonds: 1 },
   { id: '5487', name: 'Finger Heart', diamonds: 5 }, { id: '6064', name: 'GG', diamonds: 1 },
   { id: '5879', name: 'Doughnut', diamonds: 30 }, { id: '6267', name: 'Corgi', diamonds: 299 },
-  { id: '6369', name: 'Lion', diamonds: 29999 }, { id: '7934', name: 'Universe', diamonds: 34999 },
-  { id: 'voto-do-fest', name: 'Voto do Fest', diamonds: 0, image: '/img/voto.svg' }
+  { id: '6369', name: 'Lion', diamonds: 29999 }, { id: '7934', name: 'Universe', diamonds: 34999 }
 ];
 function fakeUser(name) {
   const n = String(name || FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)]).slice(0, 30);
@@ -787,7 +865,7 @@ app.post('/api/overlay-key/reset', auth, (req, res) => {
 // ---------------------------------------------------------------------------
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: [...ch.gifts, ...FAKE_GIFTS.filter(f => !ch.gifts.some(g => g.name.toLowerCase() === f.name.toLowerCase()))], pointsTop: ch.topPoints(10), sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
+  res.json({ login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: [...ch.gifts, ...FAKE_GIFTS.filter(f => !ch.gifts.some(g => g.name.toLowerCase() === f.name.toLowerCase()))], pointsTop: ch.topPoints(10), battle: ch.battleState(), sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
@@ -797,6 +875,7 @@ app.post('/api/config', auth, (req, res) => {
   ch.config.rules = (ch.config.rules || []).slice(0, 100);
   ch.save();
   ch.emit('config', ch.overlayConfig());
+  ch.battleEmit();
   ch.emitAdmin('config', ch.config);
   if (prevUser !== ch.config.username && ch.wantConnected) ch.connectLive();
   res.json({ ok: true });
@@ -815,7 +894,25 @@ app.post('/api/alert', auth, (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/points', auth, (req, res) => res.json(req.ch.topPoints(300)));
-app.post('/api/fest/reset', auth, (req, res) => { const ch = req.ch; ch.fest = { total: 0, voters: {}, last: null }; ch.dirty = true; ch.emit('stats', ch.publicStats()); res.json({ ok: true }); });
+app.post('/api/battle/:action', auth, (req, res) => {
+  const ch = req.ch, a = req.params.action;
+  if (a === 'round') ch.battleNewRound();
+  else if (a === 'reset') ch.battleResetAll();
+  else if (a === 'add') {
+    const side = req.body?.side === 'b' ? 'b' : 'a', S = ch.config.battle[side] || {};
+    const name = String(S.name || '').split(',')[0].trim() || 'Presente';
+    const count = Math.min(999, Math.max(1, Number(req.body?.count) || 1));
+    ch.handleEvent({ type: 'gift', user: fakeUser(), gift: { id: S.giftId || 'sim-' + side, name, image: S.image || ch.battle[side === 'a' ? 'imgA' : 'imgB'] || '/img/presente.svg', diamonds: Number(S.coins) || 1, count, total: (Number(S.coins) || 1) * count } });
+  } else return res.status(400).json({ error: 'Ação desconhecida.' });
+  res.json(ch.battleState());
+});
+app.post('/api/ranks/:kind/reset', auth, (req, res) => {
+  const ch = req.ch, k = req.params.kind;
+  if (!['likes', 'coins'].includes(k)) return res.status(400).json({ error: 'Ranking desconhecido.' });
+  ch.ranks[k] = { total: 0, people: {}, last: null, since: Date.now() };
+  ch.dirty = true; ch.emit('stats', ch.publicStats());
+  res.json({ ok: true });
+});
 app.post('/api/points/reset', auth, (req, res) => { req.ch.points = {}; req.ch.dirty = true; req.ch.emit('pointsTop', []); res.json({ ok: true }); });
 app.post('/api/points/set', auth, (req, res) => {
   const { uniqueId, points } = req.body || {};
@@ -843,6 +940,28 @@ app.delete('/api/sounds/:name', auth, (req, res) => {
 
 app.get('/healthz', (_req, res) => res.json({ ok: true, canais: channels.size }));
 
+// Excluir conta (pede a senha): apaga configurações, pontos, votos e sons
+app.post('/api/account/delete', auth, async (req, res) => {
+  const ch = req.ch;
+  if (!checkPassword(String(req.body?.password || ''), ch.acc)) return res.status(401).json({ error: 'Senha incorreta.' });
+  await ch.disconnectLive('Conta excluída.');
+  index.byLogin.delete(ch.acc.login);
+  index.byOverlay.delete(ch.acc.overlayKey);
+  for (const t of ch.acc.tokens || []) index.byToken.delete(t);
+  channels.delete(ch.id);
+  ch.dirty = false;
+  try { fs.unlinkSync(accFile(ch.id)); } catch {}
+  try { fs.rmSync(ch.soundsDir, { recursive: true, force: true }); } catch {}
+  io.in(ch.room).disconnectSockets(true);
+  res.json({ ok: true });
+});
+
+// Página não encontrada
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Endereço não encontrado.' });
+  res.status(404).sendFile(path.join(__dirname, 'public', '404.html'));
+});
+
 // ---------------------------------------------------------------------------
 // Socket.IO: painel (token) e overlays (chave do overlay)
 // ---------------------------------------------------------------------------
@@ -867,6 +986,7 @@ io.on('connection', socket => {
   socket.emit('stats', ch.publicStats());
   socket.emit('timer', ch.timerState());
   socket.emit('pointsTop', ch.topPoints(10));
+  socket.emit('battle', ch.battleState());
   socket.emit('connStatus', { status: ch.conn.status });
   if (socket.data.admin) socket.emit('conn', ch.conn);
 });

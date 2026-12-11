@@ -4,21 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel — Faísca Live</title>
-<link rel="icon" href="/img/logo-premium.png">
+<link rel="icon" href="/img/logo.svg">
 <link rel="stylesheet" href="/css/app.css">
-<link rel="stylesheet" href="/css/premium.css">
-<meta name="theme-color" content="#100d17">
 </head>
-<body class="dashboard-page">
+<body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><img src="/img/logo-premium.png" alt=""><span>FAÍSCA<span class="brand-live">LIVE</span><small>CREATOR STUDIO</small></span></div>
+    <div class="brand"><img src="/img/logo.svg" alt=""><span>Faísca Live</span></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><div class="profile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></div><div class="profile-info"><small>SUA CONTA</small><b id="me-login">…</b></div><a class="logout-link" aria-label="Sair da conta" title="Sair da conta" href="#" onclick="logout();return false">↗</a></div>
+    <div class="side-foot">Logado como <b id="me-login">…</b><br><a href="#" onclick="logout();return false">Sair</a><br><br><a href="/termos" target="_blank">Termos</a> · <a href="/privacidade" target="_blank">Privacidade</a></div>
   </aside>
 
   <main class="main">
-    <div class="workspace-heading"><div><div class="eyebrow"><span></span> FAÍSCA LIVE / ESTÚDIO</div><h1 id="workspace-title">Visão geral</h1></div><div class="studio-tag"><span></span> PAINEL DO CRIADOR</div></div>
     <div class="topbar">
       <div class="row tight" style="align-items:center;gap:10px">
         <span class="pill" id="conn-pill"><span class="dot"></span><span id="conn-text">desconectado</span></span>
@@ -38,9 +35,10 @@
 
     <!-- ===================== INÍCIO ===================== -->
     <section class="tab" id="tab-inicio">
-      <div class="studio-hero"><div><div class="eyebrow"><span></span> CENTRO DE CONTROLE</div><h2>Sua live, <em>suas regras.</em></h2><p>Gerencie eventos, acompanhe seu público e teste suas interações em tempo real.</p></div><img src="/img/logo-premium.png" alt="" aria-hidden="true"></div>
-      <div class="banner info" id="setup-banner" hidden>
-        👋 Primeiro, coloque seu @ do TikTok e clique em Conectar. Você precisa estar ao vivo para receber eventos, mas pode testar tudo agora com o simulador abaixo.
+      <div class="onb" id="onb" hidden>
+        <div class="onb-head"><h3>Primeiros passos</h3><span class="prog" id="onb-prog"></span><button class="btn sm ghost" onclick="hideOnb()">Esconder</button></div>
+        <div class="onb-bar"><b id="onb-bar"></b></div>
+        <ol id="onb-list"></ol>
       </div>
       <div class="card">
         <div class="row" style="align-items:flex-end">
@@ -53,7 +51,7 @@
         <div class="hint">Quando você não está ao vivo, o Faísca fica esperando e conecta sozinho assim que a live começar. Deixe esta aba ou um overlay aberto.</div>
       </div>
 
-      <div class="dashboard-section-heading"><h3>Estatísticas da live</h3><span class="muted">Em tempo real</span></div><div class="stats" id="stats"></div>
+      <div class="stats" id="stats"></div>
 
       <div class="grid2">
         <div class="card">
@@ -202,7 +200,7 @@
             <div class="field"><label>Tempo inicial (min)</label><input type="number" data-bind="timer.startMinutes" min="1"></div>
           </div>
           <div class="row">
-            <div class="field"><label>Segundos por diamante</label><input type="number" data-bind="timer.perDiamond" min="0" step="0.5"></div>
+            <div class="field"><label>Segundos por moeda</label><input type="number" data-bind="timer.perDiamond" min="0" step="0.5"></div>
             <div class="field"><label>Segundos por seguidor</label><input type="number" data-bind="timer.perFollow" min="0"></div>
           </div>
           <div class="row">
@@ -252,7 +250,7 @@
             <div class="field"><label>Por curtida</label><input type="number" data-bind="points.perLike" min="0" step="0.01"></div>
           </div>
           <div class="row">
-            <div class="field"><label>Por diamante</label><input type="number" data-bind="points.perDiamond" min="0"></div>
+            <div class="field"><label>Por moeda</label><input type="number" data-bind="points.perDiamond" min="0"></div>
             <div class="field"><label>Por seguir</label><input type="number" data-bind="points.perFollow" min="0"></div>
           </div>
           <div class="row">
@@ -272,42 +270,153 @@
       </div>
     </section>
 
-    <!-- ===================== LIVE FEST ===================== -->
-    <section class="tab" id="tab-fest">
+    <!-- ===================== TOP CURTIDAS ===================== -->
+    <section class="tab" id="tab-curtidas">
       <div class="row" style="align-items:center;margin-bottom:14px">
-        <div style="flex:3"><h2>LIVE Fest</h2><p class="muted" style="margin:0">Um painel fixo na tela com o total de votos, a meta e o ranking de quem mais votou. Os votos ficam salvos até você zerar.</p></div>
-        <div style="flex:0 0 auto" class="row tight"><button class="btn" onclick="sim('gift',{giftName:($('#fest-sim').value.split(',')[0].trim()||simGift.value),count:3})">🧪 Simular voto</button><button class="btn danger" onclick="resetFest()">Zerar votos</button></div>
+        <div style="flex:3"><h2>Top curtidas</h2><p class="muted" style="margin:0">Quem mais curtiu sua live. O ranking fica salvo de uma live pra outra até você zerar.</p></div>
+        <div style="flex:0 0 auto" class="row tight"><button class="btn" onclick="sim('like',{count:50})">🧪 Simular curtidas</button><button class="btn danger" onclick="resetRank('likes')">Zerar ranking</button></div>
       </div>
       <div class="grid2">
-        <div class="card">
-          <h3>Como contar os votos</h3>
-          <div class="field"><label>Título</label><input type="text" data-bind="fest.title"></div>
-          <div class="field"><label>Presentes que valem voto (separe por vírgula)</label><input type="text" data-bind="fest.giftNames" list="fest-gifts" id="fest-sim" placeholder="Voto do Fest (vazio = todos os presentes contam)"><datalist id="fest-gifts"></datalist>
-            <div class="hint">Escreva o nome do presente de voto do LIVE Fest como aparece no TikTok. A lista mostra os presentes que já chegaram na sua live.</div></div>
-          <div class="field"><label>Clique no presente que é o voto</label>
-            <div class="gift-pick" id="fest-pick"></div>
-            <div class="hint">O Voto do Fest já vem marcado. Os outros presentes que chegarem na sua live também aparecem aqui; clique para marcar ou desmarcar.</div></div>
-          <div class="field"><label>Cada voto vale</label><select data-bind="fest.mode"><option value="count">1 voto por presente enviado</option><option value="diamonds">1 voto por diamante</option></select></div>
-          <div class="row">
-            <div class="field"><label>Meta de votos</label><input type="number" data-bind="fest.target" min="1"></div>
-            <div class="field"><label>Quantos no ranking</label><input type="number" data-bind="fest.topN" min="1" max="20"></div>
-            <div class="field" style="flex:0 0 auto"><label>Cor</label><input type="color" data-bind="fest.color"></div>
+        <div>
+          <div class="card">
+            <div class="row" style="align-items:center;margin-bottom:6px"><h3 style="margin:0">❤️ Ranking</h3><div style="flex:0 0 auto" class="muted">Total: <b data-rank-total="likes">0</b> curtidas</div></div>
+            <p class="hint" style="margin:0 0 8px" data-rank-since="likes"></p>
+            <div style="max-height:420px;overflow-y:auto"><table class="table" data-rank-table="likes"></table></div>
           </div>
-          <div class="row">
-            <div class="field"><label class="switch"><input type="checkbox" data-bind="fest.showGoal"> Mostrar a meta</label></div>
-            <div class="field"><label class="switch"><input type="checkbox" data-bind="fest.showLast"> Mostrar o último voto</label></div>
-          </div>
-          <div class="overlay-link"><input type="text" readonly id="fest-link"><button class="btn sm" data-copy>Copiar link</button></div>
-          <div class="hint">No TikTok LIVE Studio: Adicionar fonte → Link. No OBS: Fonte → Navegador (1280×720).</div>
         </div>
         <div>
-          <div class="card"><div class="wpreview"><iframe data-preview="fest" title="Prévia do LIVE Fest"></iframe></div></div>
+          <div class="card"><div class="wpreview"><iframe data-preview="topcurtidas" title="Prévia do Top curtidas"></iframe></div></div>
           <div class="card">
-            <div class="row" style="align-items:center;margin-bottom:6px"><h3 style="margin:0">Quem mais votou</h3><div style="flex:0 0 auto" class="muted">Total: <b id="fest-total">0</b></div></div>
-            <div style="max-height:360px;overflow-y:auto"><table class="table" id="fest-table"></table></div>
+            <h3>Overlay</h3>
+            <div class="field"><label>Título</label><input type="text" data-bind="ranks.likes.title"></div>
+            <div class="row">
+              <div class="field"><label>Quantas pessoas aparecem</label><input type="number" data-bind="ranks.likes.topN" min="1" max="20"></div>
+              <div class="field" style="flex:0 0 auto"><label>Cor</label><input type="color" data-bind="ranks.likes.color"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label class="switch"><input type="checkbox" data-bind="ranks.likes.showTotal"> Mostrar o total</label></div>
+              <div class="field"><label class="switch"><input type="checkbox" data-bind="ranks.likes.showLast"> Mostrar o último</label></div>
+            </div>
+            <div class="overlay-link"><input type="text" readonly data-rank-link="likes"><button class="btn sm" data-copy>Copiar link</button></div>
+            <div class="hint">No TikTok LIVE Studio: Adicionar fonte → Link. No OBS: Fonte → Navegador (1280×720).</div>
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- ===================== TOP MOEDAS ===================== -->
+    <section class="tab" id="tab-moedas">
+      <div class="row" style="align-items:center;margin-bottom:14px">
+        <div style="flex:3"><h2>Top moedas</h2><p class="muted" style="margin:0">Quem mais mandou moedas em presentes. Cada presente conta pelo valor dele em moedas (uma Rosa vale 1, um Leão vale 29.999). Fica salvo até você zerar.</p></div>
+        <div style="flex:0 0 auto" class="row tight"><button class="btn" onclick="sim('gift',{giftName:'Doughnut',count:2})">🧪 Simular presente</button><button class="btn danger" onclick="resetRank('coins')">Zerar ranking</button></div>
+      </div>
+      <div class="grid2">
+        <div>
+          <div class="card">
+            <div class="row" style="align-items:center;margin-bottom:6px"><h3 style="margin:0">🪙 Ranking</h3><div style="flex:0 0 auto" class="muted">Total: <b data-rank-total="coins">0</b> moedas</div></div>
+            <p class="hint" style="margin:0 0 8px" data-rank-since="coins"></p>
+            <div style="max-height:420px;overflow-y:auto"><table class="table" data-rank-table="coins"></table></div>
+          </div>
+        </div>
+        <div>
+          <div class="card"><div class="wpreview"><iframe data-preview="topmoedas" title="Prévia do Top moedas"></iframe></div></div>
+          <div class="card">
+            <h3>Overlay</h3>
+            <div class="field"><label>Título</label><input type="text" data-bind="ranks.coins.title"></div>
+            <div class="row">
+              <div class="field"><label>Quantas pessoas aparecem</label><input type="number" data-bind="ranks.coins.topN" min="1" max="20"></div>
+              <div class="field" style="flex:0 0 auto"><label>Cor</label><input type="color" data-bind="ranks.coins.color"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label class="switch"><input type="checkbox" data-bind="ranks.coins.showTotal"> Mostrar o total</label></div>
+              <div class="field"><label class="switch"><input type="checkbox" data-bind="ranks.coins.showLast"> Mostrar o último</label></div>
+            </div>
+            <div class="overlay-link"><input type="text" readonly data-rank-link="coins"><button class="btn sm" data-copy>Copiar link</button></div>
+            <div class="hint">No TikTok LIVE Studio: Adicionar fonte → Link. No OBS: Fonte → Navegador (1280×720).</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== BATALHA ===================== -->
+    <section class="tab" id="tab-batalha">
+      <div class="row" style="align-items:center;margin-bottom:14px">
+        <div style="flex:3"><h2>Batalha de presentes</h2><p class="muted" style="margin:0">Dois presentes disputam entre si. Quem assiste escolhe um lado mandando um deles, e quem chegar primeiro na meta vence a rodada. Cada lado pode disparar a própria ação.</p></div>
+      </div>
+      <div class="grid2">
+        <div>
+          <div class="card">
+            <div class="row" style="align-items:center;margin-bottom:10px"><h3 style="margin:0">Agora</h3><span class="muted" id="bt-round" style="flex:0 0 auto"></span></div>
+            <div class="bt-live">
+              <div><b id="bt-la">A</b><span id="bt-va">0</span></div>
+              <em>×</em>
+              <div><b id="bt-lb">B</b><span id="bt-vb">0</span></div>
+            </div>
+            <p class="muted" id="bt-status" style="text-align:center;margin:8px 0 14px"></p>
+            <div class="row tight" style="justify-content:center;margin-bottom:8px">
+              <button class="btn sm" onclick="btAdd('a',1)">+1 lado A</button><button class="btn sm" onclick="btAdd('a',10)">+10 lado A</button>
+              <button class="btn sm" onclick="btAdd('b',1)">+1 lado B</button><button class="btn sm" onclick="btAdd('b',10)">+10 lado B</button>
+            </div>
+            <div class="row tight" style="justify-content:center">
+              <button class="btn sm primary" onclick="api('/api/battle/round',{})">Nova rodada</button>
+              <button class="btn sm danger" onclick="confirm('Zerar o placar de rodadas?')&&api('/api/battle/reset',{})">Zerar placar</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Regras da batalha</h3>
+            <div class="field"><label>Título (vazio = sem título)</label><input type="text" data-bind="battle.title"></div>
+            <div class="row">
+              <div class="field"><label>Meta</label><input type="number" data-bind="battle.goal" min="1"></div>
+              <div class="field"><label>Contar</label><select data-bind="battle.mode"><option value="count">Quantidade de presentes</option><option value="coins">Moedas</option></select></div>
+            </div>
+            <div class="row">
+              <div class="field"><label class="switch"><input type="checkbox" data-bind="battle.autoRestart"> Nova rodada sozinha</label></div>
+              <div class="field"><label>Depois de (segundos)</label><input type="number" data-bind="battle.restartSeconds" min="3" max="120"></div>
+            </div>
+            <div class="field"><label class="switch"><input type="checkbox" data-bind="battle.showScore"> Mostrar placar de rodadas</label></div>
+          </div>
+          <div class="card"><div class="wpreview"><iframe data-preview="batalha" title="Prévia da batalha"></iframe></div>
+            <div class="overlay-link" style="margin-top:12px"><input type="text" readonly id="bt-link"><button class="btn sm" data-copy>Copiar link</button></div>
+            <div class="hint">No TikTok LIVE Studio: Adicionar fonte → Link. No OBS: Fonte → Navegador (1280×720).</div></div>
+        </div>
+        <div>
+          <div class="card bt-cfg" data-side="a">
+            <h3>Lado A</h3>
+            <div class="field"><label>Presente</label>
+              <div class="gift-pick" data-bt-pick="a"></div>
+              <div class="hint">Clique no presente. Os que já chegaram na sua live aparecem com a imagem real.</div></div>
+            <div class="row">
+              <div class="field"><label>Nome do presente no TikTok</label><input type="text" data-bind="battle.a.name" list="bt-names"></div>
+              <div class="field"><label>Nome que aparece na tela</label><input type="text" data-bind="battle.a.label"></div>
+              <div class="field" style="flex:0 0 auto"><label>Cor</label><input type="color" data-bind="battle.a.color"></div>
+            </div>
+            <div class="section-title" style="margin-top:6px">Quando este lado vencer</div>
+            <div class="row">
+              <div class="field"><label>Som</label><select class="sound-select" data-bind="battle.a.winSound" data-bt-sound="a"></select></div>
+              <div class="field"><label>Disparar a regra</label><select data-bind="battle.a.ruleId" data-bt-rule="a"></select></div>
+            </div>
+            <div class="field"><label>Falar</label><input type="text" data-bind="battle.a.winTts" placeholder="{lado} venceu a batalha!"><div class="hint">Use {lado} para o nome do lado e {nome} para quem mandou o último presente.</div></div>
+          </div>
+          <div class="card bt-cfg" data-side="b">
+            <h3>Lado B</h3>
+            <div class="field"><label>Presente</label>
+              <div class="gift-pick" data-bt-pick="b"></div>
+              <div class="hint">Clique no presente. Os que já chegaram na sua live aparecem com a imagem real.</div></div>
+            <div class="row">
+              <div class="field"><label>Nome do presente no TikTok</label><input type="text" data-bind="battle.b.name" list="bt-names"></div>
+              <div class="field"><label>Nome que aparece na tela</label><input type="text" data-bind="battle.b.label"></div>
+              <div class="field" style="flex:0 0 auto"><label>Cor</label><input type="color" data-bind="battle.b.color"></div>
+            </div>
+            <div class="section-title" style="margin-top:6px">Quando este lado vencer</div>
+            <div class="row">
+              <div class="field"><label>Som</label><select class="sound-select" data-bind="battle.b.winSound" data-bt-sound="b"></select></div>
+              <div class="field"><label>Disparar a regra</label><select data-bind="battle.b.ruleId" data-bt-rule="b"></select></div>
+            </div>
+            <div class="field"><label>Falar</label><input type="text" data-bind="battle.b.winTts" placeholder="{lado} venceu a batalha!"><div class="hint">Use {lado} para o nome do lado e {nome} para quem mandou o último presente.</div></div>
+          </div>
+        </div>
+      </div>
+      <datalist id="bt-names"></datalist>
     </section>
 
     <!-- ===================== OVERLAYS ===================== -->
@@ -373,6 +482,12 @@
           <hr>
           <button class="btn sm" onclick="logout()">Sair</button>
         </div>
+        <div class="card danger-zone">
+          <h3>Excluir conta</h3>
+          <p class="muted" style="font-size:.9rem">Apaga sua conta, suas regras, sons, pontos dos espectadores e rankings. Não dá pra desfazer.</p>
+          <div class="row"><div class="field"><label for="del-pw">Sua senha</label><input type="password" id="del-pw" autocomplete="current-password"></div>
+          <div class="field" style="flex:0 0 auto;align-self:flex-end"><button class="btn danger" onclick="deleteAccount()">Excluir minha conta</button></div></div>
+        </div>
       </div>
     </section>
   </main>
@@ -403,7 +518,7 @@
         </select>
       </div>
       <div class="field" data-for="gift"><label>Presente (vazio = qualquer um)</label><input type="text" id="r-gift" list="gift-list" placeholder="ex.: Rose, Lion"><datalist id="gift-list"></datalist></div>
-      <div class="field" data-for="gift" style="flex:0 0 140px"><label>Mín. diamantes</label><input type="number" id="r-mindiamonds" min="0"></div>
+      <div class="field" data-for="gift" style="flex:0 0 140px"><label>Mín. moedas</label><input type="number" id="r-mindiamonds" min="0"></div>
       <div class="field" data-for="likes"><label>A cada quantas curtidas</label><input type="number" id="r-likes" min="1"></div>
       <div class="field" data-for="command"><label>Comando</label><input type="text" id="r-command" placeholder="!dança"></div>
       <div class="field" data-for="keyword"><label>Palavra</label><input type="text" id="r-keyword"></div>
@@ -421,7 +536,7 @@
       <div class="field" style="flex:0 0 auto;align-self:flex-end"><button class="btn sm" onclick="FaiscaAudio.unlock();FaiscaAudio.playSound(rSound.value, Number(rVolume.value))">▶</button></div>
     </div>
     <div class="field"><label class="switch"><input type="checkbox" id="r-show"> Mostrar alerta na tela</label></div>
-    <div class="field"><label>Texto do alerta</label><input type="text" id="r-text"><div class="hint">Use {nome}, {usuario}, {presente}, {quantidade}, {diamantes}, {mensagem}, {curtidas}, {pontos}, {nivel}.</div></div>
+    <div class="field"><label>Texto do alerta</label><input type="text" id="r-text"><div class="hint">Use {nome}, {usuario}, {presente}, {quantidade}, {moedas}, {mensagem}, {curtidas}, {pontos}, {nivel}.</div></div>
     <div class="row">
       <div class="field"><label>Imagem</label><select id="r-image"><option value="both">Foto da pessoa + presente</option><option value="avatar">Foto da pessoa</option><option value="gift">Só o presente</option><option value="none">Nenhuma</option><option value="custom">Link de imagem/GIF…</option></select></div>
       <div class="field" id="r-image-url-wrap" hidden><label>Link da imagem/GIF</label><input type="url" id="r-image-url" placeholder="https://…"></div>

@@ -40,20 +40,19 @@ const ICONS = {
   metas: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
   roleta: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
-  fest: '<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>',
+  curtidas: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  batalha: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>',
+  moedas: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/>',
   pontos: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/>',
   overlays: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['fest', 'LIVE Fest'], ['overlays', 'Overlays'], ['config', 'Configurações']];
-$('#nav').innerHTML = TABS.map(([id, label]) => `${({inicio:'CONTROLE',regras:'INTERAÇÃO',overlays:'ESTÚDIO'})[id] ? '<div class="nav-label">'+({inicio:'CONTROLE',regras:'INTERAÇÃO',overlays:'ESTÚDIO'})[id]+'</div>' : ''}<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
+const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['overlays', 'Overlays'], ['config', 'Configurações']];
+$('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
   $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + id));
-  const title = $('#workspace-title');
-  if (title) title.textContent = id === 'inicio' ? 'Visão geral' : (TABS.find(([key]) => key === id)?.[1] || 'Painel');
-  $$('.nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === id ? 'page' : 'false'));
   store.set('faisca_tab', id);
   if (id === 'pontos') loadPoints();
   refreshPreviews();
@@ -99,6 +98,7 @@ function showValues() { $$('[data-show]').forEach(el => { el.textContent = getPa
 // ---------- Conexão ----------
 let connStatus = 'desconectado';
 function renderConn(c) {
+  if (c.status === 'conectado') markOnb('live');
   connStatus = c.status;
   const pill = $('#conn-pill');
   pill.className = 'pill ' + ({ conectado: 'ok', conectando: 'warn', aguardando: 'warn' }[c.status] || 'bad');
@@ -113,8 +113,8 @@ function toggleConnect() { connStatus === 'desconectado' ? connect() : disconnec
 // ---------- Estatísticas e feed ----------
 const fmt = n => Number(n || 0).toLocaleString('pt-BR');
 function renderStats(s) {
-  const items = [['👀', s.viewers, 'assistindo'], ['❤️', s.likes, 'curtidas'], ['💎', s.diamonds, 'diamantes'], ['🎁', s.gifts, 'presentes'], ['➕', s.follows, 'seguidores'], ['🔁', s.shares, 'compartilhamentos'], ['💬', s.messages, 'mensagens']];
-  $('#stats').innerHTML = items.map(([e, v, l], i) => `<div class="stat stat-${i}"><div class="stat-top"><span>${l}</span><span class="stat-icon" aria-hidden="true">${e}</span></div><b>${fmt(v)}</b></div>`).join('');
+  const items = [['👀', s.viewers, 'assistindo'], ['❤️', s.likes, 'curtidas'], ['🪙', s.diamonds, 'moedas'], ['🎁', s.gifts, 'presentes'], ['➕', s.follows, 'seguidores'], ['🔁', s.shares, 'compartilhamentos'], ['💬', s.messages, 'mensagens']];
+  $('#stats').innerHTML = items.map(([e, v, l]) => `<div class="stat"><b>${fmt(v)}</b><span>${e} ${l}</span></div>`).join('');
   lastStats = s;
   renderGoalProgress();
 }
@@ -126,7 +126,7 @@ function addFeed(ev) {
   const u = ev.user || {};
   let what = '';
   if (ev.type === 'chat') what = esc(ev.comment);
-  else if (ev.type === 'gift') what = `enviou <b>${ev.gift.count}x ${esc(ev.gift.name)}</b> <span class="dim">(${fmt(ev.gift.total)} 💎)</span>`;
+  else if (ev.type === 'gift') what = `enviou <b>${ev.gift.count}x ${esc(ev.gift.name)}</b> <span class="dim">(${fmt(ev.gift.total)} 🪙)</span>`;
   else what = { follow: 'começou a seguir ❤️', share: 'compartilhou a live 🔁', subscribe: 'se inscreveu ⭐', join: 'entrou' }[ev.type] || ev.type;
   const div = document.createElement('div');
   div.className = 'feed-item k-' + ev.type;
@@ -142,7 +142,7 @@ function addLog(item) {
   while ($('#log').children.length > 120) $('#log').lastChild.remove();
 }
 
-function sim(type, extra = {}) { FaiscaAudio.unlock(); api('/api/simulate', { type, ...extra }); }
+function sim(type, extra = {}) { FaiscaAudio.unlock(); api('/api/simulate', { type, ...extra }); markOnb('sim'); }
 
 // ---------- Áudio ----------
 const audioHere = $('#audio-here');
@@ -195,7 +195,7 @@ function testVoice() { FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts); Faisca
 
 // ---------- Regras ----------
 const TRIGGER_LABEL = {
-  gift: t => `🎁 Presente${t.giftName ? ': ' + t.giftName : ''}${t.minDiamonds > 1 ? ` (${t.minDiamonds}+ 💎)` : ''}`,
+  gift: t => `🎁 Presente${t.giftName ? ': ' + t.giftName : ''}${t.minDiamonds > 1 ? ` (${t.minDiamonds}+ 🪙)` : ''}`,
   follow: () => '❤️ Novo seguidor', share: () => '🔁 Compartilhou', likes: t => `👍 A cada ${t.likesEvery || 100} curtidas`,
   command: t => `⌨️ Comando ${t.command || ''}`, keyword: t => `🔎 Palavra "${t.keyword || ''}"`, chat: () => '💬 Qualquer mensagem',
   subscribe: () => '⭐ Inscrição', join: () => '👋 Entrou na live'
@@ -264,7 +264,7 @@ function editRule(id) {
   R('tts').value = r.tts || ''; R('wheel').checked = !!r.wheel; R('timer').value = r.timerAdd || 0;
   R('obsscene').value = r.obsScene || ''; R('obssource').value = r.obsSource || ''; R('webhook').value = r.webhook || '';
   R('delete').hidden = !id;
-  $('#gift-list').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${g.diamonds} 💎</option>`).join('');
+  $('#gift-list').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${g.diamonds} 🪙</option>`).join('');
   ruleTypeChanged(); imageChanged();
   $('#rule-modal').classList.add('open');
 }
@@ -298,7 +298,7 @@ function deleteRule() {
 }
 
 // ---------- Metas ----------
-const GOAL_TYPES = { festVotes: 'Votos do LIVE Fest', likes: 'Curtidas', follows: 'Seguidores', diamonds: 'Diamantes', shares: 'Compartilhamentos', gifts: 'Presentes', messages: 'Mensagens' };
+const GOAL_TYPES = { likes: 'Curtidas', follows: 'Seguidores', diamonds: 'Moedas', shares: 'Compartilhamentos', gifts: 'Presentes', messages: 'Mensagens' };
 function renderGoals() {
   $('#goals').innerHTML = cfg.goals.map((g, i) => `
     <div class="card" data-goal="${i}">
@@ -383,10 +383,12 @@ const WIDGETS = [
   ['timer', '⏱️ Timer', 'Contagem regressiva da subathon.'],
   ['roleta', '🎡 Roleta', 'Aparece quando alguém gira a roleta.'],
   ['emojis', '✨ Chuva de emojis', 'Emojis do chat e corações das curtidas.'],
-  ['ranking', '🥇 Ranking de presentes', 'Quem mais mandou presentes nesta live.'],
+  ['ranking', '🥇 Ranking da live', 'Quem mais mandou presentes só nesta live.'],
   ['pontos', '🏆 Ranking de pontos', 'Os espectadores com mais pontos.'],
-  ['fest', '⭐ LIVE Fest', 'Painel fixo com os votos, a meta e quem mais votou.'],
-  ['contador', '📊 Contadores', 'Espectadores, curtidas e diamantes.'],
+  ['topcurtidas', '❤️ Top curtidas', 'Quem mais curtiu, salvo entre as lives.'],
+  ['batalha', '⚔️ Batalha de presentes', 'Dois presentes disputam; o primeiro a chegar na meta vence.'],
+  ['topmoedas', '🪙 Top moedas', 'Quem mais mandou moedas em presentes, salvo entre as lives.'],
+  ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
   ['audio', '🔊 Só áudio', 'Toca sons e a voz sem mostrar nada (para o LIVE Studio capturar o áudio).']
 ];
 function renderOverlays() {
@@ -402,6 +404,7 @@ function renderOverlays() {
 $('#ov-audio').addEventListener('change', renderOverlays);
 document.addEventListener('click', e => {
   if (e.target.matches('[data-copy]')) {
+    markOnb('copy');
     const input = e.target.parentElement.querySelector('input');
     navigator.clipboard?.writeText(input.value).then(() => toast('Link copiado ✓'), () => { input.select(); document.execCommand('copy'); toast('Link copiado ✓'); });
   }
@@ -473,7 +476,7 @@ socket.on('conn', renderConn);
 socket.on('stats', renderStats);
 socket.on('event', addFeed);
 socket.on('log', addLog);
-socket.on('gifts', g => { gifts = g; renderSimGifts(); renderFest(); });
+socket.on('gifts', g => { gifts = g; renderSimGifts(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; });
 socket.on('alert', a => { if (audioHere.checked) FaiscaAudio.alert(a); });
 socket.on('speak', s => { if (audioHere.checked) FaiscaAudio.say(s.text); });
@@ -487,14 +490,14 @@ socket.on('config', c => {
 document.addEventListener('input', () => { window._lastEdit = Date.now(); });
 
 function renderSimGifts() {
-  $('#sim-gift').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} (${g.diamonds} 💎)</option>`).join('');
+  $('#sim-gift').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} (${g.diamonds} 🪙)</option>`).join('');
 }
 
 function renderAll() {
   bindFields();
   FaiscaAudio.setTts(cfg.tts);
-  renderRules(); renderGoals(); renderWheel(); renderSounds(); renderVoices(); renderOverlays(); renderFest();
-  $('#setup-banner').hidden = !!cfg.username;
+  renderRules(); renderGoals(); renderWheel(); renderSounds(); renderVoices(); renderOverlays(); renderRanks(); renderBattleTab();
+  renderOnb();
 }
 
 // Atalhos para o HTML
@@ -513,46 +516,117 @@ window.rSound = R('sound'); window.rVolume = R('volume');
   timerLocal = { running: me.timer.running, remaining: me.timer.remaining, at: Date.now() };
   me.log.forEach(addLog);
   renderAll();
+  battleState = me.battle; renderBattleLive();
   showTab(store.get('faisca_tab', 'inicio'));
   checkAudioBanner();
 })();
 
-// ---------- LIVE Fest ----------
-function renderFest() {
-  const link = $('#fest-link'); if (link) link.value = overlayUrl('fest');
-  $('#fest-gifts').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${g.diamonds} 💎</option>`).join('');
-  renderFestPick();
-  renderFestTable();
+// ---------- Top curtidas / Top moedas ----------
+const RANK_UNIT = { likes: 'curtidas', coins: 'moedas' };
+function renderRanks() {
+  for (const k of ['likes', 'coins']) {
+    const link = document.querySelector(`[data-rank-link="${k}"]`);
+    if (link) link.value = overlayUrl(k === 'likes' ? 'topcurtidas' : 'topmoedas');
+  }
+  renderRankTables();
 }
-function renderFestTable() {
-  const f = lastStats.fest; if (!f || !$('#fest-table')) return;
-  $('#fest-total').textContent = fmt(f.total);
-  $('#fest-table').innerHTML = `<tr><th>#</th><th>Pessoa</th><th>Votos</th></tr>` + (f.top.map((v, i) => `<tr><td>${i === 0 ? '👑' : i + 1}</td><td><img src="${esc(v.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(v.nickname)}</td><td>${fmt(v.votes)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nenhum voto ainda.</td></tr>');
+function renderRankTables() {
+  const R = lastStats.ranks; if (!R) return;
+  for (const k of ['likes', 'coins']) {
+    const r = R[k], tb = document.querySelector(`[data-rank-table="${k}"]`); if (!r || !tb) continue;
+    document.querySelector(`[data-rank-total="${k}"]`).textContent = fmt(r.total);
+    const since = document.querySelector(`[data-rank-since="${k}"]`);
+    if (since && r.since) since.textContent = 'Contando desde ' + new Date(r.since).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    tb.innerHTML = `<tr><th>#</th><th>Pessoa</th><th>${RANK_UNIT[k][0].toUpperCase() + RANK_UNIT[k].slice(1)}</th></tr>` + (r.top.map((v, i) => `<tr><td>${i === 0 ? '👑' : i + 1}</td><td><img src="${esc(v.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(v.nickname)} <span class="dim">@${esc(v.uniqueId || '')}</span></td><td>${fmt(v.value)}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">Ninguém ainda. Quando alguém ${k === 'likes' ? 'curtir' : 'mandar presente'} na sua live, aparece aqui.</td></tr>`);
+  }
 }
-async function resetFest() { if (!confirm('Zerar todos os votos do LIVE Fest?')) return; await api('/api/fest/reset', {}); toast('Votos zerados'); }
-socket.on('stats', () => renderFestTable());
+async function resetRank(k) {
+  if (!confirm(`Zerar o ranking de ${RANK_UNIT[k]}? Todo mundo volta pra zero.`)) return;
+  await api(`/api/ranks/${k}/reset`, {}); toast('Ranking zerado');
+}
+socket.on('stats', () => renderRankTables());
 
-const festNames = () => String(cfg.fest.giftNames || '').split(',').map(x => x.trim()).filter(Boolean);
-function renderFestPick() {
-  const box = $('#fest-pick'); if (!box || !cfg) return;
-  const chosen = festNames().map(x => x.toLowerCase());
-  // presentes reais (com imagem do TikTok) + o Voto do Fest, que aparece sempre
-  const normN = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const isVote = n => /vot[eo]/.test(normN(n)) && /fest/.test(normN(n));
+// ---------- Primeiros passos ----------
+const ONB = [
+  ['user', 'Coloque seu @ do TikTok', 'Fica no topo da aba Início.', null],
+  ['sim', 'Teste um alerta', 'Mande um presente de mentira pelo simulador.', ['Testar agora', () => sim('gift', { count: 3 })]],
+  ['copy', 'Coloque um overlay na live', 'Copie um link na aba Overlays e adicione no LIVE Studio ou no OBS.', ['Ver overlays', () => showTab('overlays')]],
+  ['live', 'Conecte na sua live', 'Entre ao vivo e clique em Conectar.', null]
+];
+function onbDone(k) { return k === 'user' ? !!(cfg && cfg.username) : !!store.get('faisca_onb_' + k, false); }
+function markOnb(k) { if (!store.get('faisca_onb_' + k, false)) { store.set('faisca_onb_' + k, true); renderOnb(); } }
+function hideOnb() { store.set('faisca_onb_hide', true); renderOnb(); }
+function renderOnb() {
+  const box = $('#onb'); if (!box || !cfg) return;
+  const done = ONB.filter(([k]) => onbDone(k)).length;
+  box.hidden = store.get('faisca_onb_hide', false) || done === ONB.length;
+  $('#onb-prog').textContent = `${done} de ${ONB.length}`;
+  $('#onb-bar').style.width = (done / ONB.length * 100) + '%';
+  $('#onb-list').innerHTML = ONB.map(([k, t, d, act], i) => `<li class="${onbDone(k) ? 'done' : ''}"><span class="ck">${onbDone(k) ? '✓' : i + 1}</span><div><b>${t}</b><small>${d}</small>${act && !onbDone(k) ? `<br><button class="link" data-onb="${k}">${act[0]}</button>` : ''}</div></li>`).join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-onb]'); if (b) ONB.find(x => x[0] === b.dataset.onb)[3][1](); });
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bind === 'username') renderOnb(); });
+
+// ---------- Excluir conta ----------
+async function deleteAccount() {
+  const pw = $('#del-pw').value;
+  if (!pw) { toast('Digite sua senha para excluir a conta'); return; }
+  if (!confirm('Excluir sua conta de vez? Isso apaga tudo e não dá pra desfazer.')) return;
+  try { await api('/api/account/delete', { password: pw }); } catch { return; }
+  try { localStorage.removeItem('faisca_token'); } catch {}
+  location.replace('/');
+}
+
+// ---------- Batalha de presentes ----------
+// Presentes comuns do TikTok (nome como o TikTok envia). A imagem real aparece depois que o presente chega uma vez na live.
+const COMMON_GIFTS = [['Rose', '🌹'], ['TikTok', '🎵'], ['GG', '🎮'], ['Heart Me', '💗'], ['Finger Heart', '🫰'], ['Ice Cream Cone', '🍦'], ['Doughnut', '🍩'], ['Hand Hearts', '🫶'], ['Perfume', '🧴'], ['Sunglasses', '🕶️'], ['Confetti', '🎉'], ['Corgi', '🐶'], ['Money Gun', '💸'], ['Galaxy', '🌌'], ['Lion', '🦁'], ['Universe', '🪐']];
+let battleState = null;
+function btGiftList() {
   const real = gifts.filter(g => g.image && !g.image.startsWith('/img/'));
-  if (!real.some(g => isVote(g.name))) real.unshift({ name: 'Voto do Fest', diamonds: 0, image: '/img/voto.svg' });
-  box.innerHTML = real.length ? real.map(g => `<button type="button" class="${chosen.includes(g.name.toLowerCase()) || (isVote(g.name) && chosen.some(isVote)) ? 'on' : ''}" data-gname="${esc(g.name)}" title="${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span><small>${g.diamonds} 💎</small></button>`).join('')
-    : '<div class="empty">Nenhum presente chegou ainda. Conecte na sua live e, assim que alguém mandar o voto, ele aparece aqui para você clicar.</div>';
+  const list = real.map(g => ({ name: g.name, id: g.id, image: g.image, coins: g.diamonds }));
+  for (const [n, e] of COMMON_GIFTS) if (!list.some(x => x.name.toLowerCase() === n.toLowerCase())) list.push({ name: n, emoji: e });
+  return list;
+}
+function renderBattleTab() {
+  if (!cfg || !cfg.battle || !$('#tab-batalha')) return;
+  const list = btGiftList();
+  $('#bt-names').innerHTML = list.map(g => `<option value="${esc(g.name)}">`).join('');
+  for (const k of ['a', 'b']) {
+    const S = cfg.battle[k] || {}, chosen = String(S.name || '').toLowerCase();
+    const box = document.querySelector(`[data-bt-pick="${k}"]`);
+    box.innerHTML = list.map(g => `<button type="button" class="${g.name.toLowerCase() === chosen ? 'on' : ''}" data-bt-side="${k}" data-gname="${esc(g.name)}" title="${esc(g.name)}">${g.image ? `<img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer">` : `<span class="emo">${g.emoji || '🎁'}</span>`}<span>${esc(g.name)}</span>${g.coins ? `<small>${g.coins} 🪙</small>` : ''}</button>`).join('');
+    const snd = document.querySelector(`[data-bt-sound="${k}"]`); snd.innerHTML = soundOptions(S.winSound || ''); snd.value = S.winSound || '';
+    const rs = document.querySelector(`[data-bt-rule="${k}"]`);
+    rs.innerHTML = '<option value="">— nenhuma —</option>' + cfg.rules.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+    rs.value = S.ruleId || '';
+  }
+  const link = $('#bt-link'); if (link) link.value = overlayUrl('batalha');
+  renderBattleLive();
+}
+function renderBattleLive() {
+  const st = battleState; if (!st || !cfg || !$('#bt-va')) return;
+  const L = k => cfg.battle[k].label || cfg.battle[k].name || k.toUpperCase();
+  $('#bt-la').textContent = L('a'); $('#bt-lb').textContent = L('b');
+  $('#bt-va').textContent = fmt(st.a); $('#bt-vb').textContent = fmt(st.b);
+  $('#bt-va').style.color = cfg.battle.a.color; $('#bt-vb').style.color = cfg.battle.b.color;
+  $('#bt-round').textContent = `Rodada ${st.round} · placar ${st.winsA} × ${st.winsB}`;
+  $('#bt-status').textContent = st.winner ? `${L(st.winner)} venceu esta rodada!` : `Meta: ${fmt(st.goal)}`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('#fest-pick button[data-gname]'); if (!b) return;
-  const name = b.dataset.gname;
-  let list = festNames();
-  const i = list.findIndex(x => x.toLowerCase() === name.toLowerCase());
-  if (i >= 0) list.splice(i, 1); else list.push(name);
-  cfg.fest.giftNames = list.join(', ');
-  const inp = $('#fest-sim'); if (inp) inp.value = cfg.fest.giftNames;
-  renderFestPick(); scheduleSave();
-  toast(i >= 0 ? `${name} não conta mais como voto` : `${name} agora conta como voto ✓`);
+  const b = e.target.closest('[data-bt-side][data-gname]'); if (!b) return;
+  const k = b.dataset.btSide, g = btGiftList().find(x => x.name === b.dataset.gname); if (!g) return;
+  const S = cfg.battle[k];
+  const oldLabel = S.label, oldName = S.name;
+  S.name = g.name; S.giftId = g.id || ''; S.coins = g.coins || 0;
+  if (!oldLabel || oldLabel === oldName) S.label = g.name;
+  bindFields(); renderBattleTab(); scheduleSave();
+  toast(`Lado ${k.toUpperCase()}: ${g.name}`);
 });
-document.addEventListener('input', e => { if (e.target.id === 'fest-sim') renderFestPick(); });
+document.addEventListener('input', e => {
+  const bind = (e.target.dataset && e.target.dataset.bind) || '';
+  const m = /^battle\.([ab])\.name$/.exec(bind);
+  if (m) { cfg.battle[m[1]].giftId = ''; cfg.battle[m[1]].coins = 0; } // nome digitado à mão: esquece o presente escolhido antes
+  if (/^battle\./.test(bind)) renderBattleLive();
+});
+function btAdd(side, count) { FaiscaAudio.unlock(); api('/api/battle/add', { side, count }); markOnb('sim'); }
+socket.on('battle', b => { battleState = b; renderBattleLive(); });

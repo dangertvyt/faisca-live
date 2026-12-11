@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overlay — Faísca Live</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/css/fonts.css">
 <style>
   :root { --gold: #ffd166; --coral: #ff7a59; --pink: #e8336d; --ink: rgba(15, 12, 21, .8); --spring: cubic-bezier(.2, 1.5, .4, 1); }
   html, body { margin: 0; background: transparent; overflow: hidden; width: 100vw; height: 100vh; font-family: 'Figtree', system-ui, sans-serif; color: #fff; }
@@ -177,31 +176,63 @@
   .counter .n.bump { animation: bump .45s var(--spring); color: var(--gold); }
   .counter small { font-size: 14px; opacity: .75; font-weight: 600; }
 
-  /* ---------- LIVE Fest (painel fixo) ---------- */
-  #fest { padding: 20px; }
-  .fest { position: relative; width: min(420px, 94vw); border-radius: 24px; padding: 3px; overflow: hidden; animation: pop .7s var(--spring) both; box-shadow: 0 14px 40px rgba(0,0,0,.4); }
-  .fest::before { content: ''; position: absolute; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; background: conic-gradient(var(--fc), var(--gold), var(--pink), #8338ec, var(--fc)); animation: spinc 5s linear infinite; }
-  .fest-in { position: relative; background: #15101d; border-radius: 21px; padding: 16px 18px 14px; }
-  .fest-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-  .fest-head .ticket { width: 44px; height: 44px; object-fit: contain; animation: floaty 1.8s ease-in-out infinite, wiggle 3s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(255, 77, 141, .7)); }
-  .fest-last .tk { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; animation: popin .5s .2s var(--spring) both; }
-  @keyframes wiggle { 0%, 70%, 100% { rotate: 0deg; } 78% { rotate: -12deg; } 86% { rotate: 10deg; } 94% { rotate: -4deg; } }
-  .fest-head .star { font-size: 30px; display: inline-block; animation: floaty 1.8s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(255, 209, 102, .7)); }
-  .fest-head h4 { margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 25px; letter-spacing: .01em; background: linear-gradient(90deg, #fff, var(--gold), #fff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: textshine 3s linear infinite; }
+  /* ---------- Top curtidas / Top moedas (painel fixo) ---------- */
+  #topcurtidas, #topmoedas { padding: 20px; }
+  .board { position: relative; width: min(420px, 94vw); border-radius: 24px; padding: 3px; overflow: hidden; animation: pop .7s var(--spring) both; box-shadow: 0 14px 40px rgba(0,0,0,.4); }
+  .board::before { content: ''; position: absolute; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; background: conic-gradient(var(--fc), var(--gold), var(--pink), #8338ec, var(--fc)); animation: spinc 5s linear infinite; }
+  .board-in { position: relative; background: #15101d; border-radius: 21px; padding: 16px 18px 14px; }
+  .board-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .board-head .ic { font-size: 32px; line-height: 1; display: inline-block; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--fc) 70%, transparent)); }
+  .board-head .ic.heart { animation: beat 1.2s ease-in-out infinite; }
+  .board-head .ic.coin { animation: coinflip 2.6s ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 30% { transform: scale(1); } 45% { transform: scale(1.14); } }
+  @keyframes coinflip { 0%, 60%, 100% { transform: rotateY(0); } 80% { transform: rotateY(360deg); } }
+  .board-head h4 { margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 25px; letter-spacing: .01em; background: linear-gradient(90deg, #fff, var(--fc), #fff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: textshine 3s linear infinite; }
   @keyframes textshine { to { background-position: -200% 0; } }
-  .fest-total { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 10px; }
-  .fest-total .n { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 46px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; display: inline-block; }
-  .fest-total .n.bump { animation: bump .5s var(--spring); }
-  .fest-total small { font-size: 16px; font-weight: 700; opacity: .8; }
-  .fest .goal { animation: none; margin-bottom: 10px; }
-  .fest .goal .top { font-size: 15px; margin-bottom: 5px; }
-  .fest .goal .bar { height: 24px; }
-  .fest .rank { width: auto; background: none; padding: 0; box-shadow: none; animation: none; backdrop-filter: none; }
-  .fest-last { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); font-size: 15px; font-weight: 700; min-height: 46px; }
-  .fest-last .avw { width: 30px; height: 30px; --cs: 16px; }
-  .fest-last .lbl { opacity: .7; font-weight: 600; }
-  .fest-last .who { animation: popin .5s var(--spring); display: inline-flex; align-items: center; gap: 8px; }
-  .fest-last .plus { color: var(--gold); }
+  .board-total { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 10px; }
+  .board-total .n { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 44px; line-height: 1; color: var(--fc); font-variant-numeric: tabular-nums; display: inline-block; }
+  .board-total .n.bump { animation: bump .5s var(--spring); }
+  .board-total small { font-size: 16px; font-weight: 700; opacity: .8; }
+  .board .rank { width: auto; background: none; padding: 0; box-shadow: none; animation: none; backdrop-filter: none; }
+  .board .rank .v { color: var(--fc); }
+  .board-last { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); font-size: 15px; font-weight: 700; min-height: 46px; }
+  .board-last .avw { width: 30px; height: 30px; --cs: 16px; }
+  .board-last .lbl { opacity: .7; font-weight: 600; }
+  .board-last .who { animation: popin .5s var(--spring); display: inline-flex; align-items: center; gap: 8px; }
+  .board-last .plus { color: var(--fc); }
+
+  /* ---------- Batalha de presentes ---------- */
+  #batalha { display: none; align-items: center; justify-content: center; }
+  #batalha.on { display: flex; }
+  .bt { position: relative; width: min(760px, 96vw); background: rgba(15, 12, 21, .78); border-radius: 30px; padding: 26px 30px 22px; backdrop-filter: blur(6px); box-shadow: 0 20px 60px rgba(0,0,0,.45); animation: pop .7s var(--spring) both; }
+  .bt-title { text-align: center; font-weight: 800; font-size: 17px; letter-spacing: .14em; text-transform: uppercase; opacity: .75; margin-bottom: 10px; }
+  .bt-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+  .bt-side { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: opacity .5s, filter .5s, transform .6s var(--spring); }
+  .bt-side .gimg { position: relative; width: 120px; height: 120px; display: grid; place-items: center; animation: floaty 2.4s ease-in-out infinite; }
+  .bt-side.b .gimg { animation-delay: -1.2s; }
+  .bt-side .gimg img { width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
+  .bt-side .gimg .emo { font-size: 84px; line-height: 1; }
+  .bt-side .gimg.hit { animation: hitjig .45s var(--spring); }
+  @keyframes hitjig { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-8deg); } 60% { transform: scale(.96) rotate(5deg); } 100% { transform: scale(1); } }
+  .bt-side .nm { font-weight: 800; font-size: 18px; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+  .bt-side .ct { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 76px; line-height: 1; color: var(--sc); font-variant-numeric: tabular-nums; text-shadow: 0 4px 20px color-mix(in srgb, var(--sc) 45%, transparent); display: inline-block; }
+  .bt-side .ct.bump { animation: bump .45s var(--spring); }
+  .bt-side .bar { width: 82%; height: 10px; border-radius: 8px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 8px; }
+  .bt-side .bar b { display: block; height: 100%; width: 0; background: var(--sc); border-radius: 8px; transition: width .6s cubic-bezier(.2, .9, .3, 1); box-shadow: 0 0 12px var(--sc); }
+  .bt-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 120px; }
+  .bt-vs { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-style: italic; font-size: 64px; line-height: 1; background: linear-gradient(180deg, #FFD23F, #FF3D7F 55%, #B4123F); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 rgba(0,0,0,.45)); animation: vspulse 1.6s ease-in-out infinite; }
+  @keyframes vspulse { 0%, 100% { transform: scale(1) rotate(-6deg); } 50% { transform: scale(1.12) rotate(-2deg); } }
+  .bt-goal { font-weight: 800; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+  .bt-score { font-weight: 800; font-size: 15px; background: rgba(255,255,255,.08); padding: 3px 12px; border-radius: 99px; }
+  .bt-side .crown { position: absolute; top: -30px; left: 50%; font-size: 46px; transform: translateX(-50%) rotate(-10deg); opacity: 0; }
+  .bt.done .bt-side.win { transform: scale(1.12); }
+  .bt.done .bt-side.win .crown { opacity: 1; animation: popin .6s var(--spring) both, crownbob 1.6s .6s ease-in-out infinite; }
+  .bt.done .bt-side.lose { opacity: .38; filter: grayscale(.85); transform: scale(.92); }
+  .bt-banner { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: -26px; white-space: nowrap; background: var(--wc, #FFD23F); color: #120D1C; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 26px; padding: 8px 24px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: none; }
+  .bt.done .bt-banner { display: block; animation: popin .6s var(--spring) both; }
+  .bt-banner small { display: block; font-size: 12px; font-family: 'Figtree', sans-serif; text-align: center; opacity: .75; font-weight: 700; }
+  .bt-plus { position: absolute; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 30px; color: var(--sc); pointer-events: none; display: flex; align-items: center; gap: 6px; animation: rise 1.6s cubic-bezier(.2, .9, .3, 1) forwards; z-index: 5; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .bt-plus .avw { width: 30px; height: 30px; --cs: 14px; }
 
   .offline { position: absolute; left: 10px; top: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; z-index: 99; }
 
@@ -219,13 +250,27 @@
 <div class="w" id="emojis"></div>
 <div class="w" id="ranking"><div class="rank"><h4><span class="ic">👑</span> Top presentes</h4><div id="rank-gifts"></div></div></div>
 <div class="w" id="pontos"><div class="rank"><h4><span class="ic">🏆</span> Top pontos</h4><div id="rank-points"></div></div></div>
-<div class="w" id="fest"><div class="fest" id="fest-box"><div class="fest-in">
-  <div class="fest-head"><img class="ticket" id="fest-icon" src="/img/voto.svg" alt="" referrerpolicy="no-referrer"><h4 id="fest-title">LIVE Fest</h4></div>
-  <div class="fest-total"><span class="n" id="fest-n">0</span><small>votos</small></div>
-  <div class="goal" id="fest-goal"><div class="top shadow"><span>Meta</span><span><span class="num" id="fest-gn">0</span> / <span id="fest-gt">0</span></span></div><div class="bar"><div class="fill" id="fest-fill"></div><div class="pct" id="fest-pct"></div></div></div>
-  <div class="rank"><div id="rank-fest"></div></div>
-  <div class="fest-last" id="fest-last"></div>
+<div class="w" id="topcurtidas"><div class="board" data-board="topcurtidas"><div class="board-in">
+  <div class="board-head"><span class="ic heart">❤️</span><h4 data-b="title">Top curtidas</h4></div>
+  <div class="board-total" data-b="totalrow"><span class="n" data-b="n">0</span><small>curtidas</small></div>
+  <div class="rank"><div data-b="list"></div></div>
+  <div class="board-last" data-b="last"></div>
 </div></div></div>
+<div class="w" id="topmoedas"><div class="board" data-board="topmoedas"><div class="board-in">
+  <div class="board-head"><span class="ic coin">🪙</span><h4 data-b="title">Top moedas</h4></div>
+  <div class="board-total" data-b="totalrow"><span class="n" data-b="n">0</span><small>moedas</small></div>
+  <div class="rank"><div data-b="list"></div></div>
+  <div class="board-last" data-b="last"></div>
+</div></div></div>
+<div class="w" id="batalha"><div class="bt" id="bt">
+  <div class="bt-title" id="bt-title">Batalha de presentes</div>
+  <div class="bt-row">
+    <div class="bt-side a" id="bt-a"><span class="crown">👑</span><div class="gimg" id="bt-ia"></div><div class="nm" id="bt-na"></div><div class="ct" id="bt-ca">0</div><div class="bar"><b id="bt-ba"></b></div></div>
+    <div class="bt-mid"><div class="bt-vs">VS</div><div class="bt-goal" id="bt-goal">Meta 500</div><div class="bt-score" id="bt-score">0 × 0</div></div>
+    <div class="bt-side b" id="bt-b"><span class="crown">👑</span><div class="gimg" id="bt-ib"></div><div class="nm" id="bt-nb"></div><div class="ct" id="bt-cb">0</div><div class="bar"><b id="bt-bb"></b></div></div>
+  </div>
+  <div class="bt-banner" id="bt-banner"></div>
+</div></div>
 <div class="w" id="contador"><div class="counters" id="counters"></div></div>
 <div class="w" id="audio"></div>
 
@@ -556,37 +601,81 @@ function renderRank(container, rows, { crown, empty }) {
   });
 }
 function renderRanking() {
-  if (W === 'ranking') renderRank($('rank-gifts'), (stats.topGifters || []).slice(0, 5).map(g => ({ key: g.uniqueId || g.nickname, avatar: g.avatar, name: g.nickname, value: g.diamonds, suffix: ' 💎' })), { crown: true, empty: 'Seja o primeiro! 🎁' });
+  if (W === 'ranking') renderRank($('rank-gifts'), (stats.topGifters || []).slice(0, 5).map(g => ({ key: g.uniqueId || g.nickname, avatar: g.avatar, name: g.nickname, value: g.diamonds, suffix: ' 🪙' })), { crown: true, empty: 'Seja o primeiro! 🎁' });
   if (W === 'contador') {
     const box = $('counters');
-    if (!box.children.length) box.innerHTML = [['👀', 'viewers', 'ao vivo'], ['❤️', 'likes', 'curtidas'], ['💎', 'diamonds', 'diamantes']].map(([e, k, l], i) => `<div class="counter shadow" style="animation-delay:${i * .12}s"><span class="ic">${e}</span><span class="n" data-k="${k}">0</span><small>${l}</small></div>`).join('');
+    if (!box.children.length) box.innerHTML = [['👀', 'viewers', 'ao vivo'], ['❤️', 'likes', 'curtidas'], ['🪙', 'diamonds', 'moedas']].map(([e, k, l], i) => `<div class="counter shadow" style="animation-delay:${i * .12}s"><span class="ic">${e}</span><span class="n" data-k="${k}">0</span><small>${l}</small></div>`).join('');
     box.querySelectorAll('.n').forEach(n => countTo(n, stats[n.dataset.k]));
   }
 }
-let festLastT = 0, festGoalDone = false;
-function renderFest() {
-  if (W !== 'fest' || !cfg) return;
-  const F = cfg.fest || {}, f = stats.fest || { total: 0, top: [], last: null };
-  $('fest-box').style.setProperty('--fc', F.color || '#ff7a59');
-  $('fest-title').textContent = F.title || 'LIVE Fest';
-  const icon = f.icon || '/img/voto.svg';
-  if ($('fest-icon').getAttribute('src') !== icon) $('fest-icon').src = icon;
-  countTo($('fest-n'), f.total);
-  const target = Math.max(1, Number(F.target) || 1), pct = Math.min(100, f.total / target * 100);
-  $('fest-goal').style.display = F.showGoal === false ? 'none' : '';
-  countTo($('fest-gn'), f.total); $('fest-gt').textContent = fmt(target);
-  $('fest-fill').style.width = pct + '%'; $('fest-fill').style.backgroundColor = F.color || '#ff7a59';
-  $('fest-pct').textContent = Math.floor(pct) + '%';
-  $('fest-goal').classList.toggle('done', pct >= 100);
-  if (pct >= 100 && !festGoalDone) { festGoalDone = true; if (!PREVIEW) confettiFrom($('fest-goal'), 120); } else if (pct < 100) festGoalDone = false;
-  renderRank($('rank-fest'), (f.top || []).map(v => ({ key: v.uniqueId || v.nickname, avatar: v.avatar, name: v.nickname, value: v.votes, suffix: ' votos' })), { crown: true, empty: 'Mande seu voto! ⭐' });
-  const last = $('fest-last');
-  last.style.display = F.showLast === false ? 'none' : '';
-  if (f.last && f.last.t !== festLastT) {
-    const isNew = festLastT !== 0; festLastT = f.last.t;
-    last.innerHTML = `<span class="lbl">Último voto:</span><span class="who">${avatarHTML(f.last, isTop(f.last) || (f.top[0] && (f.top[0].uniqueId || f.top[0].nickname) === (f.last.uniqueId || f.last.nickname)))}${esc(f.last.nickname)} <span class="plus">+${fmt(f.last.votes)}</span> <img class="tk" src="${esc(icon)}" alt="" referrerpolicy="no-referrer"></span>`;
-    if (isNew && !PREVIEW) confettiFrom(last, 30);
-  } else if (!f.last) last.innerHTML = '<span class="lbl">Último voto: ninguém ainda</span>';
+const BOARDS = { topcurtidas: { k: 'likes', unit: 'curtidas', word: 'Última curtida', empty: 'Curta a live! ❤️', def: 'Top curtidas', color: '#FF3D7F' },
+                 topmoedas: { k: 'coins', unit: 'moedas', word: 'Último presente', empty: 'Mande um presente! 🎁', def: 'Top moedas', color: '#FFD23F' } };
+let boardLastT = 0;
+function renderBoard() {
+  const B = BOARDS[W]; if (!B || !cfg) return;
+  const C = (cfg.ranks || {})[B.k] || {}, r = (stats.ranks || {})[B.k] || { total: 0, top: [], last: null };
+  const root = document.querySelector(`[data-board="${W}"]`), q = n => root.querySelector(`[data-b="${n}"]`);
+  root.style.setProperty('--fc', C.color || B.color);
+  q('title').textContent = C.title || B.def;
+  q('totalrow').style.display = C.showTotal === false ? 'none' : '';
+  countTo(q('n'), r.total);
+  renderRank(q('list'), (r.top || []).map(v => ({ key: v.uniqueId || v.nickname, avatar: v.avatar, name: v.nickname, value: v.value, suffix: B.k === 'coins' ? ' 🪙' : ' ❤️' })), { crown: true, empty: B.empty });
+  const last = q('last');
+  last.style.display = C.showLast === false ? 'none' : '';
+  if (r.last && r.last.t !== boardLastT) {
+    const isNew = boardLastT !== 0; boardLastT = r.last.t;
+    const top1 = r.top[0] && (r.top[0].uniqueId || r.top[0].nickname) === (r.last.uniqueId || r.last.nickname);
+    last.innerHTML = `<span class="lbl">${B.word}:</span><span class="who">${avatarHTML(r.last, top1)}${esc(r.last.nickname)} <span class="plus">+${fmt(r.last.value)}</span></span>`;
+    if (isNew && !PREVIEW && B.k === 'coins') confettiFrom(last, 30);
+  } else if (!r.last) last.innerHTML = `<span class="lbl">${B.word}: ninguém ainda</span>`;
+}
+// ---------- Batalha de presentes ----------
+let battle = null, btDoneShown = false, btCountdown = null;
+function btImgHTML(src) { return `<img src="${esc(src || '/img/presente.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/img/presente.svg'">`; }
+function renderBattle() {
+  if (W !== 'batalha' || !cfg || !battle) return;
+  const B = cfg.battle || {}, st = battle, goal = st.goal || 500;
+  $('bt-title').textContent = B.title || 'Batalha de presentes';
+  $('bt-title').style.display = B.title ? '' : 'none';
+  for (const k of ['a', 'b']) {
+    const S = B[k] || {}, K = k.toUpperCase(), side = $('bt-' + k);
+    side.style.setProperty('--sc', S.color || (k === 'a' ? '#FF3D7F' : '#FFFFFF'));
+    $('bt-n' + k).textContent = S.label || String(S.name || '').split(',')[0] || (k === 'a' ? 'Lado A' : 'Lado B');
+    const src = st['img' + K] || '', box = $('bt-i' + k);
+    if (box.dataset.src !== src || !box.innerHTML) { box.dataset.src = src; box.innerHTML = btImgHTML(src); }
+    countTo($('bt-c' + k), st[k], 500);
+    $('bt-b' + k).style.width = Math.min(100, st[k] / goal * 100) + '%';
+    side.classList.toggle('win', st.winner === k);
+    side.classList.toggle('lose', !!st.winner && st.winner !== k);
+  }
+  $('bt-goal').textContent = 'Meta ' + fmt(goal);
+  $('bt-score').style.display = B.showScore === false ? 'none' : '';
+  $('bt-score').textContent = `${st.winsA} × ${st.winsB}`;
+  const bt = $('bt');
+  bt.classList.toggle('done', !!st.winner);
+  clearInterval(btCountdown);
+  if (st.winner) {
+    const S = B[st.winner] || {}, label = S.label || String(S.name || '').split(',')[0];
+    const ban = $('bt-banner');
+    bt.style.setProperty('--wc', S.color && S.color.toLowerCase() !== '#ffffff' ? S.color : '#FFD23F');
+    const tick = () => {
+      const left = B.autoRestart ? Math.max(0, Math.ceil(((Number(B.restartSeconds) || 10) * 1000 - (Date.now() - st.endedAt)) / 1000)) : 0;
+      ban.innerHTML = `${esc(label)} venceu!${B.autoRestart && left > 0 ? `<small>nova rodada em ${left}s</small>` : ''}`;
+    };
+    tick(); if (B.autoRestart) btCountdown = setInterval(tick, 500);
+    if (!btDoneShown) { btDoneShown = true; if (!PREVIEW) { confettiFrom($('bt-' + st.winner), 160); if (PLAY_AUDIO) {} } }
+  } else btDoneShown = false;
+}
+function battleHit(h) {
+  if (W !== 'batalha' || !cfg) return;
+  const side = $('bt-' + h.side), img = $('bt-i' + h.side);
+  img.classList.remove('hit'); void img.offsetWidth; img.classList.add('hit');
+  const r = side.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'bt-plus';
+  p.style.setProperty('--sc', getComputedStyle(side).getPropertyValue('--sc'));
+  p.innerHTML = `${avatarHTML(h.user, false)}+${fmt(h.amount)}`;
+  p.style.left = (r.left + r.width / 2 - 40 + Math.random() * 60 - 30) + 'px'; p.style.top = (r.top + 70) + 'px';
+  document.body.append(p); setTimeout(() => p.remove(), 1700);
 }
 function renderPoints(list) {
   if (W !== 'pontos') return;
@@ -599,8 +688,8 @@ const socket = io({ auth: { overlay: KEY } });
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { if (!PREVIEW) $('offline').style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
-socket.on('config', c => { cfg = c; FaiscaAudio.setTts(c.tts); renderGoals(); renderFest(); if (PREVIEW) demo(); });
-socket.on('stats', s => { if (PREVIEW && demoStats) return; stats = s; renderGoals(); renderRanking(); renderFest(); });
+socket.on('config', c => { cfg = c; FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
+socket.on('stats', s => { if (PREVIEW && demoStats) { const B = BOARDS[W]; if (B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);
 socket.on('alert', a => { if (a.show !== false) showAlert(a); if (PLAY_AUDIO) FaiscaAudio.alert(a); });
@@ -610,6 +699,8 @@ socket.on('emojis', e => rain(e.emojis));
 socket.on('wheel', spin);
 socket.on('pointsTop', l => { if (PREVIEW && demoStats) return; renderPoints(l); });
 socket.on('levelup', levelUp);
+socket.on('battle', b => { if (PREVIEW && !(b.a || b.b) && !b.winner) b = { ...b, a: 210, b: 135, winsA: 2, winsB: 1 }; battle = b; renderBattle(); });
+socket.on('battleHit', battleHit);
 
 // ---------- Prévia no painel (conteúdo de exemplo) ----------
 let demoDone = false, demoStats = false;
@@ -626,7 +717,7 @@ function demo() {
   if (W === 'roleta') { $('roleta').classList.add('show'); $('w-title').textContent = cfg.wheel.title; drawWheel(cfg.wheel.items, -Math.PI / 2 - Math.PI / Math.max(1, cfg.wheel.items.length)); }
   if (W === 'emojis') setInterval(() => rain(['🔥', '😂', '❤️', '😍', '🎉'].slice(0, 2 + Math.floor(Math.random() * 3))), 1500);
   if (W === 'ranking') renderRanking();
-  if (W === 'fest' && !(stats.fest && stats.fest.total)) { stats = { ...stats, fest: { total: 640, top: [{ uniqueId: 'ana', nickname: 'Ana', votes: 320 }, { uniqueId: 'lucas', nickname: 'Lucas', votes: 210 }, { uniqueId: 'bia', nickname: 'Bia', votes: 110 }], last: { uniqueId: 'lucas', nickname: 'Lucas', votes: 10, t: 1 } } }; demoStats = true; renderFest(); }
+  if (BOARDS[W]) { const k = BOARDS[W].k; if (!(stats.ranks && stats.ranks[k] && stats.ranks[k].total)) { const R = { ...(stats.ranks || {}) }; R[k] = { total: k === 'coins' ? 2140 : 18450, top: [{ uniqueId: 'ana', nickname: 'Ana', value: k === 'coins' ? 1200 : 9800 }, { uniqueId: 'lucas', nickname: 'Lucas', value: k === 'coins' ? 640 : 5200 }, { uniqueId: 'bia', nickname: 'Bia', value: k === 'coins' ? 300 : 3450 }], last: { uniqueId: 'lucas', nickname: 'Lucas', value: k === 'coins' ? 30 : 15, t: 1 } }; stats = { ...stats, ranks: R }; demoStats = true; } renderBoard(); }
   if (W === 'pontos') renderPoints([{ uniqueId: 'ana', nickname: 'Ana', points: 2400, level: 25 }, { uniqueId: 'pedro', nickname: 'Pedro', points: 860, level: 9 }, { uniqueId: 'duda', nickname: 'Duda', points: 310, level: 4 }]);
 }
 </script>

@@ -15,7 +15,9 @@ Cada pessoa cria uma conta, coloca o próprio @ do TikTok e recebe links de over
 | Ações e eventos: quando (presente, seguidor, compartilhar, X curtidas, comando, palavra, mensagem, inscrição, entrada) → faça (som, alerta na tela, fala, roleta, timer, OBS, webhook) | Ações e eventos |
 | 12 sons prontos + envio dos seus sons (MP3, WAV, OGG, M4A) | Sons |
 | Leitura do chat em voz alta com filtros (prefixo, palavras e usuários bloqueados, só seguidores, pontos mínimos, espera por pessoa) | Texto-para-fala |
-| Metas com barra de progresso (curtidas, seguidores, diamantes, compartilhamentos, presentes, mensagens) | Metas |
+| Metas com barra de progresso (curtidas, seguidores, moedas, compartilhamentos, presentes, mensagens) | Metas |
+| Top curtidas: ranking de quem mais curtiu, salvo entre as lives, com overlay animado | Top curtidas |
+| Top moedas: ranking de quem mais mandou moedas em presentes, salvo entre as lives, com overlay animado | Top moedas |
 | Timer de subathon que ganha tempo com presentes, seguidores, compartilhamentos, inscrições e curtidas | Timer |
 | Roleta com opções, cores e chances | Roleta |
 | Pontos e níveis para os espectadores, comando `!pontos` e ranking | Pontos |
@@ -82,6 +84,7 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 | `IDLE_DISCONNECT_MIN` | Desliga a conexão de quem fechou painel e overlays depois de X minutos | 15 |
 | `MAX_SOUND_MB` | Tamanho máximo de cada som | 5 |
 | `MAX_SOUNDS` | Quantos sons cada conta pode enviar | 40 |
+| `CONTACT_EMAIL` | E-mail de contato mostrado nos Termos e na Privacidade | vazio |
 
 ---
 
@@ -96,14 +99,3 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 - O TikTok não tem uma forma oficial de ler eventos da live. O site usa a biblioteca aberta `tiktok-live-connector`, que pode parar de funcionar quando o TikTok muda alguma coisa. Se isso acontecer, rode `npm update tiktok-live-connector`.
 - A voz do texto-para-fala vem do navegador. No Chrome e no Edge há vozes em português bem naturais.
 - O Faísca Live não é afiliado ao TikTok.
-
-## Identidade visual Creator Studio
-
-A página inicial e o painel agora usam o tema premium em `public/css/premium.css`.
-Os recursos de marca estão em `public/img/logo-premium.png` (PNG 512×512, transparente),
-`public/img/logo-premium.svg` (vetor editável) e `public/img/faisca-background.webp`
-(arte de fundo comprimida para web). Os overlays da transmissão não recebem o novo
-fundo: continuam com sua configuração original para o OBS e o TikTok LIVE Studio.
-
-O servidor, as dependências e as rotas de API continuam iguais. Para atualizar uma
-instalação existente, preserve seu diretório de dados e as variáveis de ambiente.

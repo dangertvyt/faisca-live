@@ -3,96 +3,400 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Faísca Live — ferramentas para sua live no TikTok</title>
-<meta name="description" content="Alertas de presentes, texto-para-fala, metas, timer, roleta, pontos e overlays para TikTok LIVE. Grátis.">
-<link rel="icon" href="/img/logo-premium.png">
+<title>Faísca Live — alertas, voz e rankings para sua live no TikTok</title>
+<meta name="description" content="Alertas animados de presentes e seguidores, chat lido em voz alta, metas, timer, roleta e rankings de curtidas e moedas para sua live no TikTok. Grátis, direto no navegador.">
+<meta name="theme-color" content="#120D1C">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Faísca Live">
+<meta property="og:description" content="Alertas, voz, metas e rankings de curtidas e moedas na tela da sua live no TikTok. Grátis.">
+<meta property="og:image" content="/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/logo.svg">
 <link rel="stylesheet" href="/css/app.css">
-<link rel="stylesheet" href="/css/premium.css">
-<meta name="theme-color" content="#100d17">
+<style>
+  :root {
+    --ink: #120D1C; --stage: #1C1528; --stage2: #261D35; --rule: #33294A;
+    --paper: #F7F3FB; --mist: #B9AECB; --dimm: #8C80A1;
+    --spark: #FFD23F; --hot: #FF3D7F; --mint: #2ED3A0;
+  }
+  html { scroll-behavior: smooth; }
+  body { background: var(--ink); color: var(--paper); }
+  a { color: inherit; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  :focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; border-radius: 6px; }
+
+  /* ---------- Cabeçalho ---------- */
+  .top { display: flex; align-items: center; gap: 28px; height: 76px; }
+  .top .brand { padding: 0; font-size: 1.2rem; text-decoration: none; }
+  .top nav { display: flex; gap: 22px; margin-left: auto; }
+  .top nav a { text-decoration: none; color: var(--mist); font-weight: 600; font-size: .95rem; }
+  .top nav a:hover { color: var(--paper); }
+  .cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--spark); color: var(--ink); border: 0; border-radius: 12px; padding: 13px 22px; font: 700 1rem var(--font); cursor: pointer; text-decoration: none; transition: transform .12s, box-shadow .2s; box-shadow: 0 0 0 0 rgba(255, 210, 63, .0); }
+  .cta:hover { box-shadow: 0 8px 28px rgba(255, 210, 63, .28); }
+  .cta:active { transform: scale(.97); }
+  .cta.sm { padding: 9px 16px; font-size: .92rem; border-radius: 10px; }
+  .ghost { background: transparent; color: var(--paper); border: 1.5px solid var(--rule); }
+  .ghost:hover { border-color: var(--mist); box-shadow: none; }
+
+  /* ---------- Hero ---------- */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 56px; align-items: center; padding: 48px 0 88px; }
+  .hero h1 { font-family: var(--display); font-weight: 800; font-size: clamp(2.6rem, 5.6vw, 4.6rem); line-height: .98; letter-spacing: -0.035em; margin: 0 0 22px; max-width: 12ch; font-variation-settings: "wdth" 90; }
+  .hero p.lead { font-size: 1.2rem; color: var(--mist); max-width: 46ch; margin: 0 0 30px; line-height: 1.55; }
+  .hero .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .hero .fine { margin-top: 18px; color: var(--dimm); font-size: .9rem; }
+
+  /* ---------- Celular com a demonstração ---------- */
+  .phone { position: relative; justify-self: center; width: min(360px, 82vw); aspect-ratio: 9 / 18.5; border-radius: 44px; padding: 10px; background: #0A0710; box-shadow: 0 0 0 1.5px #3A2F50, 0 40px 90px rgba(0,0,0,.55), 0 0 120px rgba(255, 61, 127, .12); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; isolation: isolate;
+    background:
+      radial-gradient(60% 40% at 50% 38%, rgba(255, 180, 140, .55), transparent 70%),
+      radial-gradient(80% 60% at 20% 90%, rgba(255, 61, 127, .35), transparent 70%),
+      radial-gradient(70% 50% at 90% 10%, rgba(120, 80, 255, .35), transparent 70%),
+      linear-gradient(180deg, #2A1B3A, #160F22); }
+  .screen .person { position: absolute; left: 50%; bottom: -4%; width: 86%; transform: translateX(-50%); opacity: .22; filter: blur(10px); }
+  .hud { position: absolute; top: 16px; left: 14px; right: 14px; display: flex; align-items: center; gap: 8px; z-index: 3; }
+  .hud .me { display: flex; align-items: center; gap: 7px; background: rgba(0,0,0,.35); border-radius: 99px; padding: 4px 10px 4px 4px; font-size: .76rem; font-weight: 700; }
+  .hud .me i { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, var(--spark), var(--hot)); display: block; }
+  .hud .live { margin-left: auto; background: var(--hot); font-size: .7rem; font-weight: 800; padding: 3px 8px; border-radius: 6px; }
+  .hud .eye { background: rgba(0,0,0,.35); font-size: .72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+
+  .d-top { position: absolute; top: 56px; left: 12px; width: 47%; background: rgba(18, 13, 28, .88); border: 1.5px solid rgba(255, 61, 127, .55); border-radius: 14px; padding: 9px 10px; z-index: 3; font-size: .7rem; }
+  .d-top .h { display: flex; align-items: center; gap: 6px; font-family: var(--display); font-weight: 800; font-size: .82rem; }
+  .d-top .h .coin { font-size: 1rem; display: inline-block; animation: coinflip 2.6s ease-in-out infinite; }
+  @keyframes coinflip { 0%, 60%, 100% { transform: rotateY(0); } 80% { transform: rotateY(360deg); } }
+  .d-top .n { font-family: var(--display); font-weight: 800; font-size: 1.5rem; color: var(--spark); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .d-top .bar { height: 7px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; margin: 4px 0 6px; }
+  .d-top .bar b { display: block; height: 100%; width: 42%; background: var(--hot); border-radius: 6px; transition: width .8s cubic-bezier(.2,.9,.3,1); }
+  .d-top .r { display: flex; justify-content: space-between; padding: 2px 0; font-weight: 700; color: var(--paper); }
+  .d-top .r span:last-child { color: var(--spark); font-variant-numeric: tabular-nums; }
+
+  .d-alert { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; width: 88%; z-index: 4; pointer-events: none; opacity: 0; }
+  .d-alert.show { animation: alertIn 3.6s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+  @keyframes alertIn { 0% { opacity: 0; transform: translateX(-50%) scale(.4); } 10% { opacity: 1; transform: translateX(-50%) scale(1.06); } 16% { transform: translateX(-50%) scale(1); } 85% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) scale(.9) translateY(-8px); } }
+  .d-alert .pic { position: relative; width: 84px; height: 84px; }
+  .d-alert .pic::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(var(--spark), var(--hot), #8F6BFF, var(--spark)); animation: spin 2.4s linear infinite; }
+  .d-alert .pic i { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(160deg, #FFB48C, #FF3D7F); border: 4px solid #1C1528; }
+  .d-alert .pic img { position: absolute; right: -14px; bottom: -8px; width: 40px; height: 40px; background: #1C1528; border-radius: 11px; padding: 4px; border: 2px solid var(--spark); }
+  .d-alert .txt { background: rgba(18, 13, 28, .9); border: 2px solid var(--spark); border-radius: 14px; padding: 8px 14px; font-family: var(--display); font-weight: 800; font-size: 1rem; text-align: center; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .d-chat { position: absolute; left: 12px; right: 30%; bottom: 62px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+  .d-chat .m { background: rgba(0,0,0,.42); border-radius: 12px; padding: 6px 9px; font-size: .74rem; line-height: 1.3; animation: msgIn .4s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .d-chat .m b { color: var(--spark); margin-right: 4px; }
+  .d-chat .m.gift { background: rgba(255, 61, 127, .55); }
+  @keyframes msgIn { from { opacity: 0; transform: translateX(-16px) scale(.9); } }
+  .d-input { position: absolute; left: 12px; right: 12px; bottom: 14px; height: 36px; border-radius: 99px; background: rgba(255,255,255,.12); z-index: 3; display: flex; align-items: center; padding: 0 14px; font-size: .74rem; color: rgba(255,255,255,.6); }
+  .d-tts { position: absolute; right: 12px; bottom: 62px; z-index: 3; display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,.42); border-radius: 99px; padding: 5px 9px; font-size: .68rem; font-weight: 700; opacity: 0; transition: opacity .3s; }
+  .d-tts.on { opacity: 1; }
+  .d-tts span { display: inline-block; width: 3px; height: 10px; background: var(--mint); border-radius: 2px; animation: eq .6s ease-in-out infinite alternate; }
+  .d-tts span:nth-child(2) { animation-delay: .15s; } .d-tts span:nth-child(3) { animation-delay: .3s; }
+  @keyframes eq { to { height: 3px; } }
+  .cf { position: absolute; width: 7px; height: 10px; border-radius: 2px; z-index: 5; pointer-events: none; }
+
+  /* ---------- Seções ---------- */
+  section.block { padding: 84px 0; border-top: 1px solid var(--rule); }
+  .block h2 { font-family: var(--display); font-weight: 800; font-size: clamp(1.8rem, 3.4vw, 2.6rem); letter-spacing: -0.025em; line-height: 1.05; margin: 0 0 14px; max-width: 22ch; }
+  .block .intro { color: var(--mist); font-size: 1.08rem; max-width: 56ch; margin: 0 0 44px; }
+
+  .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px; }
+  .group h3 { font-family: var(--display); font-size: 1.25rem; font-weight: 800; margin: 0 0 6px; }
+  .group > p { color: var(--dimm); margin: 0 0 18px; font-size: .95rem; }
+  .group ul { list-style: none; margin: 0; padding: 0; }
+  .group li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; padding: 13px 0; border-top: 1px solid var(--rule); }
+  .group li svg { width: 22px; height: 22px; color: var(--spark); margin-top: 2px; }
+  .group li b { display: block; font-weight: 700; margin-bottom: 2px; }
+  .group li span { color: var(--mist); font-size: .93rem; line-height: 1.45; }
+
+  .top-band { display: grid; grid-template-columns: auto 1fr auto; gap: 32px; align-items: center; background: var(--stage); border: 1.5px solid rgba(255, 61, 127, .4); border-radius: 22px; padding: 30px 34px; margin-top: 56px; }
+  .top-band .band-ic { font-size: 60px; line-height: 1; display: inline-block; animation: coinflip 2.6s ease-in-out infinite; }
+  .top-band h3 { font-family: var(--display); font-weight: 800; font-size: 1.45rem; margin: 0 0 6px; }
+  .top-band p { margin: 0; color: var(--mist); max-width: 60ch; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; counter-reset: st; }
+  .step { position: relative; padding-top: 62px; }
+  .step::before { counter-increment: st; content: counter(st); position: absolute; top: 0; left: 0; font-family: var(--display); font-weight: 800; font-size: 3.4rem; line-height: 1; color: var(--spark); }
+  .step h3 { font-family: var(--display); font-weight: 800; font-size: 1.2rem; margin: 0 0 8px; }
+  .step p { color: var(--mist); margin: 0; }
+  .works { margin-top: 44px; color: var(--dimm); font-size: .95rem; }
+  .works b { color: var(--paper); font-weight: 700; }
+
+  .faq { max-width: 760px; }
+  .faq details { border-top: 1px solid var(--rule); }
+  .faq details:last-child { border-bottom: 1px solid var(--rule); }
+  .faq summary { list-style: none; cursor: pointer; padding: 20px 40px 20px 0; position: relative; font-weight: 700; font-size: 1.08rem; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 1.5rem; color: var(--spark); transition: transform .2s; }
+  .faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+  .faq details p { color: var(--mist); margin: 0 0 20px; max-width: 64ch; }
+
+  .final { text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  .final h2 { margin: 0; }
+
+  footer.site { border-top: 1px solid var(--rule); padding: 30px 0 40px; color: var(--dimm); font-size: .88rem; }
+  footer.site .wrap { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
+  footer.site a { text-decoration: none; color: var(--mist); }
+  footer.site a:hover { color: var(--paper); }
+  footer.site .sp { margin-left: auto; }
+
+  /* ---------- Janela de entrar/criar conta ---------- */
+  dialog.auth { border: 1.5px solid var(--rule); border-radius: 22px; background: var(--stage); color: var(--paper); padding: 28px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 40px 100px rgba(0,0,0,.6); }
+  dialog.auth::backdrop { background: rgba(8, 5, 14, .72); backdrop-filter: blur(4px); }
+  dialog.auth[open] { animation: dlg .28s cubic-bezier(.2, 1.3, .4, 1); }
+  @keyframes dlg { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+  .auth h2 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; margin: 0 0 4px; }
+  .auth .sub { color: var(--mist); margin: 0 0 20px; font-size: .95rem; }
+  .auth input { background: var(--ink); border-color: var(--rule); padding: 11px 13px; }
+  .auth input:focus { border-color: var(--spark); }
+  .auth .err { color: #FF7A93; font-size: .9rem; min-height: 1.3em; margin: 2px 0 10px; }
+  .auth .swap { margin-top: 16px; text-align: center; color: var(--mist); font-size: .92rem; }
+  .auth .swap button { background: none; border: 0; color: var(--spark); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+  .auth .x { position: absolute; top: 14px; right: 14px; background: none; border: 0; color: var(--mist); font-size: 1.4rem; cursor: pointer; width: 36px; height: 36px; border-radius: 10px; }
+  .auth .x:hover { background: var(--stage2); color: var(--paper); }
+
+  @media (max-width: 920px) {
+    .hero { grid-template-columns: 1fr; gap: 48px; padding-top: 24px; }
+    .groups, .steps { grid-template-columns: 1fr; gap: 36px; }
+    .top-band { grid-template-columns: 1fr; text-align: left; gap: 16px; }
+    .top nav { display: none; }
+    .top .cta { margin-left: auto; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 0 16px; }
+    section.block { padding: 60px 0; }
+    .hero h1 { font-size: 2.5rem; }
+    footer.site .sp { margin-left: 0; width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  }
+</style>
 </head>
-<body class="landing-page">
-<div class="wrap">
-  <header class="site-header">
-    <a class="brand" href="/" aria-label="Faísca Live — início"><img src="/img/logo-premium.png" alt=""><span>FAÍSCA<span class="brand-live">LIVE</span></span></a>
-    <nav class="landing-nav" aria-label="Navegação principal"><a href="#recursos">Recursos</a><a href="#entrar" onclick="mode('entrar')">Entrar</a><a class="btn primary sm" href="#entrar" onclick="mode('cadastro')">Criar conta grátis <span aria-hidden="true">↗</span></a></nav>
-  </header>
+<body>
+<header class="wrap top">
+  <a class="brand" href="/"><img src="/img/logo.svg" alt=""> Faísca Live</a>
+  <nav aria-label="Seções">
+    <a href="#recursos">Recursos</a>
+    <a href="#comecar">Como começar</a>
+    <a href="#perguntas">Perguntas</a>
+  </nav>
+  <button class="cta sm ghost" data-open="entrar">Entrar</button>
+</header>
 
-  <section class="hero">
-    <div class="hero-copy">
-      <div class="eyebrow"><span></span> PLATAFORMA PARA CRIADORES DE LIVE</div>
-      <h1>Acenda a energia <em>da sua live.</em></h1>
-      <p class="lead">Transforme cada interação em um momento inesquecível. Alertas, vozes, metas, automações e muito mais — tudo em um único painel.</p>
-      <div class="row tight hero-actions">
-        <a class="btn primary" href="#entrar" onclick="mode('cadastro')">Começar gratuitamente <span aria-hidden="true">↗</span></a>
-        <a class="btn ghost" href="#recursos">Explorar recursos <span aria-hidden="true">↓</span></a>
+<main>
+  <section class="wrap hero">
+    <div>
+      <h1>Cada presente vira um show na sua live.</h1>
+      <p class="lead">Alertas animados com a foto de quem mandou, chat lido em voz alta, metas, roleta e o ranking de quem mais apoia na tela. Funciona direto no navegador, sem instalar nada.</p>
+      <div class="actions">
+        <button class="cta" data-open="cadastro">Criar conta grátis</button>
+        <a class="cta ghost" href="#recursos">Ver o que dá pra fazer</a>
       </div>
-      <div class="compatibility"><span>COMPATÍVEL COM</span><div><b>TikTok LIVE Studio</b><i></i><b>OBS Studio</b><i></i><b>Streamlabs</b></div></div>
+      <p class="fine">Você só informa seu @. Nunca pedimos a senha do TikTok.</p>
     </div>
 
-    <div class="auth" id="entrar">
-      <div class="auth-heading"><img src="/img/logo-premium.png" alt=""><div><p class="eyebrow">SEU ESTÚDIO DIGITAL</p><h2 id="auth-title">Bem-vindo de volta!</h2><p class="muted" id="auth-subtitle">Entre para gerenciar sua live.</p></div></div>
-      <div class="tabs2">
-        <button id="b-entrar" class="on" onclick="mode('entrar')">Entrar</button>
-        <button id="b-cadastro" onclick="mode('cadastro')">Criar conta</button>
+    <div class="phone" aria-label="Demonstração: uma live com alertas, chat e ranking de moedas">
+      <div class="screen" id="demo">
+        <svg class="person" viewBox="0 0 200 220" aria-hidden="true"><circle cx="100" cy="70" r="46" fill="#FFCFB8"/><path d="M20 220c6-62 40-96 80-96s74 34 80 96z" fill="#FF8FB1"/></svg>
+        <div class="hud"><span class="me"><i></i>@suacontaaqui</span><span class="eye" id="d-eye">👀 1.284</span><span class="live">AO VIVO</span></div>
+        <div class="d-top">
+          <div class="h"><span class="coin">🪙</span>Top moedas</div>
+          <div class="n" id="d-votes">4.120</div>
+          <div class="bar"><b id="d-bar"></b></div>
+          <div class="r"><span>👑 Ana</span><span id="d-top">1.300</span></div>
+          <div class="r"><span>Lucas</span><span>860</span></div>
+        </div>
+        <div class="d-alert" id="d-alert"><div class="pic"><i></i><img src="/img/presente.svg" alt=""></div><div class="txt" id="d-alert-txt">Ana mandou 10x Rosa!</div></div>
+        <div class="d-chat" id="d-chat"></div>
+        <div class="d-tts" id="d-tts"><span></span><span></span><span></span>lendo o chat</div>
+        <div class="d-input">Diga algo…</div>
       </div>
-      <form id="form" onsubmit="go(event)">
-        <div class="field"><label for="login">Usuário</label><input type="text" id="login" autocomplete="username" placeholder="ex: joao.games" required></div>
-        <div class="field"><label for="password">Senha</label><input type="password" id="password" placeholder="Digite sua senha" autocomplete="current-password" required minlength="6"></div>
-        <div class="field" id="f-tiktok" hidden><label for="tiktok">Seu @ do TikTok</label><input type="text" id="tiktok" placeholder="@seuperfil"><div class="hint">Dá pra mudar depois. Não pedimos sua senha do TikTok.</div></div>
-        <div class="err" id="err" role="alert"></div>
-        <button class="btn primary" style="width:100%" id="submit">Entrar</button>
-      </form>
-      <div class="auth-footer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg> Não pedimos a senha da sua conta TikTok.</div>
     </div>
   </section>
 
-  <div class="feature-heading" id="recursos"><div class="eyebrow"><span></span> KIT DE CRIAÇÃO</div><h2>Mais controle. <em>Mais interação.</em></h2><p class="muted">As ferramentas que sua live precisa, reunidas em um só lugar.</p></div>
-  <section class="features">
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></div><b>Alertas sonoros e visuais</b><p>Som e animação na tela para presentes, seguidores, compartilhamentos, curtidas e comandos.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg></div><b>Texto-para-fala</b><p>O chat lido em voz alta, com filtros de palavras, prefixo, limite por pessoa e escolha de voz.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7z"/></svg></div><b>Ações e eventos</b><p>Monte regras: “quando alguém mandar um Leão, toque a fanfarra, fale obrigado e troque a cena no OBS”.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div><b>Metas</b><p>Barras de progresso para curtidas, seguidores, diamantes e compartilhamentos.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></div><b>Timer de subathon</b><p>Contagem regressiva que ganha tempo a cada presente, seguidor e compartilhamento.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M6 6l12 12M18 6 6 18"/></svg></div><b>Roleta</b><p>Os espectadores giram a roleta com um presente ou comando. Você define as opções e as chances.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v6M8 21h8"/></svg></div><b>Pontos e níveis</b><p>Espectadores fiéis ganham pontos por conversar, curtir e presentear. Ranking na tela e comando !pontos.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H8l-5 3V6a3 3 0 0 1 3-3h7a8 8 0 0 1 8 8Z"/><path d="M7 10h9M7 14h5"/></svg></div><b>Chat e chuva de emojis</b><p>Chat bonito na tela e emojis que sobem quando alguém manda 🔥 ou curte a live.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10"/></svg></div><b>Ranking de presentes</b><p>Os maiores apoiadores da live em tempo real.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><b>Controle do OBS</b><p>Troque de cena ou mostre uma fonte quando chegar um presente.</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4M8 15l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 9l1-1a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0"/></svg></div><b>Webhooks</b><p>Mande os eventos para outros apps e jogos (Streamer.bot, IFTTT, plugins de Minecraft).</p></div>
-    <div class="feat"><div class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M7 15h10"/></svg></div><b>Simulador</b><p>Teste tudo sem estar ao vivo, com presentes, seguidores e mensagens de mentira.</p></div>
+  <section class="block" id="recursos">
+    <div class="wrap">
+      <h2>Tudo o que acontece na live, do jeito que você quiser.</h2>
+      <p class="intro">Você escolhe o que mostrar, o que tocar e o que falar para cada presente, seguidor ou comando. E pode testar tudo antes de entrar ao vivo.</p>
+      <div class="groups">
+        <div class="group">
+          <h3>Na tela</h3>
+          <p>Overlays animados para o LIVE Studio ou o OBS.</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><div><b>Alertas com foto</b><span>A foto de quem seguiu ou mandou presente, com o presente e a quantidade.</span></div></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4z"/></svg><div><b>Chat na tela</b><span>As mensagens com foto, nível e uma coroa para quem mais apoia.</span></div></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M3 12a9 9 0 0 1 18 0"/><path d="M12 12l4-4"/></svg><div><b>Metas, timer e roleta</b><span>Barras de meta, contagem de subathon e uma roleta que o chat pode girar.</span></div></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg><div><b>Rankings</b><span>Quem mais mandou presentes e quem tem mais pontos, trocando de posição ao vivo.</span></div></li>
+          </ul>
+        </div>
+        <div class="group">
+          <h3>No som</h3>
+          <p>Toca no navegador ou dentro do próprio overlay.</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6"/></svg><div><b>Sons para cada evento</b><span>12 sons prontos ou os seus próprios, em MP3, WAV ou OGG.</span></div></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg><div><b>Chat lido em voz alta</b><span>Com filtro de palavras, limite por pessoa e voz em português.</span></div></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><div><b>Agradecimento automático</b><span>“Valeu pelo presente, Ana!” falado na hora em que ele chega.</span></div></li>
+          </ul>
+        </div>
+        <div class="group">
+          <h3>Nos bastidores</h3>
+          <p>As regras que decidem o que acontece.</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg><div><b>Ações e eventos</b><span>Quando chegar um Leão, toque a fanfarra, mostre o alerta e troque a cena do OBS.</span></div></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/></svg><div><b>Pontos e níveis</b><span>Quem conversa, curte e apoia sobe de nível. O comando !pontos mostra o saldo.</span></div></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4 19a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-10V3"/></svg><div><b>Simulador</b><span>Mande presentes, curtidas e mensagens de teste sem estar ao vivo.</span></div></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="top-band">
+        <span class="band-ic" aria-hidden="true">🪙</span>
+        <div>
+          <h3>Top curtidas e Top moedas</h3>
+          <p>Dois rankings fixos na tela: quem mais curtiu e quem mais mandou moedas em presentes. Eles ficam salvos de uma live pra outra, e o primeiro lugar ganha a coroa.</p>
+        </div>
+        <button class="cta" data-open="cadastro">Montar meus rankings</button>
+      </div>
+    </div>
   </section>
 
-  <footer><a class="brand" href="/"><img src="/img/logo-premium.png" alt=""><span>FAÍSCA<span class="brand-live">LIVE</span></span></a><p>Faísca Live não é afiliado ao TikTok. Lemos só os eventos públicos da sua live, a partir do seu @.</p><a href="#entrar">Acessar painel ↑</a></footer>
-</div>
+  <section class="block" id="comecar">
+    <div class="wrap">
+      <h2>Comece em três passos.</h2>
+      <p class="intro">Leva uns cinco minutos, e dá pra fazer tudo antes de abrir a live.</p>
+      <div class="steps">
+        <div class="step"><h3>Crie sua conta e coloque seu @</h3><p>Só o seu @ do TikTok. A conexão é feita pelos eventos públicos da sua live.</p></div>
+        <div class="step"><h3>Copie o link do overlay</h3><p>No LIVE Studio, adicione uma fonte do tipo Link. No OBS, uma fonte de Navegador.</p></div>
+        <div class="step"><h3>Entre ao vivo</h3><p>O Faísca conecta sozinho quando a live começa. Use o simulador para testar antes.</p></div>
+      </div>
+      <p class="works">Funciona com <b>TikTok LIVE Studio</b>, <b>OBS Studio</b> e <b>Streamlabs</b>. O painel abre em qualquer navegador, inclusive no celular.</p>
+    </div>
+  </section>
+
+  <section class="block" id="perguntas">
+    <div class="wrap"><div class="faq">
+      <h2>Perguntas frequentes</h2>
+      <details><summary>É grátis?</summary><p>Sim. Você cria a conta e usa todos os recursos sem pagar nada.</p></details>
+      <details><summary>Preciso dar a senha do meu TikTok?</summary><p>Não. O Faísca só precisa do seu @. Ele lê os eventos públicos da sua live, os mesmos que qualquer espectador vê.</p></details>
+      <details><summary>Funciona se eu fizer live pelo celular?</summary><p>O painel funciona no celular. Os overlays aparecem na tela da live quando você transmite pelo TikTok LIVE Studio ou pelo OBS no computador.</p></details>
+      <details><summary>Por que às vezes não conecta?</summary><p>O Faísca só conecta quando você está ao vivo. Se a live ainda não começou, ele espera e tenta de novo sozinho. Confira também se o @ está escrito certo.</p></details>
+      <details><summary>Como funcionam os rankings de curtidas e moedas?</summary><p>Cada curtida soma no Top curtidas, e cada presente soma no Top moedas pelo valor dele em moedas: uma Rosa vale 1, um Leão vale 29.999. Os rankings ficam salvos entre uma live e outra até você zerar.</p></details>
+      <details><summary>O Faísca Live é do TikTok?</summary><p>Não. É uma ferramenta independente, sem ligação com o TikTok.</p></details>
+    </div></div>
+  </section>
+
+  <section class="block">
+    <div class="wrap final">
+      <h2>Sua próxima live já pode ter tudo isso.</h2>
+      <button class="cta" data-open="cadastro">Criar conta grátis</button>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <span>© 2026 Faísca Live</span>
+    <a href="/termos">Termos de uso</a>
+    <a href="/privacidade">Privacidade</a>
+    <span class="sp">Ferramenta independente, sem ligação com o TikTok.</span>
+  </div>
+</footer>
+
+<dialog class="auth" id="auth" aria-labelledby="auth-title">
+  <button class="x" type="button" aria-label="Fechar" onclick="authDlg.close()">×</button>
+  <h2 id="auth-title">Entrar</h2>
+  <p class="sub" id="auth-sub">Bom te ver de novo.</p>
+  <form id="form">
+    <div class="field"><label for="login">Usuário</label><input type="text" id="login" autocomplete="username" placeholder="ex: joao.games" required></div>
+    <div class="field"><label for="password">Senha</label><input type="password" id="password" autocomplete="current-password" required minlength="6"></div>
+    <div class="field" id="f-tiktok" hidden><label for="tiktok">Seu @ do TikTok</label><input type="text" id="tiktok" placeholder="@seuperfil"><div class="hint">Dá pra mudar depois.</div></div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="cta" style="width:100%" id="submit">Entrar</button>
+  </form>
+  <p class="swap" id="swap"></p>
+</dialog>
 
 <script>
   try { if (localStorage.getItem('faisca_token')) location.replace('/painel'); } catch {}
-  let current = 'entrar';
-  function mode(m) {
-    current = m;
-    document.getElementById('auth-title').textContent = m === 'entrar' ? 'Bem-vindo de volta!' : 'Crie sua conta';
-    document.getElementById('auth-subtitle').textContent = m === 'entrar' ? 'Entre para gerenciar sua live.' : 'Dê o primeiro passo para transformar sua live.';
-    document.getElementById('b-entrar').classList.toggle('on', m === 'entrar');
-    document.getElementById('b-cadastro').classList.toggle('on', m === 'cadastro');
-    document.getElementById('f-tiktok').hidden = m !== 'cadastro';
-    document.getElementById('submit').textContent = m === 'entrar' ? 'Entrar' : 'Criar conta';
-    document.getElementById('password').autocomplete = m === 'entrar' ? 'current-password' : 'new-password';
+
+  // ---------- Janela de entrar / criar conta ----------
+  const authDlg = document.getElementById('auth');
+  let mode = 'entrar';
+  function setMode(m) {
+    mode = m;
+    const signup = m === 'cadastro';
+    document.getElementById('auth-title').textContent = signup ? 'Criar conta' : 'Entrar';
+    document.getElementById('auth-sub').textContent = signup ? 'Grátis. Leva menos de um minuto.' : 'Bom te ver de novo.';
+    document.getElementById('f-tiktok').hidden = !signup;
+    document.getElementById('submit').textContent = signup ? 'Criar conta' : 'Entrar';
+    document.getElementById('password').autocomplete = signup ? 'new-password' : 'current-password';
     document.getElementById('err').textContent = '';
+    document.getElementById('swap').innerHTML = signup ? 'Já tem conta? <button type="button" data-mode="entrar">Entrar</button>' : 'Ainda não tem conta? <button type="button" data-mode="cadastro">Criar conta grátis</button>';
   }
-  async function go(e) {
+  function openAuth(m) { setMode(m); if (!authDlg.open) authDlg.showModal(); setTimeout(() => document.getElementById('login').focus(), 50); }
+  document.addEventListener('click', e => {
+    const o = e.target.closest('[data-open]'); if (o) openAuth(o.dataset.open);
+    const s = e.target.closest('[data-mode]'); if (s) setMode(s.dataset.mode);
+  });
+  authDlg.addEventListener('click', e => { if (e.target === authDlg) authDlg.close(); });
+  document.getElementById('form').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = document.getElementById('submit'); btn.disabled = true;
     const body = { login: login.value, password: password.value, tiktok: tiktok.value };
     try {
-      const r = await fetch('/api/' + (current === 'entrar' ? 'login' : 'register'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch('/api/' + (mode === 'entrar' ? 'login' : 'register'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
+      if (!r.ok) throw new Error(j.error || 'Não deu certo. Tente de novo.');
       try { localStorage.setItem('faisca_token', j.token); } catch {}
       location.href = '/painel#t=' + j.token;
     } catch (err) { document.getElementById('err').textContent = err.message; }
     btn.disabled = false;
-  }
-  if (location.hash === '#cadastro') mode('cadastro');
+  });
+  if (location.hash === '#cadastro') openAuth('cadastro');
+  if (location.hash === '#entrar') openAuth('entrar');
+
+  // ---------- Demonstração no celular ----------
+  (function demo() {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const chat = document.getElementById('d-chat'), alertEl = document.getElementById('d-alert'), txt = document.getElementById('d-alert-txt');
+    const votesEl = document.getElementById('d-votes'), bar = document.getElementById('d-bar'), topEl = document.getElementById('d-top'), tts = document.getElementById('d-tts'), eye = document.getElementById('d-eye');
+    const screen = document.getElementById('demo');
+    const msgs = [['Bia', 'boa noite!! 👋'], ['Pedro', 'que som é esse kkk'], ['Duda', 'bora subir no ranking'], ['Caio', 'vamos bater a meta 🔥'], ['Lara', 'primeira vez aqui ❤️'], ['Rafa', 'gira a roleta!']];
+    const alerts = [['Ana mandou 10x Rosa!', '/img/presente.svg', 10], ['Lucas mandou 2x Rosquinha!', '/img/presente.svg', 60], ['Bia começou a seguir!', '', 0]];
+    let votes = 4120, top = 1300, mi = 0, ai = 0;
+    const fmt = n => n.toLocaleString('pt-BR');
+    function addMsg(n, c, gift) {
+      const d = document.createElement('div'); d.className = 'm' + (gift ? ' gift' : '');
+      d.innerHTML = `<b>${n}</b>${c}`; chat.append(d);
+      while (chat.children.length > 4) chat.firstChild.remove();
+    }
+    function confetti() {
+      const r = screen.getBoundingClientRect(), cx = r.width / 2, cy = r.height * 0.36;
+      const colors = ['#FFD23F', '#FF3D7F', '#2ED3A0', '#8F6BFF', '#fff'];
+      for (let i = 0; i < 28; i++) {
+        const p = document.createElement('i'); p.className = 'cf';
+        p.style.left = cx + 'px'; p.style.top = cy + 'px'; p.style.background = colors[i % colors.length];
+        screen.append(p);
+        const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 120;
+        p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px, ${Math.sin(a) * v + 160}px) rotate(${Math.random() * 600}deg)`, opacity: 0 }], { duration: 1400 + Math.random() * 600, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => p.remove();
+      }
+    }
+    function fireAlert() {
+      const [t, img, v] = alerts[ai++ % alerts.length];
+      txt.textContent = t;
+      const im = alertEl.querySelector('img'); im.style.display = img ? '' : 'none'; if (img) im.src = img;
+      alertEl.classList.remove('show'); void alertEl.offsetWidth; alertEl.classList.add('show');
+      confetti();
+      if (v) { votes += v; top += v; }
+      votesEl.textContent = fmt(votes); topEl.textContent = fmt(top);
+      bar.style.width = Math.min(100, 42 + (votes - 4120) / 4) + '%';
+      addMsg(t.split(' ')[0], t.replace(/^\S+\s/, ''), true);
+      tts.classList.add('on'); setTimeout(() => tts.classList.remove('on'), 2200);
+    }
+    msgs.slice(0, 3).forEach(([n, c]) => addMsg(n, c));
+    if (reduce) { alertEl.style.opacity = 1; return; }
+    setInterval(() => { const [n, c] = msgs[mi++ % msgs.length]; addMsg(n, c); eye.textContent = '👀 ' + fmt(1280 + Math.floor(Math.random() * 40)); }, 1900);
+    setTimeout(fireAlert, 900); setInterval(fireAlert, 4600);
+  })();
 </script>
 </body>
 </html>
