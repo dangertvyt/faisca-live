@@ -121,58 +121,10 @@
     });
   }
 
-  // ---- Apenas vozes femininas naturais do Microsoft Edge, pt-BR ----
-  let ttsCfg = { rate: 1, volume: 1 };
-  const synth = window.speechSynthesis;
-  function pickVoice() {
-    if (!synth) return null;
-    const available = synth.getVoices().filter(v => /^pt[-_]BR$/i.test(v.lang));
-    // Lista fechada: nunca use a voz padrão, voz local ou um nome masculino.
-    for (const female of ['francisca','thalita']) {
-      const v = available.find(v => {
-        const name = String(v.name || '').normalize('NFC').toLowerCase();
-        const uri = String(v.voiceURI || '').toLowerCase();
-        return name.startsWith('microsoft ' + female + ' online (natural)') ||
-          uri === 'pt-br-' + female + 'neural' ||
-          (female === 'thalita' && uri === 'pt-br-thalitamultilingualneural');
-      });
-      if (v) return v;
-    }
-    return null;
-  }
-  function voices() { const v = pickVoice(); return v ? [v] : []; }
-  function waitForVoice() {
-    const v = pickVoice();
-    if (v || !synth) return Promise.resolve(v);
-    return new Promise(resolve => {
-      let timer;
-      const finish = () => { clearTimeout(timer); synth.removeEventListener('voiceschanged', changed); resolve(pickVoice()); };
-      const changed = () => { if (pickVoice()) finish(); };
-      synth.addEventListener('voiceschanged', changed);
-      timer = setTimeout(finish, 3000);
-      changed();
-    });
-  }
-  async function speak(text) {
-    if (!synth || !text) return 'unavailable';
-    const v = await waitForVoice();
-    if (!v) return 'unavailable'; // Jamais usar uma voz alternativa.
-    return new Promise(resolve => {
-      const u = new SpeechSynthesisUtterance(text);
-      u.voice = v; u.lang = 'pt-BR';
-      const setting = (key) => Number.isFinite(Number(ttsCfg[key])) ? Number(ttsCfg[key]) : 1;
-      u.rate = Math.max(.8, Math.min(1.25, setting('rate'))); u.pitch = 1;
-      u.volume = Math.max(0, Math.min(1, setting('volume') * master));
-      let done = false, timer;
-      const end = result => { if (!done) { done = true; clearTimeout(timer); resolve(result); } };
-      u.onend = () => end('ok');
-      u.onerror = () => end('error');
-      timer = setTimeout(() => { end('timeout'); synth.cancel(); }, 4000 + text.length * 150);
-      try { if (synth.paused) synth.resume(); synth.speak(u); } catch { end('error'); }
-    });
-  }
-  function skip() { if (synth) synth.cancel(); }
-
+  // ---- Narração temporariamente desativada ----
+  function voices() { return []; }
+  async function speak() { return 'disabled'; }
+  function skip() {}
   // ---- Fila: um som/fala de cada vez ----
   const queue = [];
   let busy = false;
@@ -195,16 +147,12 @@
 
   window.FaiscaAudio = {
     PRESETS,
-    unlock: () => { getCtx(); if (synth?.paused) synth.resume(); },
+    unlock: () => { getCtx(); },
     get unlocked() { return !!ctx && ctx.state === 'running'; },
     setMaster: v => { master = Number(v); },
     setSoundBase: b => { soundBase = b; },
     setVideoBase: b => { videoBase = b; },
-    setTts: cfg => {
-      if (cfg) for (const key of ['rate', 'volume']) {
-        if (cfg[key] != null) ttsCfg[key] = cfg[key];
-      }
-    },
+    setTts: () => {},
     voices, playSound, playVideo, speak, enqueue, clear, skip,
     queueLength: () => queue.length + (busy ? 1 : 0),
     // Toca um alerta (som e depois fala)

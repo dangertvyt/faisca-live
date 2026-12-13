@@ -104,12 +104,12 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 
 1. Cria a conta, coloca o @ e clica em **Conectar**.
 2. Em **Overlays**, copia os links e adiciona no **TikTok LIVE Studio** (Adicionar fonte → Link) ou no **OBS** (Fonte → Navegador, 1280×720).
-3. Deixa a aba do painel aberta com **Áudio nesta aba** ligado (é ela que toca os sons e a voz), Capture o som do Edge ou do desktop no OBS/LIVE Studio. O overlay **Só áudio** é uma alternativa somente quando a voz Francisca natural do Microsoft Edge estiver disponível na fonte; não use duas fontes de áudio simultaneamente.
+3. Deixe o áudio do painel ou do overlay Só áudio ligado para os sons dos alertas. Não use duas fontes simultaneamente.
 
 ## Avisos
 
 - O TikTok não tem uma forma oficial de ler eventos da live. O site usa a biblioteca aberta `tiktok-live-connector`, que pode parar de funcionar quando o TikTok muda alguma coisa. Se isso acontecer, rode `npm update tiktok-live-connector`.
-- O texto-para-fala usa exclusivamente Francisca ou Thalita natural do Microsoft Edge. Se nenhuma estiver disponível (inclusive em navegadores integrados ao OBS), não será usada outra voz. Abra o Microsoft Edge, verifique o indicador em Texto-para-fala e habilite o áudio no painel.
+- A narração está temporariamente desativada; sons e vídeos permanecem disponíveis.
 - O Faísca Live não é afiliado ao TikTok.
 
 ## Atualização visual — Arena Pro e overlays
@@ -126,7 +126,7 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 1. Em **Sons e vídeos → Seus vídeos**, envie um MP4 (preferencialmente H.264/AAC) ou WebM compatível com o navegador. Por padrão são 12 arquivos de até 25 MB por conta. É possível conferir o arquivo pelo player de prévia e apagá-lo quando quiser.
 2. Em **Ações e eventos → Nova regra → Vídeo no overlay**, selecione o arquivo, o volume (zero silencia o vídeo) e o limite de duração de 1 a 60 segundos. Ele termina antes se o arquivo acabar. Pode ser usado sozinho ou com som e texto; a imagem padrão dá lugar ao vídeo quando configurado.
 3. Clique em **Salvar e testar** ou use **Sons e vídeos → Tocar na hora**. Mantenha o overlay de **Alertas** aberto no LIVE Studio/OBS. A imagem é reproduzida nesse overlay; a faixa de áudio segue a fonte de áudio configurada (o painel ou o overlay com áudio, não os dois). Filas de áudio e de visual podem ter tempos diferentes quando muitas regras disparam juntas.
-4. Em **Texto-para-fala**, as únicas vozes aceitas são Francisca e Thalita naturais do Microsoft Edge, sem alternativa masculina ou padrão. O mesmo motor lê o chat, as regras, as ações de jogos e a fala manual. Teste pelo botão **Testar**; **Falar na live** envia a frase às fontes com áudio habilitado. A disponibilidade depende do navegador e da conexão.
+4. A narração está pausada. Textos de regras permanecem salvos.
 5. No Railway, mantenha um volume persistente no caminho de `DATA_DIR` (no Docker, `/data`) para preservar os arquivos entre deploys. Os vídeos são guardados separadamente em `DATA_DIR/videos` por chave de overlay; não compartilhe a chave publicamente.
 
 ## V6 — Site sem auxiliar de teclas
@@ -137,10 +137,6 @@ A seção de instalação e vinculação do auxiliar, o download, as rotas de vi
 
 Em **Ações e eventos → Nova regra**, ative **Ativar texto de fala (voz feminina natural)** e escreva a frase. Use os campos dinâmicos como {nome}, {presente} ou {mensagem}. Desativar a fala preserva a frase e não desativa som, vídeo, alerta nem outras ações. A leitura geral em Texto-para-fala também precisa estar ligada. Regras antigas com frase já ficam ativadas; novas regras começam com essa opção desligada.
 
-## V6.4 — Edição leve, sem IA no servidor
+## V6.5 — Sem narração
 
-A V6.4 usa somente as vozes femininas naturais pt-BR **Microsoft Francisca** (preferencial) ou **Microsoft Thalita** (caso Francisca não esteja na lista). A fala usa a API de síntese do próprio Microsoft Edge: não há Python, modelo Kokoro, API paga ou credenciais adicionais. A voz padrão do Windows, vozes masculinas e vozes locais não são usadas. O tom foi fixado no natural.
-
-Abra o painel no Microsoft Edge atualizado para Windows com internet. Em Texto-para-fala, confirme que a voz natural aparece pelo nome e clique em Testar. Ative Áudio nesta aba e capture o áudio do Edge/desktop no OBS ou LIVE Studio, mantendo as fontes de overlay visual sem áudio para não duplicar a fala. Se a voz não estiver disponível nesse navegador, o sistema fica em silêncio, sem fallback masculino. Os componentes de navegador do OBS podem não expor a voz online.
-
-O Dockerfile volta à imagem leve de Node original. Não é necessário alterar variáveis existentes; as credenciais e limites de Google Cloud TTS da V6.2 e as variáveis do Kokoro da V6.3 não são usados nesta versão. Os dados das contas, regras, rankings e pagamentos continuam no volume existente.
+A síntese de voz está desativada no painel e overlays; o servidor também bloqueia eventos de fala e remove textos de fala dos alertas. Os sons, vídeos e textos de regras continuam disponíveis. Não há novo serviço ou credencial de voz. Após publicar, recarregue o painel e os overlays.

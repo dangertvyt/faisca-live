@@ -151,7 +151,8 @@
     <!-- ===================== TEXTO-PARA-FALA ===================== -->
     <section class="tab" id="tab-tts">
       <h2>Texto-para-fala</h2>
-      <div class="grid2">
+      <div class="card"><h3>Em desenvolvimento</h3><p>Seus textos e configurações permanecem salvos. Os sons e alertas continuam funcionando.</p></div>
+      <div class="grid2" style="display:none">
         <div class="card">
           <h3>Leitura do chat</h3>
           <div class="field"><label class="switch"><input type="checkbox" data-bind="tts.enabled"> Ler o chat em voz alta</label></div>
@@ -260,7 +261,7 @@
           <h3>Ajustes</h3>
           <div class="field"><label>Título</label><input type="text" data-bind="wheel.title"></div>
           <div class="field"><label>Tempo girando (s)</label><input type="number" data-bind="wheel.spinSeconds" min="2" max="20"></div>
-          <div class="field"><label class="switch"><input type="checkbox" data-bind="wheel.announce"> Falar o resultado</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="wheel.announce"> Falar o resultado (pausado)</label></div>
           <div class="wpreview" style="margin-top:12px"><iframe data-preview="roleta" title="Prévia da roleta"></iframe></div>
         </div>
       </div>
@@ -424,7 +425,7 @@
               <div class="field"><label>Som</label><select class="sound-select" data-bind="battle.a.winSound" data-bt-sound="a"></select></div>
               <div class="field"><label>Disparar a regra</label><select data-bind="battle.a.ruleId" data-bt-rule="a"></select></div>
             </div>
-            <div class="field"><label>Falar</label><input type="text" data-bind="battle.a.winTts" placeholder="{lado} venceu a batalha!"><div class="hint">Use {lado} para o nome do lado e {nome} para quem mandou o último presente.</div></div>
+            <div class="field"><label>Texto de fala (pausado)</label><input type="text" data-bind="battle.a.winTts" placeholder="{lado} venceu a batalha!"><div class="hint">Use {lado} para o nome do lado e {nome} para quem mandou o último presente.</div></div>
           </div>
           <div class="card bt-cfg" data-side="b">
             <h3>Lado B</h3>
@@ -441,7 +442,7 @@
               <div class="field"><label>Som</label><select class="sound-select" data-bind="battle.b.winSound" data-bt-sound="b"></select></div>
               <div class="field"><label>Disparar a regra</label><select data-bind="battle.b.ruleId" data-bt-rule="b"></select></div>
             </div>
-            <div class="field"><label>Falar</label><input type="text" data-bind="battle.b.winTts" placeholder="{lado} venceu a batalha!"><div class="hint">Use {lado} para o nome do lado e {nome} para quem mandou o último presente.</div></div>
+            <div class="field"><label>Texto de fala (pausado)</label><input type="text" data-bind="battle.b.winTts" placeholder="{lado} venceu a batalha!"><div class="hint">Use {lado} para o nome do lado e {nome} para quem mandou o último presente.</div></div>
           </div>
         </div>
       </div>
@@ -738,7 +739,7 @@
       <div class="field"><label>Animação</label><select id="r-anim"><option value="pop">Pular</option><option value="slide">Deslizar</option><option value="zoom">Zoom</option><option value="shake">Tremer</option><option value="fade">Aparecer</option></select></div>
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg2)">
-      <label class="switch"><input type="checkbox" id="r-tts-enabled" aria-controls="r-tts"> Ativar texto de fala (voz feminina natural)</label>
+      <label class="switch"><input type="checkbox" id="r-tts-enabled" aria-controls="r-tts"> Salvar texto de fala (narração pausada)</label>
       <div class="hint" id="r-tts-status" role="status"></div>
       <div class="field" style="margin-top:12px;margin-bottom:0">
         <label for="r-tts">Texto para falar na live</label>
@@ -767,7 +768,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
-<script src="/js/audio.js?v=6.4"></script>
-<script src="/js/painel.js?v=6.4"></script>
+<script src="/js/audio.js?v=6.5"></script>
+<script src="/js/painel.js?v=6.5"></script>
 </body>
 </html>

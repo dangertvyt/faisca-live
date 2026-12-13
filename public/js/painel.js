@@ -246,42 +246,9 @@ function manualMediaAlert() {
 }
 
 // ---------- Vozes ----------
-function renderVoices() {
-  const voice = FaiscaAudio.voices()[0];
-  $('#voice-select').options[0].textContent = voice ? voice.name : 'Francisca · Microsoft Edge';
-  $('#google-voice-status').textContent = voice
-    ? 'Voz feminina natural disponível: ' + voice.name + '.'
-    : 'Voz feminina natural indisponível. Abra o Faísca Live no Microsoft Edge para Windows, com internet. Nenhuma voz masculina ou padrão será usada.';
-  $('#tts-live-route').textContent = audioHere.checked
-    ? 'Saída: áudio do painel. Verifique se o OBS/LIVE Studio está capturando o som.'
-    : 'Áudio do painel desligado. A fala será enviada às fontes de overlay com áudio; para falar, a fonte também precisa disponibilizar uma voz natural feminina. Recomendamos o painel aberto no Edge.';
-}
-if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', renderVoices);
-function testVoice() {
-  if (!FaiscaAudio.voices().length) { renderVoices(); toast('Abra o Faísca Live no Microsoft Edge para usar a voz feminina natural.'); return; }
-  const text = $('#tts-test').value.trim();
-  if (!text) { toast('Digite um texto para testar.'); return; }
-  FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts);
-  FaiscaAudio.say(text, result => {
-    toast(result === 'ok' ? 'Teste de voz concluído.' : 'Não foi possível reproduzir a voz natural. Verifique o Edge, internet e áudio.');
-  });
-}
-
-async function speakLive() {
-  const text = $('#tts-test').value.trim();
-  if (!text) { toast('Digite o texto que deseja falar na live.'); return; }
-  if (!cfg) return;
-  if (audioHere.checked && !FaiscaAudio.voices().length) {
-    renderVoices(); toast('Voz natural indisponível. Abra no Microsoft Edge.'); return;
-  }
-  if (audioHere.checked) FaiscaAudio.unlock();
-  const b = $('#speak-live');
-  b.disabled = true;
-  try {
-    await api('/api/speak', {text});
-    toast(audioHere.checked ? 'Fala enviada à fila de áudio da live.' : 'Fala enviada aos overlays com áudio.');
-  } catch {} finally { b.disabled = false; }
-}
+function renderVoices() {}
+function testVoice() { toast('Narração temporariamente desativada.'); }
+function speakLive() { toast('Narração temporariamente desativada.'); }
 
 // ---------- Regras ----------
 const TRIGGER_LABEL = {
@@ -300,9 +267,7 @@ function ruleSpeechChanged() {
   R('tts').disabled = !enabled;
   R('tts-status').textContent = !enabled
     ? 'Desativado nesta regra. O texto escrito permanece salvo.'
-    : cfg?.tts?.readEvents === false
-      ? 'Ativado nesta regra, mas a leitura geral de eventos está desligada em Texto-para-fala.'
-      : 'Ativado. A voz feminina natural lerá o texto quando esta regra disparar.';
+    : 'Texto salvo para uma futura integração. A narração está pausada.';
 }
 function renderRules() {
   $('#rules').innerHTML = cfg.rules.map(r => {
@@ -310,7 +275,7 @@ function renderRules() {
     if (r.sound?.src) chips.push('🔊 ' + soundName(r.sound.src));
     if (r.video?.file) chips.push('🎬 ' + r.video.file);
     if (r.overlay?.show) chips.push('🖼 alerta');
-    if (ruleSpeechEnabled(r)) chips.push(cfg.tts.readEvents ? '🗣 Fala natural' : '🗣 Fala pausada');
+    if (ruleSpeechEnabled(r)) chips.push('🗣 Fala pausada');
     if (r.wheel) chips.push('🎡 roleta');
     if (Number(r.timerAdd)) chips.push(`⏱ ${r.timerAdd > 0 ? '+' : ''}${r.timerAdd}s`);
     if (r.obsScene || r.obsSource) chips.push('🎬 OBS');

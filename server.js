@@ -558,7 +558,15 @@ class Channel {
 
   overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return { ...rest, rules: (rest.rules || []).map(({ keyAction, ...rule }) => rule) }; }
 
-  emit(ev, data) { io.to(this.room).emit(ev, data); }
+  // Pausa global: inclusive overlays antigos não recebem texto para narrar.
+  emit(ev, data) {
+    if (ev === 'speak') return;
+    if (ev === 'alert' && data?.tts) {
+      data = { ...data, tts: '' };
+      if (!data.show && !data.sound && !data.video) return;
+    }
+    io.to(this.room).emit(ev, data);
+  }
   emitAdmin(ev, data) { io.to(this.adminRoom).emit(ev, data); }
 
   save() {
@@ -1284,10 +1292,7 @@ app.post('/api/stats/reset', auth, (req, res) => { const ch = req.ch; ch.stats =
 app.post('/api/timer/:action', auth, (req, res) => { req.ch.timerAction(req.params.action, Number(req.body?.seconds) || 0); res.json(req.ch.timerState()); });
 app.post('/api/wheel/spin', auth, (req, res) => { req.ch.spinWheel(null); res.json({ ok: true }); });
 app.post('/api/speak', auth, (req, res) => {
-  const text = String(req.body?.text || '').trim().slice(0, 300);
-  if (!text) return res.status(400).json({ error: 'Digite o texto para falar na live.' });
-  req.ch.emit('speak', { text, source: 'manual' });
-  res.json({ ok: true });
+  res.status(503).json({ error: 'Narração temporariamente desativada.' });
 });
 app.post('/api/alert', auth, (req, res) => {
   const b = req.body || {};
