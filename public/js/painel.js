@@ -59,7 +59,7 @@ function showTab(id) {
   $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + id));
   store.set('faisca_tab', id);
   if (id === 'pontos') loadPoints();
-  if (id === 'config') refreshKeyBridge();
+  if (id === 'tts') renderVoices();
   refreshPreviews();
   window.scrollTo(0, 0);
 }
@@ -156,7 +156,7 @@ function sim(type, extra = {}) { FaiscaAudio.unlock(); api('/api/simulate', { ty
 // ---------- Áudio ----------
 const audioHere = $('#audio-here');
 audioHere.checked = store.get('faisca_audio_here', true);
-audioHere.addEventListener('change', () => { store.set('faisca_audio_here', audioHere.checked); if (audioHere.checked) unlockAudio(); checkAudioBanner(); });
+audioHere.addEventListener('change', () => { store.set('faisca_audio_here', audioHere.checked); if (audioHere.checked) unlockAudio(); else FaiscaAudio.clear(); checkAudioBanner(); renderVoices(); });
 const masterVol = $('#master-volume');
 masterVol.value = store.get('faisca_master', 0.8);
 FaiscaAudio.setMaster(masterVol.value);
@@ -248,15 +248,38 @@ function manualMediaAlert() {
 // ---------- Vozes ----------
 function renderVoices() {
   const available = FaiscaAudio.voices().length > 0;
-  $('#voice-select').innerHTML = '<option>Google português do Brasil</option>';
   $('#google-voice-status').textContent = available
     ? 'Voz do Google disponível neste navegador.'
-    : 'Voz do Google indisponível neste navegador. Abra o painel no Google Chrome e ative o áudio aqui. Nenhuma outra voz será usada.';
+    : 'Voz do Google indisponível nesta aba. Abra o painel no Chrome e aguarde o carregamento da voz. Nenhuma outra voz será usada.';
+  $('#tts-live-route').textContent = audioHere.checked
+    ? 'Saída: áudio do painel. Verifique se o OBS/LIVE Studio está capturando o som.'
+    : 'Áudio do painel desligado. A fala será enviada às fontes de overlay com áudio; elas também precisam ter a voz do Google.';
 }
 if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', renderVoices);
 function testVoice() {
   if (!FaiscaAudio.voices().length) { renderVoices(); toast('Voz do Google indisponível neste navegador.'); return; }
-  FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts); FaiscaAudio.say($('#tts-test').value);
+  const text = $('#tts-test').value.trim();
+  if (!text) { toast('Digite um texto para testar.'); return; }
+  FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts);
+  FaiscaAudio.say(text, result => {
+    toast(result === 'ok' ? 'Teste de voz concluído.' : 'Não foi possível reproduzir a voz do Google. Verifique o Chrome e o áudio.');
+  });
+}
+
+async function speakLive() {
+  const text = $('#tts-test').value.trim();
+  if (!text) { toast('Digite o texto que deseja falar na live.'); return; }
+  if (!cfg) return;
+  if (audioHere.checked && !FaiscaAudio.voices().length) {
+    renderVoices(); toast('Voz Google indisponível no painel. Verifique o Chrome.'); return;
+  }
+  if (audioHere.checked) FaiscaAudio.unlock();
+  const b = $('#speak-live');
+  b.disabled = true;
+  try {
+    await api('/api/speak', {text});
+    toast(audioHere.checked ? 'Fala enviada à fila de áudio da live.' : 'Fala enviada aos overlays com áudio.');
+  } catch {} finally { b.disabled = false; }
 }
 
 // ---------- Regras ----------
@@ -268,18 +291,29 @@ const TRIGGER_LABEL = {
 };
 const TRIGGER_ICON = { gift: '🎁', follow: '❤️', share: '🔁', likes: '👍', command: '⌨️', keyword: '🔎', chat: '💬', subscribe: '⭐', join: '👋' };
 function soundName(src) { if (!src) return ''; if (src.startsWith('preset:')) return FaiscaAudio.PRESETS[src.slice(7)]?.[0] || src; return src.replace(/^file:/, ''); }
+function ruleSpeechEnabled(r) {
+  return typeof r.ttsEnabled === 'boolean' ? r.ttsEnabled : Boolean(String(r.tts || '').trim());
+}
+function ruleSpeechChanged() {
+  const enabled = R('tts-enabled').checked;
+  R('tts').disabled = !enabled;
+  R('tts-status').textContent = !enabled
+    ? 'Desativado nesta regra. O texto escrito permanece salvo.'
+    : cfg?.tts?.readEvents === false
+      ? 'Ativado nesta regra, mas a leitura geral de eventos está desligada em Texto-para-fala.'
+      : 'Ativado. A voz do Google lerá o texto quando esta regra disparar.';
+}
 function renderRules() {
   $('#rules').innerHTML = cfg.rules.map(r => {
     const chips = [];
     if (r.sound?.src) chips.push('🔊 ' + soundName(r.sound.src));
     if (r.video?.file) chips.push('🎬 ' + r.video.file);
     if (r.overlay?.show) chips.push('🖼 alerta');
-    if (r.tts) chips.push('🗣 fala');
+    if (ruleSpeechEnabled(r)) chips.push(cfg.tts.readEvents ? '🗣 Fala Google' : '🗣 Fala pausada');
     if (r.wheel) chips.push('🎡 roleta');
     if (Number(r.timerAdd)) chips.push(`⏱ ${r.timerAdd > 0 ? '+' : ''}${r.timerAdd}s`);
     if (r.obsScene || r.obsSource) chips.push('🎬 OBS');
     if (r.webhook) chips.push('🔗 webhook');
-    if (r.keyAction?.enabled) chips.push('Tecla ' + r.keyAction.key + ' · ' + r.keyAction.holdMs + ' ms' + (r.keyAction.repeat > 1 ? ' ×' + r.keyAction.repeat : ''));
     if (r.cooldown) chips.push(`⏳ ${r.cooldown}s`);
     return `<div class="rule ${r.enabled ? '' : 'off'}">
       <div class="ico" style="background:${esc(r.overlay?.color || '#262033')}22">${TRIGGER_ICON[r.trigger.type] || '⚡'}</div>
@@ -313,7 +347,7 @@ function editRule(id) {
   editingId = id || null;
   const r = id ? cfg.rules.find(x => x.id === id) : {
     name: 'Nova regra', enabled: true, trigger: { type: 'gift', giftName: '', minDiamonds: 1 }, sound: { src: 'preset:ding', volume: 1 },
-    overlay: { show: true, text: '{nome} enviou {presente}!', image: 'both', duration: 5, color: '#ff7a59', animation: 'pop' }, tts: '', cooldown: 0
+    overlay: { show: true, text: '{nome} enviou {presente}!', image: 'both', duration: 5, color: '#ff7a59', animation: 'pop' }, tts: '', ttsEnabled: false, cooldown: 0
   };
   $('#rule-title').textContent = id ? 'Editar regra' : 'Nova regra';
   R('name').value = r.name; R('enabled').checked = r.enabled !== false;
@@ -334,18 +368,15 @@ function editRule(id) {
   R('image').value = ['both', 'gift', 'avatar', 'none'].includes(img) ? img : 'custom';
   R('image-url').value = ['both', 'gift', 'avatar', 'none'].includes(img) ? '' : img;
   R('duration').value = o.duration || 5; R('color').value = o.color || '#ff7a59'; R('anim').value = o.animation || 'pop';
-  R('tts').value = r.tts || ''; R('wheel').checked = !!r.wheel; R('timer').value = r.timerAdd || 0;
+  R('tts').value = r.tts || ''; R('tts-enabled').checked = ruleSpeechEnabled(r); ruleSpeechChanged();
+  R('wheel').checked = !!r.wheel; R('timer').value = r.timerAdd || 0;
   R('obsscene').value = r.obsScene || ''; R('obssource').value = r.obsSource || ''; R('webhook').value = r.webhook || '';
-  const key = r.keyAction || {};
-  R('key-enabled').checked = key.enabled === true;
-  R('key-code').value = KEY_CHOICES.some(([v])=>v===key.key) ? key.key : 'Z';
-  R('key-hold').value = key.holdMs ?? 120; R('key-repeat').value = key.repeat ?? 1; R('key-gap').value = key.gapMs ?? 150;
-  keyFieldsChanged(); refreshKeyBridge();
   R('delete').hidden = !id;
   $('#gift-list').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${coinText(g.diamonds)}</option>`).join('');
   ruleTypeChanged(); imageChanged();
   $('#rule-modal').classList.add('open');
 }
+R('tts-enabled').addEventListener('change', ruleSpeechChanged);
 R('gift').addEventListener('input', () => { R('gift-img').innerHTML = gthumb(R('gift').value); });
 function ruleTypeChanged() { const t = R('type').value; $$('[data-for]').forEach(el => el.hidden = el.dataset.for !== t); }
 function imageChanged() { R('image-url-wrap').hidden = R('image').value !== 'custom'; }
@@ -356,18 +387,15 @@ function saveRule(test) {
   const existing = editingId ? cfg.rules.find(x => x.id === editingId) : null;
   const r = existing || { id: rid() };
   const type = R('type').value;
-  const enabledKey = R('key-enabled').checked;
-  const action = enabledKey ? { enabled:true, key:R('key-code').value, holdMs:Math.round(Number(R('key-hold').value)), repeat:Math.round(Number(R('key-repeat').value)), gapMs:Math.round(Number(R('key-gap').value)) } : null;
-  if (action && (!KEY_CHOICES.some(([v])=>v===action.key) || !(action.holdMs>=40&&action.holdMs<=2000) || !(action.repeat>=1&&action.repeat<=4) || !(action.gapMs>=80&&action.gapMs<=750))) { toast('Confira os limites da ação Simular teclas.'); return; }
+  if (R('tts-enabled').checked && !R('tts').value.trim()) { toast('Escreva o texto de fala ou desative a voz desta regra.'); R('tts').focus(); return; }
   Object.assign(r, {
-    keyAction: action,
     video: R('video').value ? {file:R('video').value, volume:Number(R('video-volume').value), maxSeconds:Math.max(1,Math.min(60,Math.round(Number(R('video-max').value)||60)))} : null,
     name: R('name').value.trim() || 'Regra', enabled: R('enabled').checked,
     trigger: { type, giftName: R('gift').value.trim(), minDiamonds: Number(R('mindiamonds').value) || 0, likesEvery: Number(R('likes').value) || 100, command: R('command').value.trim(), keyword: R('keyword').value.trim() },
     cooldown: Number(R('cooldown').value) || 0, minPoints: Number(R('minpoints').value) || 0, stop: R('stop').checked,
     sound: { src: R('sound').value, volume: Number(R('volume').value) },
     overlay: { show: R('show').checked, text: R('text').value, image: R('image').value === 'custom' ? R('image-url').value.trim() : R('image').value, duration: Number(R('duration').value) || 5, color: R('color').value, animation: R('anim').value },
-    tts: R('tts').value, wheel: R('wheel').checked, timerAdd: Number(R('timer').value) || 0,
+    tts: R('tts').value, ttsEnabled: R('tts-enabled').checked, wheel: R('wheel').checked, timerAdd: Number(R('timer').value) || 0,
     obsScene: R('obsscene').value.trim(), obsSource: R('obssource').value.trim(), webhook: R('webhook').value.trim()
   });
   if (!existing) cfg.rules.push(r);
@@ -375,53 +403,10 @@ function saveRule(test) {
   clearTimeout(saveTimer);
   api('/api/config', cfg).then(() => { toast('Regra salva ✓'); if (test) requestRuleTest(r.id); });
 }
-// ---------- Faísca Teclas ----------
-const KEY_CHOICES = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...'0123456789', ...Array.from({length:12},(_,i)=>'F'+(i+1))].map(v=>[v,v]).concat([
-  ['SPACE','Espaço'],['ENTER','Enter'],['ESC','Esc'],['TAB','Tab'],['UP','Seta ↑'],['DOWN','Seta ↓'],['LEFT','Seta ←'],['RIGHT','Seta →'],['SHIFT','Shift'],['CTRL','Ctrl'],['BACKSPACE','Backspace']
-]);
-R('key-code').innerHTML = KEY_CHOICES.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
-function keyFieldsChanged() { R('key-fields').hidden = !R('key-enabled').checked; }
-R('key-enabled').addEventListener('change',keyFieldsChanged);
-let keyBridgeBusy=false, keyTestTimer=null;
 function requestRuleTest(id) {
   FaiscaAudio.unlock();
-  const r=cfg?.rules.find(x=>x.id===id);
-  if (!r?.keyAction?.enabled) { api('/api/rule/test',{id}).catch(()=>{}); return; }
-  if (keyTestTimer) { toast('Já existe um teste de tecla aguardando.'); return; }
-  toast('Teste em 4 segundos. Volte para a janela do jogo!');
-  keyTestTimer=setTimeout(()=>{ keyTestTimer=null; api('/api/rule/test',{id}).catch(()=>{}); },4000);
+  api('/api/rule/test', {id}).catch(() => {});
 }
-function showKeyBridgeStatus(b) {
-  if (!b) return;
-  const status=b.online?'Auxiliar conectado':b.paired?'Aguardando auxiliar':'Não vinculado';
-  for(const el of [$('#key-bridge-status'), R('key-status')]) {
-    if(!el) continue; el.textContent=status; el.className='pill '+(b.online?'ok':b.paired?'warn':'bad');
-  }
-  $('#key-bridge-revoke').disabled=!b.paired;
-  const statuses={sent:'Tecla enviada ao Windows',inactive:'Ignorado: jogo não estava em primeiro plano',blocked:'Ignorado: tecla ou modificador em uso',error:'O Windows recusou a simulação',stopped:'Comando interrompido'};
-  $('#key-bridge-result').textContent=b.lastResult? (statuses[b.lastResult.status]||'')+' · '+new Date(b.lastResult.at).toLocaleTimeString('pt-BR'):'';
-}
-async function refreshKeyBridge() {
-  if(keyBridgeBusy||!TOKEN) return;
-  keyBridgeBusy=true;
-  try { showKeyBridgeStatus(await api('/api/teclas/status')); } catch {} finally { keyBridgeBusy=false; }
-}
-$('#key-bridge-url').value=location.origin;
-$('#key-bridge-copy').addEventListener('click', async()=>{
-  const input=$('#key-bridge-token'); if(!input.value) return;
-  try { await navigator.clipboard.writeText(input.value); toast('Código copiado ✓'); }
-  catch { const previous=input.type; input.type='text'; input.select(); const ok=document.execCommand('copy'); input.type=previous; toast(ok?'Código copiado ✓':'Não foi possível copiar. Gere outro código se necessário.'); }
-});
-$('#key-bridge-pair').addEventListener('click',async()=>{
-  if(!confirm('Gerar um código privado para o auxiliar? O código anterior deixará de funcionar.')) return;
-  const b=$('#key-bridge-pair'); b.disabled=true;
-  try { const r=await api('/api/teclas/vincular',{}); $('#key-bridge-token').value=r.token; $('#key-bridge-token-wrap').hidden=false; showKeyBridgeStatus(r.status); toast('Código gerado. Copie para o auxiliar.'); } catch {} finally { b.disabled=false; }
-});
-$('#key-bridge-revoke').addEventListener('click',async()=>{
-  if(!confirm('Desvincular o auxiliar e cancelar os comandos pendentes?')) return;
-  try { await api('/api/teclas/revogar',{}); $('#key-bridge-token').value=''; $('#key-bridge-token-wrap').hidden=true; showKeyBridgeStatus({paired:false,online:false}); toast('Auxiliar desvinculado.'); } catch {}
-});
-setInterval(()=>{if($('#tab-config').classList.contains('active')||$('#rule-modal').classList.contains('open')) refreshKeyBridge();},5000);
 
 function deleteRule() {
   if (!editingId || !confirm('Apagar esta regra?')) return;

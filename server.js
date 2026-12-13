@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEulerRoute } from 'tiktok-live-connector';
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
-import { KeyboardBridge, normalizeKeyAction, keyHash, newBridgeToken, validBridgeToken } from './keyboard.js';
 import { GOOGLE_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
@@ -58,7 +57,7 @@ const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').
 // ---------------------------------------------------------------------------
 function defaultConfig() {
   return {
-    v: 5,
+    v: 6,
     visual: { theme: 'cinema', motion: 'normal' },
     username: '',
     signApiKey: '',
@@ -111,12 +110,16 @@ function defaultConfig() {
   };
 }
 
+// Regras antigas com texto ficam ativadas, as sem texto ficam desligadas.
+function ruleSpeechEnabled(r) {
+  return typeof r.ttsEnabled === 'boolean' ? r.ttsEnabled : Boolean(String(r.tts || '').trim());
+}
 function rule(name, trigger, sound, overlay = {}, tts = '') {
   return {
     id: uid(), enabled: true, name, trigger,
     sound: { src: sound, volume: 1 }, video: null,
     overlay: { show: true, text: '', image: 'avatar', duration: 5, color: '#ff4d6d', animation: 'pop', ...overlay },
-    tts, obsScene: '', obsSource: '', webhook: '', keyAction: null, timerAdd: 0, wheel: false, cooldown: 0, minPoints: 0, stop: false
+    tts, ttsEnabled: Boolean(tts.trim()), obsScene: '', obsSource: '', webhook: '', keyAction: null, timerAdd: 0, wheel: false, cooldown: 0, minPoints: 0, stop: false
   };
 }
 
@@ -137,7 +140,7 @@ function saveJson(file, obj) { const tmp = file + '.' + process.pid + '.tmp'; fs
 // Contas
 // ---------------------------------------------------------------------------
 // Índice em memória: login -> id, token -> id, overlayKey -> id
-const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map(), byAffiliate: new Map(), byKeyBridge: new Map() };
+const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map(), byAffiliate: new Map() };
 for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   const acc = loadJson(path.join(CHANNELS_DIR, f), null);
   if (!acc?.id) continue;
@@ -146,7 +149,6 @@ for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   index.byOverlay.set(acc.overlayKey, acc.id);
   if (acc.google?.sub) index.byGoogle.set(acc.google.sub, acc.id);
   if (acc.affiliate?.code) index.byAffiliate.set(acc.affiliate.code, acc.id);
-  if (typeof acc.keyBridgeHash === 'string' && /^[a-f0-9]{64}$/.test(acc.keyBridgeHash)) index.byKeyBridge.set(acc.keyBridgeHash, acc.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -368,6 +370,12 @@ class Channel {
       delete acc.fest;
       this.config.v = 5;
     }
+    // V6: o auxiliar Windows foi aposentado. A configuração histórica
+    // das ações de teclas é preservada, mas não pode executar no site.
+    const migratedV6 = acc.config?.v !== 6 || !!acc.keyBridgeHash || this.config.rules.some(r => typeof r.ttsEnabled !== 'boolean');
+    for (const r of this.config.rules) r.ttsEnabled = ruleSpeechEnabled(r);
+    this.config.v = 6;
+    delete acc.keyBridgeHash;
     this.points = acc.points || {};
     // Rankings salvos: quem mais curtiu e quem mais mandou moedas (em presentes)
     this.ranks = acc.ranks && typeof acc.ranks === 'object' ? acc.ranks : {};
@@ -376,7 +384,6 @@ class Channel {
     this.battle = Object.assign({ a: 0, b: 0, winsA: 0, winsB: 0, round: 1, winner: null, endedAt: 0, imgA: '', imgB: '' }, acc.battle || {});
     this.battleTimer = null;
     this.arena = new Arena(this, acc.arena || {});
-    this.keyBridge = new KeyboardBridge();
     this.room = 'c:' + acc.id;
     this.adminRoom = 'a:' + acc.id;
     this.connection = null;
@@ -391,7 +398,7 @@ class Channel {
     this.ttsCooldowns = new Map();
     this.timer = { running: false, endsAt: 0, remaining: this.config.timer.startMinutes * 60000 };
     this.wheelQueue = []; this.wheelBusyUntil = 0;
-    this.dirty = false;
+    this.dirty = migratedV6;
     this.lastActivity = Date.now();
     this.soundsDir = path.join(SOUNDS_ROOT, acc.overlayKey);
     this.videosDir = path.join(VIDEOS_ROOT, acc.overlayKey);
@@ -860,16 +867,12 @@ class Channel {
       duration: Number(o.duration) || 5, color: o.color || '#ff4d6d', animation: o.animation || 'pop',
       sound: r.sound?.src ? { src: r.sound.src, volume: Number(r.sound.volume ?? 1) } : null,
       video: r.video ? normalizeVideoAction(r.video, this.listVideos()) : null,
-      tts: this.config.tts.readEvents ? noEmoji(this.fill(r.tts, ev)) : ''
+      tts: this.config.tts.readEvents && ruleSpeechEnabled(r) ? noEmoji(this.fill(r.tts, ev)) : ''
     };
     if (alert.show || alert.sound || alert.tts || alert.video) this.emit('alert', alert);
     this.addLog('regra', `"${r.name}" disparada por ${ev.user?.nickname || 'alguém'}`);
     // Ações no OBS rodam no navegador do streamer (o painel fala com o OBS do PC dele)
     if (r.obsScene || r.obsSource) this.emitAdmin('obsAction', { scene: r.obsScene, source: r.obsSource, seconds: Number(o.duration) || 5 });
-    if (r.keyAction?.enabled === true) {
-      const result = this.keyBridge.enqueue(r.keyAction);
-      this.addLog('regra', result.ok ? 'Comando de tecla ' + r.keyAction.key + ' reservado para o auxiliar.' : 'Tecla não enviada: ' + (result.reason === 'offline' ? 'auxiliar desconectado' : result.reason === 'busy' ? 'fila ocupada' : 'tecla inválida') + '.');
-    }
     if (r.webhook) callWebhook(this, r.webhook, r, ev);
     if (Number(r.timerAdd)) this.timerAdd(Number(r.timerAdd), `regra ${r.name}`);
     if (r.wheel) this.spinWheel(ev.user);
@@ -989,7 +992,7 @@ setInterval(() => {
     if (listeners) ch.lastActivity = Date.now();
     if (!listeners && Date.now() - ch.lastActivity > IDLE_DISCONNECT_MIN * 60000) {
       if (ch.wantConnected) ch.disconnectLive('Desconectado por inatividade (nenhum painel ou overlay aberto).');
-      if (!ch.wantConnected && !ch.timer.running && ['idle', 'waiting'].includes(ch.arena.phase)) { ch.arena.stop(); ch.keyBridge.reset(); if (ch.dirty) ch.save(); channels.delete(ch.id); }
+      if (!ch.wantConnected && !ch.timer.running && ['idle', 'waiting'].includes(ch.arena.phase)) { ch.arena.stop(); if (ch.dirty) ch.save(); channels.delete(ch.id); }
     }
   }
 }, 5000);
@@ -1194,51 +1197,6 @@ function auth(req, res, next) {
   next();
 }
 
-// Faísca Teclas — credencial de escopo exclusivo para receber ações de teclado.
-function revokeKeyboard(ch) {
-  if (ch.acc.keyBridgeHash) index.byKeyBridge.delete(ch.acc.keyBridgeHash);
-  delete ch.acc.keyBridgeHash;
-  ch.keyBridge.reset();
-}
-function keyboardAuth(req, res, next) {
-  const token = req.get('x-faisca-key') || '';
-  if (!validBridgeToken(token)) return res.status(401).json({error:'Código inválido.'});
-  const hash = keyHash(token), id = index.byKeyBridge.get(hash), ch = id && getChannel(id);
-  if (!ch || ch.acc.keyBridgeHash !== hash) return res.status(401).json({error:'Código revogado. Gere outro no painel.'});
-  req.ch = ch; ch.lastActivity = Date.now();
-  res.set('Cache-Control','no-store');
-  next();
-}
-app.get('/api/teclas/status', auth, (req,res)=>{
-  res.set('Cache-Control','no-store').json(req.ch.keyBridge.status(req.ch.acc.keyBridgeHash));
-});
-app.post('/api/teclas/vincular', auth, (req,res)=>{
-  const ch = req.ch;
-  revokeKeyboard(ch);
-  const token = newBridgeToken(), hash = keyHash(token);
-  ch.acc.keyBridgeHash = hash; index.byKeyBridge.set(hash,ch.id); ch.save();
-  res.set('Cache-Control','no-store').json({token,status:ch.keyBridge.status(true)});
-});
-app.post('/api/teclas/revogar', auth, (req,res)=>{
-  revokeKeyboard(req.ch); req.ch.save(); res.json({ok:true});
-});
-app.post('/api/teclas/receber', keyboardAuth, (req,res)=>{
-  const cancel = req.ch.keyBridge.poll((command,reason)=>{
-    if (res.destroyed || res.writableEnded) return;
-    if (reason === 'revoked') return res.status(401).json({error:'Código revogado.'});
-    if (reason === 'superseded') return res.status(409).json({error:'Outro auxiliar conectado.'});
-    res.json({command:command || null});
-  });
-  res.on('close',cancel);
-});
-app.post('/api/teclas/desconectar', keyboardAuth, (req,res)=>{
-  req.ch.keyBridge.reset('disconnected'); res.json({ok:true});
-});
-app.post('/api/teclas/resultado', keyboardAuth, (req,res)=>{
-  if(!req.ch.keyBridge.result(req.body?.id,req.body?.status)) return res.status(400).json({error:'Resultado inválido.'});
-  res.json({ok:true});
-});
-
 app.post('/api/logout', auth, (req, res) => {
   req.ch.acc.tokens = req.ch.acc.tokens.filter(t => t !== req.token);
   index.byToken.delete(req.token); req.ch.save();
@@ -1249,7 +1207,6 @@ app.post('/api/password', auth, (req, res) => {
   if (req.ch.acc.hash && !checkPassword(String(current || ''), req.ch.acc)) return res.status(403).json({ error: 'Senha atual incorreta.' });
   if (String(next || '').length < 6) return res.status(400).json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' });
   Object.assign(req.ch.acc, hashPassword(String(next)));
-  revokeKeyboard(req.ch);
   for (const t of req.ch.acc.tokens) if (t !== req.token) index.byToken.delete(t);
   req.ch.acc.tokens = [req.token];
   req.ch.save();
@@ -1294,14 +1251,19 @@ app.post('/api/config', auth, (req, res) => {
   const body = JSON.stringify(req.body || {});
   if (body.length > 300000) return res.status(413).json({ error: 'Configuração grande demais.' });
   const next = deepMerge(defaultConfig(), req.body || {});
+  next.v = 6;
   next.tts.voice = GOOGLE_VOICE;
   next.rules = (next.rules || []).slice(0, 100);
   const videos = ch.listVideos();
   for (const r of next.rules) {
     if (!r || typeof r !== 'object') return res.status(400).json({error:'Regra inválida.'});
-    const action = normalizeKeyAction(r.keyAction);
-    if (r.keyAction?.enabled === true && !action) return res.status(400).json({error:'Escolha uma tecla válida para simular.'});
-    r.keyAction = action;
+    // Mantenha ações antigas inativas para uma eventual migração desktop.
+    const previous = ch.config.rules.find(old => old.id === r.id);
+    r.keyAction = previous?.keyAction || null;
+    // Preserve o estado explícito e nunca apague a frase ao desativar.
+    r.tts = typeof r.tts === 'string' ? r.tts : '';
+    r.ttsEnabled = ruleSpeechEnabled(r);
+    if (r.ttsEnabled && !r.tts.trim()) return res.status(400).json({error:'Escreva o texto de fala ou desative a voz da regra.'});
     r.video = normalizeVideoAction(r.video, videos);
   }
   ch.config = next;
@@ -1319,7 +1281,12 @@ app.post('/api/rule/test', auth, (req, res) => res.json({ ok: req.ch.testRule(re
 app.post('/api/stats/reset', auth, (req, res) => { const ch = req.ch; ch.stats = ch.emptyStats(); ch.likeCounters.clear(); ch.emit('stats', ch.publicStats()); res.json({ ok: true }); });
 app.post('/api/timer/:action', auth, (req, res) => { req.ch.timerAction(req.params.action, Number(req.body?.seconds) || 0); res.json(req.ch.timerState()); });
 app.post('/api/wheel/spin', auth, (req, res) => { req.ch.spinWheel(null); res.json({ ok: true }); });
-app.post('/api/speak', auth, (req, res) => { req.ch.emit('speak', { text: String(req.body?.text || '').slice(0, 300), source: 'manual' }); res.json({ ok: true }); });
+app.post('/api/speak', auth, (req, res) => {
+  const text = String(req.body?.text || '').trim().slice(0, 300);
+  if (!text) return res.status(400).json({ error: 'Digite o texto para falar na live.' });
+  req.ch.emit('speak', { text, source: 'manual' });
+  res.json({ ok: true });
+});
 app.post('/api/alert', auth, (req, res) => {
   const b = req.body || {};
   const video = normalizeVideoAction(b.video, req.ch.listVideos());
@@ -1694,7 +1661,6 @@ app.post('/api/account/delete', auth, async (req, res) => {
   if (ch.acc.hash ? !checkPassword(typed, ch.acc) : typed.trim().toLowerCase() !== ch.acc.login) return res.status(403).json({ error: ch.acc.hash ? 'Senha incorreta.' : 'Digite o seu usuário pra confirmar.' });
   await ch.disconnectLive('Conta excluída.');
   ch.arena.stop(); clearTimeout(ch.battleTimer);
-  revokeKeyboard(ch);
   index.byLogin.delete(ch.acc.login);
   index.byOverlay.delete(ch.acc.overlayKey);
   if (ch.acc.google?.sub) index.byGoogle.delete(ch.acc.google.sub);

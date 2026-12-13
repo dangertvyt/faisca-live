@@ -104,7 +104,7 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 
 1. Cria a conta, coloca o @ e clica em **Conectar**.
 2. Em **Overlays**, copia os links e adiciona no **TikTok LIVE Studio** (Adicionar fonte → Link) ou no **OBS** (Fonte → Navegador, 1280×720).
-3. Deixa a aba do painel aberta com **Áudio nesta aba** ligado (é ela que toca os sons e a voz), ou usa o overlay **Só áudio** dentro do LIVE Studio/OBS.
+3. Deixa a aba do painel aberta com **Áudio nesta aba** ligado (é ela que toca os sons e a voz), Capture o som do Chrome ou do desktop no OBS/LIVE Studio. O overlay **Só áudio** é uma alternativa somente quando a voz Google português do Brasil estiver disponível na fonte; não use duas fontes de áudio simultaneamente.
 
 ## Avisos
 
@@ -121,29 +121,18 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 - Overlays e prévias continuam usando a camada transparente do navegador. Desative o fundo da Arena para retirar o estádio e manter o ringue.
 - As artes originais WebP em `public/img/arena/` foram geradas para este projeto e são carregadas localmente, sem CDN ou biblioteca gráfica nova. São sprites 2D renderizados, não modelos 3D animados em tempo real.
 
-## Simular teclas (Faísca Teclas)
-
-Na aba **Ações e eventos → Nova regra → Fazer**, ligue **Simular teclas**,
-escolha uma tecla, o tempo pressionado (40 a 2.000 ms), as repetições (1 a 4)
-e o intervalo. Funciona com os gatilhos já existentes, como seguidores, presentes e curtidas.
-
-1. Em **Configurações → Faísca Teclas**, baixe o auxiliar Windows e extraia o ZIP.
-2. Com Python 3 instalado, abra `ABRIR-FAISCA-TECLAS.cmd`. Não é necessário instalar bibliotecas.
-3. Gere um código privado no painel; informe o endereço do site e o código no auxiliar.
-4. Capture a janela de jogo/emulador e autorize a conexão.
-5. Deixe a janela selecionada em primeiro plano. Em **Salvar e testar**, você tem 4 segundos para voltar ao jogo.
-
-Por segurança o auxiliar não recebe o token da conta, não troca o foco,
-não aceita combinações/atalhos de sistema e não envia teclas para outras janelas.
-O código exclusivo pode ser revogado no painel; a fila é limitada e os comandos expiram em 4 s.
-A execução depende de o jogo aceitar entradas simuladas pelo Windows (SendInput).
-O auxiliar não tenta contornar proteções de jogos. Use em jogos e modos que permitam a interação.
-O teste de transporte local pode ser executado com `node tests/keyboard-smoke.mjs`.
-
 ## Vídeos nos alertas e voz exclusiva do Google
 
 1. Em **Sons e vídeos → Seus vídeos**, envie um MP4 (preferencialmente H.264/AAC) ou WebM compatível com o navegador. Por padrão são 12 arquivos de até 25 MB por conta. É possível conferir o arquivo pelo player de prévia e apagá-lo quando quiser.
 2. Em **Ações e eventos → Nova regra → Vídeo no overlay**, selecione o arquivo, o volume (zero silencia o vídeo) e o limite de duração de 1 a 60 segundos. Ele termina antes se o arquivo acabar. Pode ser usado sozinho ou com som e texto; a imagem padrão dá lugar ao vídeo quando configurado.
 3. Clique em **Salvar e testar** ou use **Sons e vídeos → Tocar na hora**. Mantenha o overlay de **Alertas** aberto no LIVE Studio/OBS. A imagem é reproduzida nesse overlay; a faixa de áudio segue a fonte de áudio configurada (o painel ou o overlay com áudio, não os dois). Filas de áudio e de visual podem ter tempos diferentes quando muitas regras disparam juntas.
-4. Em **Texto-para-fala**, só aparece Google português do Brasil, sem alternativa automática. A disponibilidade depende do navegador e da conexão; testar a voz pelo botão do painel.
+4. Em **Texto-para-fala**, a única voz aceita é Google português do Brasil, sem alternativa automática. O mesmo motor lê o chat, as regras, as ações de jogos e a fala manual. Teste pelo botão **Testar**; **Falar na live** envia a frase às fontes com áudio habilitado. A disponibilidade depende do navegador e da conexão.
 5. No Railway, mantenha um volume persistente no caminho de `DATA_DIR` (no Docker, `/data`) para preservar os arquivos entre deploys. Os vídeos são guardados separadamente em `DATA_DIR/videos` por chave de overlay; não compartilhe a chave publicamente.
+
+## V6 — Site sem auxiliar de teclas
+
+A seção de instalação e vinculação do auxiliar, o download, as rotas de vinculação e a execução de teclas foram retirados do site. Regras antigas mantêm a configuração histórica de teclas inativa, para uma possível migração futura ao aplicativo Windows. Os demais gatilhos e ações continuam disponíveis.
+
+### V6.1 — Texto de fala por regra
+
+Em **Ações e eventos → Nova regra**, ative **Ativar texto de fala (voz do Google)** e escreva a frase. Use os campos dinâmicos como {nome}, {presente} ou {mensagem}. Desativar a fala preserva a frase e não desativa som, vídeo, alerta nem outras ações. A leitura geral em Texto-para-fala também precisa estar ligada. Regras antigas com frase já ficam ativadas; novas regras começam com essa opção desligada.

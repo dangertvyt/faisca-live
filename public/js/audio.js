@@ -126,8 +126,10 @@
   const synth = window.speechSynthesis;
   function pickVoice() {
     if (!synth) return null;
-    const vs = synth.getVoices().filter(v => /^pt[-_]BR$/i.test(v.lang) && /\bGoogle\b/i.test(v.name));
-    return vs.find(v => /^Google português do Brasil$/i.test(v.name)) || vs[0] || null;
+    return synth.getVoices().find(v =>
+      /^pt[-_]BR$/i.test(v.lang) &&
+      v.name.normalize('NFC').trim().toLocaleLowerCase('pt-BR') === 'google português do brasil'
+    ) || null;
   }
   function voices() { const v = pickVoice(); return v ? [v] : []; }
   function waitForVoice() {
@@ -143,9 +145,9 @@
     });
   }
   async function speak(text) {
-    if (!synth || !text) return;
+    if (!synth || !text) return 'unavailable';
     const v = await waitForVoice();
-    if (!v) return; // Jamais usar uma voz alternativa.
+    if (!v) return 'unavailable'; // Jamais usar uma voz alternativa.
     return new Promise(resolve => {
       const u = new SpeechSynthesisUtterance(text);
       u.voice = v; u.lang = 'pt-BR';
@@ -153,10 +155,11 @@
       u.rate = setting('rate'); u.pitch = setting('pitch');
       u.volume = Math.max(0, Math.min(1, setting('volume') * master));
       let done = false, timer;
-      const end = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
-      u.onend = end; u.onerror = end;
-      timer = setTimeout(end, 4000 + text.length * 150);
-      try { synth.speak(u); } catch { end(); }
+      const end = result => { if (!done) { done = true; clearTimeout(timer); resolve(result); } };
+      u.onend = () => end('ok');
+      u.onerror = () => end('error');
+      timer = setTimeout(() => { end('timeout'); synth.cancel(); }, 4000 + text.length * 150);
+      try { synth.speak(u); } catch { end('error'); }
     });
   }
   function skip() { if (synth) synth.cancel(); }
@@ -188,7 +191,11 @@
     setMaster: v => { master = Number(v); },
     setSoundBase: b => { soundBase = b; },
     setVideoBase: b => { videoBase = b; },
-    setTts: cfg => { ttsCfg = { ...ttsCfg, ...cfg }; },
+    setTts: cfg => {
+      if (cfg) for (const key of ['rate', 'pitch', 'volume']) {
+        if (cfg[key] != null) ttsCfg[key] = cfg[key];
+      }
+    },
     voices, playSound, playVideo, speak, enqueue, clear, skip,
     queueLength: () => queue.length + (busy ? 1 : 0),
     // Toca um alerta (som e depois fala)
@@ -199,6 +206,6 @@
       await Promise.allSettled(media);
       if (a.tts) await speak(a.tts);
     }),
-    say: text => enqueue(() => speak(text))
+    say: (text, report) => enqueue(async () => { const result = await speak(text); report?.(result); })
   };
 })();
