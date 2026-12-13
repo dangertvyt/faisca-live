@@ -1,5 +1,6 @@
 // Vídeos de alerta: formatos aceitos, nomes seguros e configuração da ação.
 export const VIDEO_FORMAT = /\.(mp4|webm)$/i;
+export const TTS_VOICE = 'Microsoft Francisca Online (Natural)';
 export function safeVideoName(name) {
   const base = String(name || '').split(/[\\/]/).pop();
   const ext = base.match(VIDEO_FORMAT)?.[0].toLowerCase();

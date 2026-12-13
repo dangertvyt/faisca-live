@@ -42,18 +42,35 @@ try {
   assert.equal(fs.existsSync(path.join(root,'C.webm')),false);
 } finally { fs.rmSync(root,{recursive:true,force:true}); }
 
-// Motor de vídeo sem navegador.
-let audioVideos=[];
+// Motor real de áudio, sem navegador: escolha exclusiva da voz e reprodução limitada.
+const google={name:'Microsoft Francisca Online (Natural) - Portuguese (Brazil)',lang:'pt-BR',voiceURI:'pt-BR-FranciscaNeural'};
+const ms={name:'Microsoft Francisca',lang:'pt-BR',voiceURI:'ms'};
+const otherGoogle={name:'Google português',lang:'pt-PT',voiceURI:'pt'};
+let nativeVoices=[ms,otherGoogle,google], utterances=[], audioVideos=[];
+const speechSynthesis={
+  getVoices:()=>nativeVoices,
+  speak:u=>{utterances.push(u);u.onend?.();},addEventListener(){},removeEventListener(){},cancel(){}
+};
 function makeVideo() {
   return {setAttribute(){},removeAttribute(){},load(){},remove(){this.removed=true;},pause(){this.paused=true;},play(){this.onplaying?.();queueMicrotask(()=>this.onended?.());return Promise.resolve();}};
 }
 const context=vm.createContext({
-  window:{},
+  window:{speechSynthesis},SpeechSynthesisUtterance:class {constructor(text){this.text=text}},
   setTimeout:(fn,ms)=>setTimeout(fn,Math.min(ms,30)),clearTimeout,console,
   document:{createElement:t=>{assert.equal(t,'video');return makeVideo();},body:{append:v=>audioVideos.push(v)}}
 });
 vm.runInContext(read('public/js/audio.js'),context);
 const audio=context.window.FaiscaAudio;
+assert.equal(audio.voices().length,1);
+assert.equal(audio.voices()[0],google);
+audio.setTts({voice:'ms',volume:0});
+await audio.speak('teste');
+assert.equal(utterances[0].voice,google);
+assert.equal(utterances[0].volume,0);
+nativeVoices=[ms,otherGoogle];
+await audio.speak('não usar outra voz');
+assert.equal(utterances.length,1);
+assert.equal(audio.voices().length,0);
 audio.setVideoBase('/videos/my-key/');
 const visual=makeVideo();
 assert.equal(await audio.playVideo({file:'Video 1.mp4',volume:0.5,maxSeconds:2},visual,true),true);
@@ -70,4 +87,4 @@ assert.match(panelJs,/normalize|video: R\('video'\)/);
 assert.match(overlay,/a\.show !== false \|\| a\.video/);
 assert.match(overlay,/skipVideo: W === 'alertas'/);
 assert.match(server,/alert\.show \|\| alert\.sound \|\| alert\.tts \|\| alert\.video/);
-console.log('OK: formatos, upload isolado, duplicatas, limites, reprodução simulada.');
+console.log('OK: formatos, upload isolado, duplicatas, limites, reprodução simulada e voz feminina natural pt-BR.');

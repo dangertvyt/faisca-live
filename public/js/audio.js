@@ -121,36 +121,57 @@
     });
   }
 
-  // ---- Fala exclusivamente feminina Dora, áudio WAV; sem voz nativa ----
-  let ttsCfg = { rate: 1, volume: 1 }, speechAuth = {}, activeSpeech = null, speechCancel = null;
-  async function speak(text) {
-    if (!text || !Object.keys(speechAuth).length) return 'unavailable';
-    const controller = new AbortController();
-    activeSpeech = controller;
-    let url;
-    try {
-      const res=await fetch('/api/tts/audio',{method:'POST',headers:{'Content-Type':'application/json',...speechAuth},body:JSON.stringify({text,rate:ttsCfg.rate}),signal:controller.signal});
-      if (!res.ok) return res.status===503 ? 'unavailable' : 'error';
-      const blob=await res.blob();
-      if (controller.signal.aborted) return 'cancelled';
-      url=URL.createObjectURL(blob);
-      return await new Promise(resolve=>{
-        const a=new Audio(url);
-        a.volume=Math.max(0,Math.min(1,Number(ttsCfg.volume)*master));
-        let done=false, timer;
-        const finish=result=>{
-          if(done)return;done=true;clearTimeout(timer);
-          a.onended=a.onerror=null;a.pause();speechCancel=null;resolve(result);
-        };
-        speechCancel=()=>finish('cancelled');
-        a.onended=()=>finish('ok');a.onerror=()=>finish('error');
-        timer=setTimeout(()=>finish('timeout'),120000);
-        try {Promise.resolve(a.play()).catch(()=>finish('error'));} catch {finish('error');}
+  // ---- Apenas vozes femininas naturais do Microsoft Edge, pt-BR ----
+  let ttsCfg = { rate: 1, volume: 1 };
+  const synth = window.speechSynthesis;
+  function pickVoice() {
+    if (!synth) return null;
+    const available = synth.getVoices().filter(v => /^pt[-_]BR$/i.test(v.lang));
+    // Lista fechada: nunca use a voz padrão, voz local ou um nome masculino.
+    for (const female of ['francisca','thalita']) {
+      const v = available.find(v => {
+        const name = String(v.name || '').normalize('NFC').toLowerCase();
+        const uri = String(v.voiceURI || '').toLowerCase();
+        return name.startsWith('microsoft ' + female + ' online (natural)') ||
+          uri === 'pt-br-' + female + 'neural' ||
+          (female === 'thalita' && uri === 'pt-br-thalitamultilingualneural');
       });
-    } catch {return controller.signal.aborted?'cancelled':'error';}
-    finally {if(url)URL.revokeObjectURL(url);if(activeSpeech===controller)activeSpeech=null;}
+      if (v) return v;
+    }
+    return null;
   }
-  function skip() {activeSpeech?.abort();speechCancel?.();}
+  function voices() { const v = pickVoice(); return v ? [v] : []; }
+  function waitForVoice() {
+    const v = pickVoice();
+    if (v || !synth) return Promise.resolve(v);
+    return new Promise(resolve => {
+      let timer;
+      const finish = () => { clearTimeout(timer); synth.removeEventListener('voiceschanged', changed); resolve(pickVoice()); };
+      const changed = () => { if (pickVoice()) finish(); };
+      synth.addEventListener('voiceschanged', changed);
+      timer = setTimeout(finish, 3000);
+      changed();
+    });
+  }
+  async function speak(text) {
+    if (!synth || !text) return 'unavailable';
+    const v = await waitForVoice();
+    if (!v) return 'unavailable'; // Jamais usar uma voz alternativa.
+    return new Promise(resolve => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = v; u.lang = 'pt-BR';
+      const setting = (key) => Number.isFinite(Number(ttsCfg[key])) ? Number(ttsCfg[key]) : 1;
+      u.rate = Math.max(.8, Math.min(1.25, setting('rate'))); u.pitch = 1;
+      u.volume = Math.max(0, Math.min(1, setting('volume') * master));
+      let done = false, timer;
+      const end = result => { if (!done) { done = true; clearTimeout(timer); resolve(result); } };
+      u.onend = () => end('ok');
+      u.onerror = () => end('error');
+      timer = setTimeout(() => { end('timeout'); synth.cancel(); }, 4000 + text.length * 150);
+      try { if (synth.paused) synth.resume(); synth.speak(u); } catch { end('error'); }
+    });
+  }
+  function skip() { if (synth) synth.cancel(); }
 
   // ---- Fila: um som/fala de cada vez ----
   const queue = [];
@@ -174,8 +195,7 @@
 
   window.FaiscaAudio = {
     PRESETS,
-    unlock: () => { getCtx(); },
-    setSpeechAuth: headers => { speechAuth = {...headers}; },
+    unlock: () => { getCtx(); if (synth?.paused) synth.resume(); },
     get unlocked() { return !!ctx && ctx.state === 'running'; },
     setMaster: v => { master = Number(v); },
     setSoundBase: b => { soundBase = b; },
@@ -185,7 +205,7 @@
         if (cfg[key] != null) ttsCfg[key] = cfg[key];
       }
     },
-    playSound, playVideo, speak, enqueue, clear, skip,
+    voices, playSound, playVideo, speak, enqueue, clear, skip,
     queueLength: () => queue.length + (busy ? 1 : 0),
     // Toca um alerta (som e depois fala)
     alert: (a, options = {}) => enqueue(async () => {

@@ -10,7 +10,6 @@ const hashT = location.hash.match(/t=([\w-]+)/);
 if (hashT) { TOKEN = hashT[1]; try { localStorage.setItem('faisca_token', TOKEN); } catch {} history.replaceState(null, '', location.pathname); }
 if (!TOKEN) { try { TOKEN = localStorage.getItem('faisca_token') || ''; } catch {} }
 if (!TOKEN) location.replace('/');
-FaiscaAudio.setSpeechAuth({'x-token':TOKEN});
 
 async function api(path, body, method) {
   const r = await fetch(path, {
@@ -248,22 +247,23 @@ function manualMediaAlert() {
 
 // ---------- Vozes ----------
 function renderVoices() {
-  const available = !!me?.ttsReady;
-  $('#google-voice-status').textContent = available
-    ? 'Dora · voz feminina neural local. A primeira fala pode demorar enquanto o modelo carrega.'
-    : 'Motor Dora não instalado no servidor. Nenhuma voz alternativa será usada.';
+  const voice = FaiscaAudio.voices()[0];
+  $('#voice-select').options[0].textContent = voice ? voice.name : 'Francisca · Microsoft Edge';
+  $('#google-voice-status').textContent = voice
+    ? 'Voz feminina natural disponível: ' + voice.name + '.'
+    : 'Voz feminina natural indisponível. Abra o Faísca Live no Microsoft Edge para Windows, com internet. Nenhuma voz masculina ou padrão será usada.';
   $('#tts-live-route').textContent = audioHere.checked
     ? 'Saída: áudio do painel. Verifique se o OBS/LIVE Studio está capturando o som.'
-    : 'Áudio do painel desligado. A fala será enviada às fontes de overlay com áudio; o áudio será gerado no servidor Faísca Live.';
+    : 'Áudio do painel desligado. A fala será enviada às fontes de overlay com áudio; para falar, a fonte também precisa disponibilizar uma voz natural feminina. Recomendamos o painel aberto no Edge.';
 }
+if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', renderVoices);
 function testVoice() {
-  if (!me?.ttsReady) { renderVoices(); toast('Motor Dora indisponível. Confira o deploy do servidor.'); return; }
+  if (!FaiscaAudio.voices().length) { renderVoices(); toast('Abra o Faísca Live no Microsoft Edge para usar a voz feminina natural.'); return; }
   const text = $('#tts-test').value.trim();
   if (!text) { toast('Digite um texto para testar.'); return; }
   FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts);
-  toast('Gerando áudio da Dora…');
   FaiscaAudio.say(text, result => {
-    toast(result === 'ok' ? 'Teste de voz concluído.' : 'Não foi possível reproduzir a Dora. Confira a memória do servidor e o áudio.');
+    toast(result === 'ok' ? 'Teste de voz concluído.' : 'Não foi possível reproduzir a voz natural. Verifique o Edge, internet e áudio.');
   });
 }
 
@@ -271,8 +271,8 @@ async function speakLive() {
   const text = $('#tts-test').value.trim();
   if (!text) { toast('Digite o texto que deseja falar na live.'); return; }
   if (!cfg) return;
-  if (!me?.ttsReady) {
-    renderVoices(); toast('Motor Dora indisponível. Confira o deploy do servidor.'); return;
+  if (audioHere.checked && !FaiscaAudio.voices().length) {
+    renderVoices(); toast('Voz natural indisponível. Abra no Microsoft Edge.'); return;
   }
   if (audioHere.checked) FaiscaAudio.unlock();
   const b = $('#speak-live');
@@ -302,7 +302,7 @@ function ruleSpeechChanged() {
     ? 'Desativado nesta regra. O texto escrito permanece salvo.'
     : cfg?.tts?.readEvents === false
       ? 'Ativado nesta regra, mas a leitura geral de eventos está desligada em Texto-para-fala.'
-      : 'Ativado. A Dora lerá o texto quando esta regra disparar.';
+      : 'Ativado. A voz feminina natural lerá o texto quando esta regra disparar.';
 }
 function renderRules() {
   $('#rules').innerHTML = cfg.rules.map(r => {
@@ -310,7 +310,7 @@ function renderRules() {
     if (r.sound?.src) chips.push('🔊 ' + soundName(r.sound.src));
     if (r.video?.file) chips.push('🎬 ' + r.video.file);
     if (r.overlay?.show) chips.push('🖼 alerta');
-    if (ruleSpeechEnabled(r)) chips.push(cfg.tts.readEvents ? '🗣 Fala Dora' : '🗣 Fala pausada');
+    if (ruleSpeechEnabled(r)) chips.push(cfg.tts.readEvents ? '🗣 Fala natural' : '🗣 Fala pausada');
     if (r.wheel) chips.push('🎡 roleta');
     if (Number(r.timerAdd)) chips.push(`⏱ ${r.timerAdd > 0 ? '+' : ''}${r.timerAdd}s`);
     if (r.obsScene || r.obsSource) chips.push('🎬 OBS');
