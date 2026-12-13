@@ -276,6 +276,7 @@ function renderRules() {
     if (r.video?.file) chips.push('🎬 ' + r.video.file);
     if (r.overlay?.show) chips.push('🖼 alerta');
     if (ruleSpeechEnabled(r)) chips.push('🗣 Fala pausada');
+    if (r.keyAction?.enabled !== false && r.keyAction?.keys?.length) chips.push('⌨ '+r.keyAction.keys.map(keyLabel).join(' + '));
     if (r.wheel) chips.push('🎡 roleta');
     if (Number(r.timerAdd)) chips.push(`⏱ ${r.timerAdd > 0 ? '+' : ''}${r.timerAdd}s`);
     if (r.obsScene || r.obsSource) chips.push('🎬 OBS');
@@ -309,6 +310,62 @@ const rid = () => Math.random().toString(36).slice(2, 12);
 
 let editingId = null;
 const R = id => document.getElementById('r-' + id);
+const KEY_ROWS = [
+  ['Esc', ...Array.from({length:12}, (_,i) => 'F'+(i+1))],
+  ['1','2','3','4','5','6','7','8','9','0','-','=','Backspace'],
+  ['Tab','Q','W','E','R','T','Y','U','I','O','P','[',']'],
+  ['CapsLock','A','S','D','F','G','H','J','K','L','Ç','Enter'],
+  ['Shift','Z','X','C','V','B','N','M',',','.','/','ArrowUp'],
+  ['Ctrl','Alt','Space','ArrowLeft','ArrowDown','ArrowRight'],
+  ['Insert','Delete','Home','End','PageUp','PageDown']
+];
+const KEY_LABELS = {Space:'Espaço', ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Backspace:'⌫',CapsLock:'Caps',PageUp:'PgUp',PageDown:'PgDn',Insert:'Ins',Delete:'Del'};
+const keyLabel = k => KEY_LABELS[k] || k;
+let selectedKeys = [], keyPreviewTimer;
+const validPanelKeys = new Set(KEY_ROWS.flat());
+function renderRuleKeyboard() {
+  R('key-fields').hidden = !R('key-enabled').checked;
+  $$('#r-keyboard [data-key]').forEach(b => b.setAttribute('aria-pressed', String(selectedKeys.includes(b.dataset.key))));
+  R('key-selected').textContent = selectedKeys.length ? 'Selecionadas: '+selectedKeys.map(keyLabel).join(' + ') : 'Nenhuma tecla selecionada';
+}
+function setupRuleKeyboard(action) {
+  clearTimeout(keyPreviewTimer);
+  selectedKeys = Array.isArray(action?.keys) ? [...new Set(action.keys.filter(k=>validPanelKeys.has(k)))].slice(0,4) : [];
+  R('key-enabled').checked = !!selectedKeys.length && action?.enabled !== false;
+  R('key-duration').value = action?.durationMs ?? 100;
+  R('keyboard').innerHTML = KEY_ROWS.map(row => '<div class="rule-keyboard-row">'+row.map(k=>'<button type="button" data-key="'+esc(k)+'" aria-label="'+esc(keyLabel(k))+'" aria-pressed="false"'+(k==='Space'?' style="flex:4"': ['Shift','Enter','Backspace','CapsLock','Tab'].includes(k)?' style="flex:1.55"':'')+'>'+esc(keyLabel(k))+'</button>').join('')+'</div>').join('');
+  renderRuleKeyboard();
+}
+function currentKeyAction() {
+  if (!R('key-enabled').checked || !selectedKeys.length) return null;
+  return {enabled:true, keys:[...selectedKeys], durationMs:Math.max(20,Math.min(5000,Math.round(Number(R('key-duration').value)||100)))};
+}
+function showKeyPreview(action) {
+  if (!action?.keys?.length) return;
+  $('#key-action-preview').hidden = false;
+  $('#key-action-result').textContent = (action.ruleName ? action.ruleName + ': ' : '') + action.keys.map(keyLabel).join(' + ') + ' · ' + action.durationMs + ' ms (prévia)';
+  if ($('#rule-modal').classList.contains('open')) {
+    clearTimeout(keyPreviewTimer);
+    $$('#r-keyboard [data-key]').forEach(b=>b.classList.toggle('key-preview',action.keys.includes(b.dataset.key)));
+    keyPreviewTimer = setTimeout(()=>$$('#r-keyboard [data-key]').forEach(b=>b.classList.remove('key-preview')), Math.max(160, action.durationMs));
+  }
+}
+R('keyboard').addEventListener('click', e => {
+  const b=e.target.closest('[data-key]'); if (!b) return;
+  const k=b.dataset.key;
+  if (selectedKeys.includes(k)) selectedKeys=selectedKeys.filter(x=>x!==k);
+  else if (selectedKeys.length<4) selectedKeys.push(k);
+  else {toast('Selecione até quatro teclas.');return;}
+  renderRuleKeyboard();
+});
+R('key-enabled').addEventListener('change',renderRuleKeyboard);
+R('key-clear').addEventListener('click',()=>{selectedKeys=[];renderRuleKeyboard();});
+R('key-test').addEventListener('click',()=>{
+  const action=currentKeyAction();
+  if (!action) {toast('Selecione pelo menos uma tecla.');return;}
+  showKeyPreview(action);toast('Prévia: '+action.keys.map(keyLabel).join(' + ')+' · '+action.durationMs+' ms');
+});
+
 function editRule(id) {
   editingId = id || null;
   const r = id ? cfg.rules.find(x => x.id === id) : {
@@ -335,6 +392,7 @@ function editRule(id) {
   R('image-url').value = ['both', 'gift', 'avatar', 'none'].includes(img) ? '' : img;
   R('duration').value = o.duration || 5; R('color').value = o.color || '#ff7a59'; R('anim').value = o.animation || 'pop';
   R('tts').value = r.tts || ''; R('tts-enabled').checked = ruleSpeechEnabled(r); ruleSpeechChanged();
+  setupRuleKeyboard(r.keyAction);
   R('wheel').checked = !!r.wheel; R('timer').value = r.timerAdd || 0;
   R('obsscene').value = r.obsScene || ''; R('obssource').value = r.obsSource || ''; R('webhook').value = r.webhook || '';
   R('delete').hidden = !id;
@@ -354,7 +412,9 @@ function saveRule(test) {
   const r = existing || { id: rid() };
   const type = R('type').value;
   if (R('tts-enabled').checked && !R('tts').value.trim()) { toast('Escreva o texto de fala ou desative a voz desta regra.'); R('tts').focus(); return; }
+  if (R('key-enabled').checked && !selectedKeys.length) { toast('Selecione pelo menos uma tecla ou desative Simular teclas.'); return; }
   Object.assign(r, {
+    keyAction: currentKeyAction(),
     video: R('video').value ? {file:R('video').value, volume:Number(R('video-volume').value), maxSeconds:Math.max(1,Math.min(60,Math.round(Number(R('video-max').value)||60)))} : null,
     name: R('name').value.trim() || 'Regra', enabled: R('enabled').checked,
     trigger: { type, giftName: R('gift').value.trim(), minDiamonds: Number(R('mindiamonds').value) || 0, likesEvery: Number(R('likes').value) || 100, command: R('command').value.trim(), keyword: R('keyword').value.trim() },
@@ -588,6 +648,7 @@ socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remain
 socket.on('alert', a => { if (audioHere.checked) FaiscaAudio.alert(a); });
 socket.on('speak', s => { if (audioHere.checked) FaiscaAudio.say(s.text); });
 socket.on('obsAction', obsAction);
+socket.on('keyActionPreview', showKeyPreview);
 socket.on('config', c => {
   // Outra aba mudou a configuração: atualiza se não estamos editando agora
   if (saveTimer && Date.now() < (window._lastEdit || 0) + 1500) return;

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEulerRoute } from 'tiktok-live-connector';
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
+import { normalizeKeyAction } from './key-actions.js';
 import { TTS_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
@@ -371,8 +372,7 @@ class Channel {
       delete acc.fest;
       this.config.v = 5;
     }
-    // V6: o auxiliar Windows foi aposentado. A configuração histórica
-    // das ações de teclas é preservada, mas não pode executar no site.
+    // V6: sem auxiliar Windows; teclas são configuráveis e geram prévia web.
     const migratedV6 = acc.config?.v !== 6 || !!acc.keyBridgeHash || this.config.rules.some(r => typeof r.ttsEnabled !== 'boolean');
     for (const r of this.config.rules) r.ttsEnabled = ruleSpeechEnabled(r);
     this.config.v = 6;
@@ -880,6 +880,10 @@ class Channel {
     };
     if (alert.show || alert.sound || alert.tts || alert.video) this.emit('alert', alert);
     this.addLog('regra', `"${r.name}" disparada por ${ev.user?.nickname || 'alguém'}`);
+    if (r.keyAction) {
+      const keyAction = normalizeKeyAction(r.keyAction);
+      if (keyAction) this.emitAdmin('keyActionPreview', { ...keyAction, ruleId: r.id, ruleName: r.name });
+    }
     // Ações no OBS rodam no navegador do streamer (o painel fala com o OBS do PC dele)
     if (r.obsScene || r.obsSource) this.emitAdmin('obsAction', { scene: r.obsScene, source: r.obsSource, seconds: Number(o.duration) || 5 });
     if (r.webhook) callWebhook(this, r.webhook, r, ev);
@@ -1267,9 +1271,11 @@ app.post('/api/config', auth, (req, res) => {
   const videos = ch.listVideos();
   for (const r of next.rules) {
     if (!r || typeof r !== 'object') return res.status(400).json({error:'Regra inválida.'});
-    // Mantenha ações antigas inativas para uma eventual migração desktop.
+    // Validação no servidor: apenas teclas conhecidas, até quatro por ação.
     const previous = ch.config.rules.find(old => old.id === r.id);
-    r.keyAction = previous?.keyAction || null;
+    const rawKeyAction = Object.hasOwn(r, 'keyAction') ? r.keyAction : previous?.keyAction;
+    r.keyAction = normalizeKeyAction(rawKeyAction);
+    if (rawKeyAction?.enabled === true && !r.keyAction) return res.status(400).json({error:'Selecione de uma a quatro teclas válidas.'});
     // Preserve o estado explícito e nunca apague a frase ao desativar.
     r.tts = typeof r.tts === 'string' ? r.tts : '';
     r.ttsEnabled = ruleSpeechEnabled(r);

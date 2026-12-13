@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read = name => fs.readFileSync(new URL('../'+name, import.meta.url), 'utf8');
 const server = read('server.js'), panel = read('public/painel.html'), panelJS = read('public/js/painel.js'), overlay = read('public/overlay.html');
-assert.doesNotMatch(panel, /teclas-config|key-bridge-|r-key-|Baixar auxiliar Windows|Gerar código/);
+assert.doesNotMatch(panel, /teclas-config|key-bridge-|Baixar auxiliar Windows|Gerar código/);
 assert.doesNotMatch(panelJS, /refreshKeyBridge|keyBridgeBusy|\/api\/teclas/);
 assert.doesNotMatch(server, /\/api\/teclas|KeyboardBridge|keyBridge\.enqueue/);
-assert.match(server, /r\.keyAction = previous\?\.keyAction \|\| null/);
+assert.match(server, /r\.keyAction = normalizeKeyAction\(rawKeyAction\)/);
 assert.match(server, /delete acc\.keyBridgeHash/);
 assert.match(server, /next\.tts\.voice = TTS_VOICE/);
 for (const file of ['companion','public/downloads/Faisca-Teclas-Windows.zip','keyboard.js']) {

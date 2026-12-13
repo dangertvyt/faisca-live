@@ -140,3 +140,7 @@ Em **Ações e eventos → Nova regra**, ative **Ativar texto de fala (voz femin
 ## V6.5 — Sem narração
 
 A síntese de voz está desativada no painel e overlays; o servidor também bloqueia eventos de fala e remove textos de fala dos alertas. Os sons, vídeos e textos de regras continuam disponíveis. Não há novo serviço ou credencial de voz. Após publicar, recarregue o painel e os overlays.
+
+## V6.6 — Simular teclas nas regras
+
+Em Ações e eventos → Nova regra, ative Simular teclas e clique no teclado virtual para escolher até quatro teclas simultâneas e o tempo pressionado. Salve ou teste a prévia. A configuração é salva no servidor e o evento keyActionPreview é enviado apenas ao painel autenticado quando a regra dispara. O navegador não simula teclas do Windows, Free Fire ou emulador; a execução nativa está reservada à próxima versão desktop. Não há auxiliar, código de pareamento ou instalação extra nesta versão web. A narração permanece desativada.

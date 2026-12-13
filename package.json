@@ -1,6 +1,6 @@
 {
   "name": "faisca-live",
-  "version": "6.5.0",
+  "version": "6.6.0",
   "description": "Faísca Live - alertas, texto-para-fala, metas, timer, roleta e overlays para TikTok LIVE",
   "type": "module",
   "main": "server.js",
