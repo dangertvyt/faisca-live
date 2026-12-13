@@ -6,6 +6,7 @@
 <title>Painel — Faísca Live</title>
 <link rel="icon" href="/img/logo.svg">
 <link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/coin.css?v=1">
 </head>
 <body>
 <div class="app">
@@ -322,7 +323,7 @@
       <div class="grid2">
         <div>
           <div class="card">
-            <div class="row" style="align-items:center;margin-bottom:6px"><h3 style="margin:0">🪙 Ranking</h3><div style="flex:0 0 auto" class="muted">Total: <b data-rank-total="coins">0</b> moedas</div></div>
+            <div class="row" style="align-items:center;margin-bottom:6px"><h3 style="margin:0"><i class="coin-icon" aria-hidden="true"></i> Ranking</h3><div style="flex:0 0 auto" class="muted">Total: <b data-rank-total="coins" class="coin-value">0</b> moedas</div></div>
             <p class="hint" style="margin:0 0 8px" data-rank-since="coins"></p>
             <div style="max-height:420px;overflow-y:auto"><table class="table" data-rank-table="coins"></table></div>
           </div>
@@ -736,6 +737,6 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
 <script src="/js/audio.js"></script>
-<script src="/js/painel.js"></script>
+<script src="/js/painel.js?v=3"></script>
 </body>
 </html>

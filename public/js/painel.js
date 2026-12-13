@@ -116,9 +116,13 @@ function toggleConnect() { connStatus === 'desconectado' ? connect() : disconnec
 
 // ---------- Estatísticas e feed ----------
 const fmt = n => Number(n || 0).toLocaleString('pt-BR');
+const coinText = n => fmt(n) + (Number(n) === 1 ? ' moeda' : ' moedas');
+function giftPrice(n) {
+  return `<small class="gift-price coin-value" title="${esc(coinText(n))}" aria-label="${esc(coinText(n))}">${fmt(n)}</small>`;
+}
 function renderStats(s) {
-  const items = [['👀', s.viewers, 'assistindo'], ['❤️', s.likes, 'curtidas'], ['🪙', s.diamonds, 'moedas'], ['🎁', s.gifts, 'presentes'], ['➕', s.follows, 'seguidores'], ['🔁', s.shares, 'compartilhamentos'], ['💬', s.messages, 'mensagens']];
-  $('#stats').innerHTML = items.map(([e, v, l]) => `<div class="stat"><b>${fmt(v)}</b><span>${e} ${l}</span></div>`).join('');
+  const items = [['👀', s.viewers, 'assistindo'], ['❤️', s.likes, 'curtidas'], ['coin', s.diamonds, 'moedas'], ['🎁', s.gifts, 'presentes'], ['➕', s.follows, 'seguidores'], ['🔁', s.shares, 'compartilhamentos'], ['💬', s.messages, 'mensagens']];
+  $('#stats').innerHTML = items.map(([e, v, l]) => `<div class="stat"><b>${fmt(v)}</b><span>${e === 'coin' ? '<i class="coin-icon" aria-hidden="true"></i>' : e} ${l}</span></div>`).join('');
   lastStats = s;
   renderGoalProgress();
 }
@@ -130,7 +134,7 @@ function addFeed(ev) {
   const u = ev.user || {};
   let what = '';
   if (ev.type === 'chat') what = esc(ev.comment);
-  else if (ev.type === 'gift') what = `enviou <b>${ev.gift.count}x ${esc(ev.gift.name)}</b> <span class="dim">(${fmt(ev.gift.total)} 🪙)</span>`;
+  else if (ev.type === 'gift') what = `enviou <b>${ev.gift.count}x ${esc(ev.gift.name)}</b> <span class="dim">(<span class="coin-value">${fmt(ev.gift.total)}</span>)</span>`;
   else what = { follow: 'começou a seguir ❤️', share: 'compartilhou a live 🔁', subscribe: 'se inscreveu ⭐', join: 'entrou' }[ev.type] || ev.type;
   const div = document.createElement('div');
   div.className = 'feed-item k-' + ev.type;
@@ -199,7 +203,7 @@ function testVoice() { FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts); Faisca
 
 // ---------- Regras ----------
 const TRIGGER_LABEL = {
-  gift: t => `🎁 Presente${t.giftName ? ': ' + t.giftName : ''}${t.minDiamonds > 1 ? ` (${t.minDiamonds}+ 🪙)` : ''}`,
+  gift: t => `🎁 Presente${t.giftName ? ': ' + t.giftName : ''}${t.minDiamonds > 1 ? ` (${fmt(t.minDiamonds)}+ moedas)` : ''}`,
   follow: () => '❤️ Novo seguidor', share: () => '🔁 Compartilhou', likes: t => `👍 A cada ${t.likesEvery || 100} curtidas`,
   command: t => `⌨️ Comando ${t.command || ''}`, keyword: t => `🔎 Palavra "${t.keyword || ''}"`, chat: () => '💬 Qualquer mensagem',
   subscribe: () => '⭐ Inscrição', join: () => '👋 Entrou na live'
@@ -268,7 +272,7 @@ function editRule(id) {
   R('tts').value = r.tts || ''; R('wheel').checked = !!r.wheel; R('timer').value = r.timerAdd || 0;
   R('obsscene').value = r.obsScene || ''; R('obssource').value = r.obsSource || ''; R('webhook').value = r.webhook || '';
   R('delete').hidden = !id;
-  $('#gift-list').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${g.diamonds} 🪙</option>`).join('');
+  $('#gift-list').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${coinText(g.diamonds)}</option>`).join('');
   ruleTypeChanged(); imageChanged();
   $('#rule-modal').classList.add('open');
 }
@@ -393,7 +397,7 @@ const WIDGETS = [
   ['pontos', '🏆 Ranking de pontos', 'Os espectadores com mais pontos.'],
   ['topcurtidas', '❤️ Top curtidas', 'Quem mais curtiu, salvo entre as lives.'],
   ['batalha', '⚔️ Batalha de presentes', 'Dois presentes disputam; o primeiro a chegar na meta vence.'],
-  ['topmoedas', '🪙 Top moedas', 'Quem mais mandou moedas em presentes, salvo entre as lives.'],
+  ['topmoedas', 'Top moedas', 'Quem mais mandou moedas em presentes, salvo entre as lives.'],
   ['arena', '🥊 Arena (jogo de boxe)', 'O ringue com a luta. Configure na aba Jogos.'],
   ['ultimoapoio', '🎁 Último apoiador', 'Destaque quem enviou o presente mais recente e seu valor em moedas.'],
   ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
@@ -403,7 +407,7 @@ function renderOverlays() {
   const audio = $('#ov-audio').checked;
   $('#overlay-list').innerHTML = WIDGETS.map(([w, title, desc]) => {
     const url = overlayUrl(w, audio && w === 'alertas' ? { audio: 1 } : {});
-    return `<div class="card"><h3>${title}</h3><p class="muted" style="font-size:.9rem">${desc}</p>
+    return `<div class="card"><h3>${w === 'topmoedas' ? '<i class="coin-icon" aria-hidden="true"></i> ' : ''}${title}</h3><p class="muted" style="font-size:.9rem">${desc}</p>
       <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly value="${esc(url)}"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a></div>
       ${w !== 'audio' ? `<div class="wpreview"><iframe loading="lazy" data-preview="${w}" title="Prévia ${esc(title)}"></iframe></div>` : ''}</div>`;
   }).join('');
@@ -530,7 +534,7 @@ function giftImg(name) { const g = findGift(name); return g && g.image ? g.image
 function gthumb(name) { const u = giftImg(name); return u ? `<img class="gthumb" src="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; }
 function renderSimGifts() {
   const cur = $('#sim-gift').value;
-  $('#sim-gift').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} (${g.diamonds} 🪙)</option>`).join('');
+  $('#sim-gift').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} (${coinText(g.diamonds)})</option>`).join('');
   if (cur && gifts.some(g => g.name === cur)) $('#sim-gift').value = cur;
   $('#sim-gift-img').innerHTML = gthumb($('#sim-gift').value);
 }
@@ -554,7 +558,7 @@ function renderGiftGallery() {
   renderGiftAdmin();
   const list = gifts.filter(g => g.image);
   $('#gift-gallery').innerHTML = list.length
-    ? list.map(g => `<button type="button" data-gallery-gift="${esc(g.name)}" title="Criar regra para ${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span><small>${g.diamonds} 🪙</small></button>`).join('')
+    ? list.map(g => `<button type="button" data-gallery-gift="${esc(g.name)}" title="Criar regra para ${esc(g.name)}"><img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer"><span>${esc(g.name)}</span>${giftPrice(g.diamonds)}</button>`).join('')
     : '<div class="empty">Nenhum presente ainda. Conecte a sua live: cada presente que alguém mandar entra aqui com a foto oficial do TikTok.</div>';
 }
 document.addEventListener('click', e => {
@@ -616,7 +620,7 @@ function renderRankTables() {
     document.querySelector(`[data-rank-total="${k}"]`).textContent = fmt(r.total);
     const since = document.querySelector(`[data-rank-since="${k}"]`);
     if (since && r.since) since.textContent = 'Contando desde ' + new Date(r.since).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    tb.innerHTML = `<tr><th>#</th><th>Pessoa</th><th>${RANK_UNIT[k][0].toUpperCase() + RANK_UNIT[k].slice(1)}</th></tr>` + (r.top.map((v, i) => `<tr><td>${i === 0 ? '👑' : i + 1}</td><td><img src="${esc(v.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(v.nickname)} <span class="dim">@${esc(v.uniqueId || '')}</span></td><td>${fmt(v.value)}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">Ninguém ainda. Quando alguém ${k === 'likes' ? 'curtir' : 'mandar presente'} na sua live, aparece aqui.</td></tr>`);
+    tb.innerHTML = `<tr><th>#</th><th>Pessoa</th><th>${RANK_UNIT[k][0].toUpperCase() + RANK_UNIT[k].slice(1)}</th></tr>` + (r.top.map((v, i) => `<tr><td>${i === 0 ? '👑' : i + 1}</td><td><img src="${esc(v.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(v.nickname)} <span class="dim">@${esc(v.uniqueId || '')}</span></td><td${k === 'coins' ? ' class="coin-value"' : ''}>${fmt(v.value)}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">Ninguém ainda. Quando alguém ${k === 'likes' ? 'curtir' : 'mandar presente'} na sua live, aparece aqui.</td></tr>`);
   }
 }
 async function resetRank(k) {
@@ -671,7 +675,7 @@ function renderBattleTab() {
     const S = cfg.battle[k] || {}, chosenGift = findGift(S.name, S.giftId);
     const box = document.querySelector(`[data-bt-pick="${k}"]`);
     if (!list.length) { box.innerHTML = '<div class="empty">Nenhum presente com foto ainda. Conecte numa live: a lista completa do TikTok é buscada nessa hora, e cada presente que chegar também entra aqui.</div>'; }
-    else box.innerHTML = list.map(g => `<button type="button" class="${chosenGift && String(chosenGift.id) === String(g.id) ? 'on' : ''}" data-bt-side="${k}" data-gname="${esc(g.name)}" title="${esc(g.name)}">${g.image ? `<img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer">` : ''}<span>${esc(g.name)}</span>${g.coins ? `<small>${g.coins} 🪙</small>` : ''}</button>`).join('');
+    else box.innerHTML = list.map(g => `<button type="button" class="${chosenGift && String(chosenGift.id) === String(g.id) ? 'on' : ''}" data-bt-side="${k}" data-gname="${esc(g.name)}" title="${esc(g.name)}">${g.image ? `<img src="${esc(g.image)}" alt="" referrerpolicy="no-referrer">` : ''}<span>${esc(g.name)}</span>${g.coins != null ? giftPrice(g.coins) : ''}</button>`).join('');
     const snd = document.querySelector(`[data-bt-sound="${k}"]`); snd.innerHTML = soundOptions(S.winSound || ''); snd.value = S.winSound || '';
     const rs = document.querySelector(`[data-bt-rule="${k}"]`);
     rs.innerHTML = '<option value="">— nenhuma —</option>' + cfg.rules.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');

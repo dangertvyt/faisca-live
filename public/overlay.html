@@ -241,6 +241,7 @@
   @media (prefers-reduced-motion: reduce) { .rays, .ring, .t-box::before { animation: none !important; } }
 </style>
 <link rel="stylesheet" href="/css/overlay-pro.css">
+<link rel="stylesheet" href="/css/coin.css?v=1">
 </head>
 <body data-theme="cinema" data-motion="normal">
 <div class="offline" id="offline">Faísca Live: sem conexão com o servidor</div>
@@ -260,7 +261,7 @@
   <div class="board-last" data-b="last"></div>
 </div></div></div>
 <div class="w" id="topmoedas"><div class="board" data-board="topmoedas"><div class="board-in">
-  <div class="board-head"><span class="ic coin">🪙</span><h4 data-b="title">Top moedas</h4></div>
+  <div class="board-head"><span class="ic coin coin-icon" aria-hidden="true"></span><h4 data-b="title">Top moedas</h4></div>
   <div class="board-total" data-b="totalrow"><span class="n" data-b="n">0</span><small>moedas</small></div>
   <div class="rank"><div data-b="list"></div></div>
   <div class="board-last" data-b="last"></div>
@@ -309,7 +310,7 @@ function renderSupport() {
   const key = item ? String(item.t) + '|' + (item.uniqueId || item.nickname) + '|' + item.value : 'empty';
   if (supportKey === key) return;
   supportKey = key;
-  root.innerHTML = item ? `<div class="support-card new">${avatarHTML(item, false)}<div class="support-person"><div class="support-caption">Último apoiador</div><div class="support-name">${esc(item.nickname)}</div></div><span class="support-value">+${fmt(item.value)} 🪙</span></div>` : '<div class="support-card"><div class="support-person"><div class="support-caption">Último apoiador</div><div class="support-name">Aguardando presente</div></div></div>';
+  root.innerHTML = item ? `<div class="support-card new">${avatarHTML(item, false)}<div class="support-person"><div class="support-caption">Último apoiador</div><div class="support-name">${esc(item.nickname)}</div></div><span class="support-value coin-value">+${fmt(item.value)}</span></div>` : '<div class="support-card"><div class="support-person"><div class="support-caption">Último apoiador</div><div class="support-name">Aguardando presente</div></div></div>';
 }
 
 // ---------- Quem está no topo dos presentes (ganha a coroa) ----------
@@ -609,7 +610,8 @@ function renderRank(container, rows, { crown, empty }) {
     el.querySelector('.nm').innerHTML = esc(r.name) + (r.sub ? ` <small style="opacity:.7">${esc(r.sub)}</small>` : '');
     const v = el.querySelector('.v');
     countTo(v, r.value);
-    v.dataset.suffix = r.suffix || '';
+    v.classList.toggle('coin-value', r.suffix === 'coin');
+    v.dataset.suffix = r.suffix === 'coin' ? '' : (r.suffix || '');
     return el;
   });
   container.replaceChildren(...els);
@@ -621,10 +623,10 @@ function renderRank(container, rows, { crown, empty }) {
   });
 }
 function renderRanking() {
-  if (W === 'ranking') renderRank($('rank-gifts'), (stats.topGifters || []).slice(0, 5).map(g => ({ key: g.uniqueId || g.nickname, avatar: g.avatar, name: g.nickname, value: g.diamonds, suffix: ' 🪙' })), { crown: true, empty: 'Seja o primeiro! 🎁' });
+  if (W === 'ranking') renderRank($('rank-gifts'), (stats.topGifters || []).slice(0, 5).map(g => ({ key: g.uniqueId || g.nickname, avatar: g.avatar, name: g.nickname, value: g.diamonds, suffix: 'coin' })), { crown: true, empty: 'Seja o primeiro! 🎁' });
   if (W === 'contador') {
     const box = $('counters');
-    if (!box.children.length) box.innerHTML = [['👀', 'viewers', 'ao vivo'], ['❤️', 'likes', 'curtidas'], ['🪙', 'diamonds', 'moedas']].map(([e, k, l], i) => `<div class="counter shadow" style="animation-delay:${i * .12}s"><span class="ic">${e}</span><span class="n" data-k="${k}">0</span><small>${l}</small></div>`).join('');
+    if (!box.children.length) box.innerHTML = [['👀', 'viewers', 'ao vivo'], ['❤️', 'likes', 'curtidas'], ['coin', 'diamonds', 'moedas']].map(([e, k, l], i) => `<div class="counter shadow" style="animation-delay:${i * .12}s"><span class="ic${e === 'coin' ? ' coin-icon' : ''}">${e === 'coin' ? '' : e}</span><span class="n" data-k="${k}">0</span><small>${l}</small></div>`).join('');
     box.querySelectorAll('.n').forEach(n => countTo(n, stats[n.dataset.k]));
   }
 }
@@ -639,13 +641,13 @@ function renderBoard() {
   q('title').textContent = C.title || B.def;
   q('totalrow').style.display = C.showTotal === false ? 'none' : '';
   countTo(q('n'), r.total);
-  renderRank(q('list'), (r.top || []).map(v => ({ key: v.uniqueId || v.nickname, avatar: v.avatar, name: v.nickname, value: v.value, suffix: B.k === 'coins' ? ' 🪙' : ' ❤️' })), { crown: true, empty: B.empty });
+  renderRank(q('list'), (r.top || []).map(v => ({ key: v.uniqueId || v.nickname, avatar: v.avatar, name: v.nickname, value: v.value, suffix: B.k === 'coins' ? 'coin' : ' ❤️' })), { crown: true, empty: B.empty });
   const last = q('last');
   last.style.display = C.showLast === false ? 'none' : '';
   if (r.last && r.last.t !== boardLastT) {
     const isNew = boardLastT !== 0; boardLastT = r.last.t;
     const top1 = r.top[0] && (r.top[0].uniqueId || r.top[0].nickname) === (r.last.uniqueId || r.last.nickname);
-    last.innerHTML = `<span class="lbl">${B.word}:</span><span class="who">${avatarHTML(r.last, top1)}${esc(r.last.nickname)} <span class="plus">+${fmt(r.last.value)}</span></span>`;
+    last.innerHTML = `<span class="lbl">${B.word}:</span><span class="who">${avatarHTML(r.last, top1)}${esc(r.last.nickname)} <span class="plus${B.k === 'coins' ? ' coin-value' : ''}">+${fmt(r.last.value)}</span></span>`;
     if (isNew && !PREVIEW && B.k === 'coins') confettiFrom(last, 30);
   } else if (!r.last) last.innerHTML = `<span class="lbl">${B.word}: ninguém ainda</span>`;
 }

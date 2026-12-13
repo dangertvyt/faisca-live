@@ -1,0 +1,31 @@
+/* Moeda renderizada pelo CSS: independe da fonte de emojis do Windows/OBS. */
+.coin-icon,
+.coin-value::after,
+.rank .v.coin-value::after {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  min-width: 1em;
+  border: 1px solid #d79520;
+  border-radius: 50%;
+  vertical-align: -0.09em;
+  background:
+    radial-gradient(circle at 30% 25%, #fff4ba 0%, transparent 32%),
+    radial-gradient(circle, #edb63a 0 35%, #ac6d13 36% 44%, #ffdf79 45% 62%, #e9a321 63% 100%);
+  box-shadow: inset 0 0 0 1px #ffe69d99, 0 1px 2px #0005;
+  flex: 0 0 auto;
+}
+.coin-value::after,
+.rank .v.coin-value::after {
+  content: "";
+  margin-left: .32em;
+}
+.coin-value { white-space: nowrap; }
+.gift-pick button small.gift-price {
+  font-size: .72rem;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #ffcf66;
+}
+.gift-price.coin-value::after { width: 12px; height: 12px; min-width: 12px; }
