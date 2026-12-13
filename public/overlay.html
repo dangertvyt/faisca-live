@@ -240,8 +240,9 @@
 
   @media (prefers-reduced-motion: reduce) { .rays, .ring, .t-box::before { animation: none !important; } }
 </style>
+<link rel="stylesheet" href="/css/overlay-pro.css">
 </head>
-<body>
+<body data-theme="cinema" data-motion="normal">
 <div class="offline" id="offline">Faísca Live: sem conexão com o servidor</div>
 
 <div class="w" id="alertas"></div>
@@ -274,6 +275,7 @@
   <div class="bt-banner" id="bt-banner"></div>
 </div></div>
 <div class="w" id="contador"><div class="counters" id="counters"></div></div>
+<div class="w" id="ultimoapoio"><div id="support-content"></div></div>
 <div class="w" id="audio"></div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -294,6 +296,21 @@ const AV = '/img/avatar.svg';
 $(W)?.classList.add('on');
 FaiscaAudio.setSoundBase(`/sons/${encodeURIComponent(KEY)}/`);
 let cfg = null, stats = {};
+function applyVisual() {
+  const V = cfg?.visual || {};
+  document.body.dataset.theme = ['cinema','neon','clean','classic'].includes(V.theme) ? V.theme : 'cinema';
+  document.body.dataset.motion = V.motion === 'light' ? 'light' : 'normal';
+}
+let supportKey = '';
+function renderSupport() {
+  if (W !== 'ultimoapoio') return;
+  const item = stats?.ranks?.coins?.last;
+  const root = $('support-content');
+  const key = item ? String(item.t) + '|' + (item.uniqueId || item.nickname) + '|' + item.value : 'empty';
+  if (supportKey === key) return;
+  supportKey = key;
+  root.innerHTML = item ? `<div class="support-card new">${avatarHTML(item, false)}<div class="support-person"><div class="support-caption">Último apoiador</div><div class="support-name">${esc(item.nickname)}</div></div><span class="support-value">+${fmt(item.value)} 🪙</span></div>` : '<div class="support-card"><div class="support-person"><div class="support-caption">Último apoiador</div><div class="support-name">Aguardando presente</div></div></div>';
+}
 
 // ---------- Quem está no topo dos presentes (ganha a coroa) ----------
 function topGifterKey() {
@@ -313,6 +330,7 @@ function avatarHTML(user, crowned) {
 // ---------- Confete ----------
 const CF_COLORS = ['#ffd166', '#ff7a59', '#e8336d', '#06d6a0', '#3a86ff', '#8338ec', '#ffffff'];
 function confetti(x, y, n = 70, colors = CF_COLORS) {
+  if (document.body.dataset.motion === "light") n = Math.min(n, 12);
   for (let i = 0; i < n; i++) {
     const p = document.createElement('div');
     p.className = 'cf';
@@ -691,9 +709,9 @@ const socket = io({ auth: { overlay: KEY } });
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
-socket.on('config', c => { cfg = c; FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
-socket.on('stats', s => { if (PREVIEW && demoStats) { const B = BOARDS[W]; if (B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); });
-socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
+socket.on('config', c => { cfg = c; applyVisual(); FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
+socket.on('stats', s => { if (PREVIEW && W === 'ultimoapoio' && !s.ranks?.coins?.last) return; if (PREVIEW && demoStats) { const B = BOARDS[W]; if ((B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) || (W === 'ultimoapoio' && s.ranks?.coins?.last)) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); renderSupport(); });
+socket.on('timer', t => { timerLocal = { running: t.running, remaining: PREVIEW && !t.remaining ? 4530000 : t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);
 socket.on('alert', a => { if (a.show !== false) showAlert(a); if (PLAY_AUDIO) FaiscaAudio.alert(a); });
 socket.on('speak', s => { if (PLAY_AUDIO) FaiscaAudio.say(s.text); });
@@ -729,8 +747,11 @@ function demo() {
   if (W === 'chat') [['Ana', 'Boa noite, galera! 👋', 3], ['Lucas', 'Que live top 🔥', 1], ['Bia', 'enviou 1x Rose', 0, true], ['Pedro', 'Manda um salve pra mim!', 5]].forEach(([n, c, l, s], i) => setTimeout(() => addChat({ user: u(n), comment: c, level: l, system: s }), i * 350));
   if (W === 'roleta') { $('roleta').classList.add('show'); $('w-title').textContent = cfg.wheel.title; drawWheel(cfg.wheel.items, -Math.PI / 2 - Math.PI / Math.max(1, cfg.wheel.items.length)); }
   if (W === 'emojis') setInterval(() => rain(['🔥', '😂', '❤️', '😍', '🎉'].slice(0, 2 + Math.floor(Math.random() * 3))), 1500);
+  if (W === 'metas') { for (const g of cfg.goals) if (!stats[g.type]) stats[g.type] = Math.floor(g.target * .64); renderGoals(); }
+  if (W === 'contador') { stats = { ...stats, viewers: stats.viewers || 237, likes: stats.likes || 8240, diamonds: stats.diamonds || 1560 }; renderRanking(); }
   if (W === 'ranking') renderRanking();
   if (BOARDS[W]) { const k = BOARDS[W].k; if (!(stats.ranks && stats.ranks[k] && stats.ranks[k].total)) { const R = { ...(stats.ranks || {}) }; R[k] = { total: k === 'coins' ? 2140 : 18450, top: [{ uniqueId: 'ana', nickname: 'Ana', value: k === 'coins' ? 1200 : 9800 }, { uniqueId: 'lucas', nickname: 'Lucas', value: k === 'coins' ? 640 : 5200 }, { uniqueId: 'bia', nickname: 'Bia', value: k === 'coins' ? 300 : 3450 }], last: { uniqueId: 'lucas', nickname: 'Lucas', value: k === 'coins' ? 30 : 15, t: 1 } }; stats = { ...stats, ranks: R }; demoStats = true; } renderBoard(); }
+  if (W === 'ultimoapoio') { stats.ranks = { ...(stats.ranks || {}), coins: { ...(stats.ranks?.coins || {}), last: stats.ranks?.coins?.last || { nickname: 'Ana', avatar: AV, value: 25, t: 1 } } }; renderSupport(); }
   if (W === 'pontos') renderPoints([{ uniqueId: 'ana', nickname: 'Ana', points: 2400, level: 25 }, { uniqueId: 'pedro', nickname: 'Pedro', points: 860, level: 9 }, { uniqueId: 'duda', nickname: 'Duda', points: 310, level: 4 }]);
 }
 </script>

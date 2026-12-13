@@ -1,0 +1,104 @@
+/* Mantém o comportamento/estado do jogo original; apresentação Pro opcional. */
+body[data-arena="pro"] {
+  --red: #ff345d; --red-d: #a10732; --blue: #4298ff; --blue-d: #143ba8;
+  --gold: #ffda80; --ink: #0a0d16;
+}
+body[data-arena="pro"] .bg {
+  background: radial-gradient(ellipse at 25% 20%, #aa29494d, transparent 46%), radial-gradient(ellipse at 75% 20%, #2c64e54d, transparent 46%), linear-gradient(#080c19,#171f37 55%,#080b13);
+}
+body[data-arena="pro"] .bg.clear { background: transparent; }
+body[data-arena="pro"] .crowd { opacity: .66; background-size: 19px 23px,27px 31px; filter: blur(.65px); }
+body[data-arena="pro"] .floor { background: radial-gradient(ellipse at 50% 38%,#556584 0%,#28344b 50%,#151e30 100%); border-top: 2px solid #a7b9da55; bottom: 9%; height: 32%; }
+body[data-arena="pro"] .floor::after { opacity: .12; font-size: 145px; top: 14%; }
+body[data-arena="pro"] .apron { background: linear-gradient(180deg,#222e44,#101725 47%,#0a0d16); border-top: 3px solid #ffda8080; color: #dfeaff; font-size: clamp(12px,2.1vw,24px); }
+body[data-arena="pro"] .rope { height: 5px; box-shadow: 0 2px 4px #0009,inset 0 1px 1px #fff8; }
+body[data-arena="pro"] .rope.front { opacity: .82; }
+body[data-arena="pro"] .rope.f1 { bottom: 27%; }
+body[data-arena="pro"] .rope.f2 { bottom: 20%; }
+body[data-arena="pro"] .rope.f3 { bottom: 13%; }
+body[data-arena="pro"] .post.fl, body[data-arena="pro"] .post.fr { height: 29%; background: linear-gradient(90deg,#606c85,#eaf4ff,#657795); }
+body[data-arena="pro"] .boxer { width: clamp(126px, 30vw, 365px); height: clamp(172px, 54vh, 420px); bottom: 15%; }
+body[data-arena="pro"] .boxer.s0 { left: calc(50% - clamp(126px,30vw,365px) - 1%); }
+body[data-arena="pro"] .boxer.s1 { right: calc(50% - clamp(126px,30vw,365px) - 1%); }
+body[data-arena="pro"] .boxer.alone.s0 { left: calc(50% - clamp(126px,30vw,365px) / 2); }
+body[data-arena="pro"] .boxer.enter.s0 { left: 2%; opacity: 0; }
+body[data-arena="pro"] .boxer.enter.s1 { right: 2%; opacity: 0; }
+body[data-arena="pro"] .boxer .body::before { content: ''; position: absolute; bottom: 0; left: 13%; width: 74%; height: 8%; border-radius: 50%; background: #000a; filter: blur(8px); }
+body[data-arena="pro"] .boxer .sprite { position: absolute; inset: 0; background-size: contain; background-position: center bottom; background-repeat: no-repeat; filter: drop-shadow(0 7px 7px #0008); background-image: var(--guard); }
+body[data-arena="pro"] .boxer.punch-f .sprite, body[data-arena="pro"] .boxer.punch-b .sprite { background-image: var(--jab); }
+body[data-arena="pro"] .boxer.hook .sprite { background-image: var(--hook); }
+body[data-arena="pro"] .boxer.win .sprite { background-image: var(--win); }
+body[data-arena="pro"] .boxer.giant .sprite { filter: drop-shadow(0 0 10px var(--tc)) drop-shadow(0 7px 7px #0008); }
+body[data-arena="pro"] .boxer .tag { bottom: -22px; padding: 5px 13px; max-width: 92%; display:flex; align-items:center; gap:7px; background: #0b1120e8; border: 1px solid var(--tc); border-bottom: 3px solid var(--tc); border-radius: 7px; box-shadow:0 4px 14px #0009; font-size: clamp(12px,1.6vw,19px); }
+body[data-arena="pro"] .tag img { width: 26px; height: 26px; border-radius:50%; object-fit: cover; flex: none; border:1px solid var(--tc); }
+body[data-arena="pro"] .tag span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+body[data-arena="pro"] .boxer .bubble { inset: -1% -4%; border: 2px solid #8cdcffbf; }
+body[data-arena="pro"] .boxer .stars { top: 0; }
+body[data-arena="pro"] .hud { gap: 14px; top: 16px; left: 18px; right: 18px; }
+body[data-arena="pro"] .plate { min-width: 0; background: linear-gradient(115deg,#101726f5,#202a40ef); border: 1px solid var(--tc); border-bottom: 3px solid var(--tc); border-radius:10px; box-shadow:0 5px 18px #0007; }
+body[data-arena="pro"] .plate .av { border-radius: 10px; }
+body[data-arena="pro"] .hp { height: 19px; border-radius:4px; background: #060b14; }
+body[data-arena="pro"] .hp i { border-radius:3px; background: linear-gradient(90deg,#19bc82,#91fa9f); }
+body[data-arena="pro"] .hp i.mid { background: linear-gradient(90deg,#c88613,#ffe46b); }
+body[data-arena="pro"] .hp i.low { background: linear-gradient(90deg,#cc2342,#ff676f); }
+body[data-arena="pro"] .rnd { border-color: #ffda8066; border-radius:9px; background:#11192bef; min-width: 115px; }
+body[data-arena="pro"] .rnd b { color:var(--gold); }
+body[data-arena="pro"] .cheer { width: clamp(130px,24vw,310px); }
+body[data-arena="pro"] .cheer .bar { border:1px solid #ffffff40; border-radius:6px; }
+body[data-arena="pro"] .hint { border: 1px solid #ffda8070; background:#101726ed; border-radius:9px; max-width: calc(100% - 22px); white-space:normal; text-align:center; font-size:clamp(14px,2vw,22px); padding:8px 16px; }
+body[data-arena="pro"] .waitbox { top:27%; width: min(90%,800px); padding:22px; border: 1px solid #ffda8055; border-radius:14px; background:#101727cd; box-shadow:0 8px 30px #0007; }
+body[data-arena="pro"] .waitbox .t { font-size: clamp(25px,4.4vw,46px); }
+body[data-arena="pro"] .waitbox .s { font-size:clamp(14px,2.3vw,22px); }
+body[data-arena="pro"] .winbox { width: 95%; }
+body[data-arena="pro"] .winbox .ribbon { border:1px solid #fff0b8; background:linear-gradient(145deg,#fff1a6,#ffb84f); border-radius:12px; font-size:clamp(21px,4vw,40px); max-width:100%; overflow-wrap:anywhere; }
+body[data-arena="pro"] .wd { background: linear-gradient(115deg,#101726f5,#202a40ef); border:1px solid #ffffff28; border-left:3px solid #ffda80; border-radius:12px; max-width:calc(100% - 40px); min-width:0; }
+body[data-arena="pro"] .wd .lbl { background: transparent; color:var(--gold); padding-left:0; border-radius:0; }
+body[data-arena="pro"] .pu-row,body[data-arena="pro"] .now-card { border-radius:7px; }
+body[data-arena="pro"] .wd .champs { padding-top: 22px; }
+body[data-motion="light"] .spot, body[data-motion="light"] .boxer:not(.hit):not(.ko):not(.win) .body, body[data-motion="light"] .hint { animation: none; }
+body[data-motion="light"] .whiteflash { display: none; }
+body[data-motion="light"] .stage.zoom-0,body[data-motion="light"] .stage.zoom-1 { transform: none; }
+@media (max-aspect-ratio: 3/4) {
+  body[data-arena="pro"] .boxer { width: 43vw; height: 42vh; bottom: 21%; }
+  body[data-arena="pro"] .boxer.s0 { left: 5%; }
+  body[data-arena="pro"] .boxer.s1 { right: 5%; }
+  body[data-arena="pro"] .boxer.alone.s0 { left: 28.5%; }
+  body[data-arena="pro"] .hud { grid-template-columns: 1fr 1fr; gap: 7px; top: 10px; left: 8px; right: 8px; }
+  body[data-arena="pro"] .center { order: 3; grid-column: 1/-1; }
+  body[data-arena="pro"] .plate { padding: 6px 7px; gap: 6px; }
+  body[data-arena="pro"] .plate .av { width: 32px; height: 32px; }
+  body[data-arena="pro"] .plate .nm { font-size: 15px; }
+  body[data-arena="pro"] .cheer { width: min(72vw,300px); }
+  body[data-arena="pro"] .cheer p { font-size: 12px; }
+  body[data-arena="pro"] .big .t { font-size: clamp(48px,12vw,100px); }
+  body[data-arena="pro"] .vs { gap:5px; }
+  body[data-arena="pro"] .vs .n { font-size: 20px; padding: 6px; }
+  body[data-arena="pro"] .vs .x { font-size: 45px; }
+  body[data-arena="pro"] .pu-banner { top: 190px !important; font-size: 17px; max-width:95%; white-space:normal; }
+  body[data-arena="pro"] .waitbox { top: 27%; }
+}
+body[data-arena="pro"] .boxer.s0 { --guard: url('/img/arena/red-guard.webp'); --jab: url('/img/arena/red-jab.webp'); --hook: url('/img/arena/red-hook.webp'); --win: url('/img/arena/red-win.webp'); }
+body[data-arena="pro"] .boxer.s1 { --guard: url('/img/arena/blue-guard.webp'); --jab: url('/img/arena/blue-jab.webp'); --hook: url('/img/arena/blue-hook.webp'); --win: url('/img/arena/blue-win.webp'); }
+body[data-arena="pro"] .boxer.punch-f .sprite, body[data-arena="pro"] .boxer.punch-b .sprite,body[data-arena="pro"] .boxer.hook .sprite { transform: translateX(8%); }
+/* Fundo original em WebP, independente do ringue para permitir transparência. */
+body[data-arena="pro"] .bg {
+  background-image: linear-gradient(180deg,#050a144d,transparent 40%,#0407114d),url('/img/arena/stadium.webp');
+  background-size: cover; background-position: center;
+}
+body[data-arena="pro"] .bg.clear { background: none; }
+body[data-arena="pro"] .crowd { opacity: 0; }
+body[data-arena="pro"] .boxer .tag { bottom: -53px; }
+@media (min-aspect-ratio: 3/4) {
+  body[data-arena="pro"] .boxer.s0 { left: calc(55% - clamp(126px,30vw,365px)); }
+  body[data-arena="pro"] .boxer.s1 { right: calc(55% - clamp(126px,30vw,365px)); }
+  body[data-arena="pro"] .boxer.alone.s0 { left: calc(50% - clamp(126px,30vw,365px) / 2); }
+  body[data-arena="pro"] .boxer.enter.s0 { left:2%; }
+  body[data-arena="pro"] .boxer.enter.s1 { right:2%; }
+}
+@media (max-aspect-ratio: 3/4) {
+  body[data-arena="pro"] .boxer.s0 { left: 12%; }
+  body[data-arena="pro"] .boxer.s1 { right: 12%; }
+  body[data-arena="pro"] .boxer.alone.s0 { left:28.5%; }
+  body[data-arena="pro"] .boxer.enter.s0 { left:2%; }
+  body[data-arena="pro"] .boxer.enter.s1 { right:2%; }
+}

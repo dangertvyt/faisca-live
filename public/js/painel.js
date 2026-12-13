@@ -395,6 +395,7 @@ const WIDGETS = [
   ['batalha', '⚔️ Batalha de presentes', 'Dois presentes disputam; o primeiro a chegar na meta vence.'],
   ['topmoedas', '🪙 Top moedas', 'Quem mais mandou moedas em presentes, salvo entre as lives.'],
   ['arena', '🥊 Arena (jogo de boxe)', 'O ringue com a luta. Configure na aba Jogos.'],
+  ['ultimoapoio', '🎁 Último apoiador', 'Destaque quem enviou o presente mais recente e seu valor em moedas.'],
   ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
   ['audio', '🔊 Só áudio', 'Toca sons e a voz sem mostrar nada (para o LIVE Studio capturar o áudio).']
 ];
@@ -404,7 +405,7 @@ function renderOverlays() {
     const url = overlayUrl(w, audio && w === 'alertas' ? { audio: 1 } : {});
     return `<div class="card"><h3>${title}</h3><p class="muted" style="font-size:.9rem">${desc}</p>
       <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly value="${esc(url)}"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a></div>
-      ${w !== 'audio' ? `<div class="wpreview"><iframe data-preview="${w}" title="Prévia ${esc(title)}"></iframe></div>` : ''}</div>`;
+      ${w !== 'audio' ? `<div class="wpreview"><iframe loading="lazy" data-preview="${w}" title="Prévia ${esc(title)}"></iframe></div>` : ''}</div>`;
   }).join('');
   refreshPreviews();
 }
@@ -417,6 +418,7 @@ document.addEventListener('click', e => {
   }
 });
 function refreshPreviews() {
+  $$('.tab:not(.active) iframe[data-preview][src]').forEach(f => { f.removeAttribute('src'); delete f.dataset.src; });
   $$('.tab.active iframe[data-preview]').forEach(f => {
     const want = overlayUrl(f.dataset.preview, { preview: 1 });
     if (f.dataset.src !== want) { f.dataset.src = want; f.src = want; }
@@ -722,7 +724,7 @@ function renderArenaTab() {
   $('#ar-fx-help').innerHTML = Object.values(ARENA_FX).map(e => `<span class="chip">${e.emoji} ${esc(e.name)}: ${esc(e.desc)}</span>`).join(' ');
   $('#ar-widgets').innerHTML = ARENA_WIDGETS.map(([w, t, d]) => `<div class="card"><h3>${t}</h3><p class="muted" style="font-size:.9rem">${d}</p>
       <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly value="${esc(overlayUrl(w))}"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" href="${esc(overlayUrl(w))}" target="_blank" rel="noopener">Abrir</a></div>
-      <div class="wpreview"><iframe data-preview="${w}" title="Prévia ${esc(t)}"></iframe></div></div>`).join('');
+      <div class="wpreview"><iframe loading="lazy" data-preview="${w}" title="Prévia ${esc(t)}"></iframe></div></div>`).join('');
   refreshPreviews();
   renderArenaLive();
 }

@@ -191,8 +191,9 @@
   .pm-lock b { display: block; font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; color: #FFD23F; margin-bottom: 4px; }
   .offline { position: absolute; left: 10px; bottom: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; z-index: 99; }
 </style>
+<link rel="stylesheet" href="/css/arena-pro.css">
 </head>
-<body>
+<body data-arena="pro" data-motion="normal">
 <div class="offline" id="offline">Faísca Live: sem conexão</div>
 
 <!-- ============ RINGUE ============ -->
@@ -234,6 +235,15 @@ const AV = '/img/avatar.svg';
 const TC = ['#FF3D5A', '#3D8BFF'];
 $(W).classList.add('on');
 let st = null, cfg = null, clockSkew = 0;
+let demoPlaying = false;
+function arenaStyle() { return cfg?.arena?.style === 'classic' ? 'classic' : 'pro'; }
+function applyArenaVisual() {
+  document.body.dataset.arena = arenaStyle();
+  document.body.dataset.motion = cfg?.visual?.motion === 'light' ? 'light' : 'normal';
+}
+// Pré-carrega poses para evitar flashes na primeira animação de cada lutador.
+if (W === 'ringue') for (const team of ['red','blue']) for (const pose of ['guard','jab','hook','win']) { const img = new Image(); img.src = '/img/arena/' + team + '-' + pose + '.webp'; }
+
 
 // ---------- Sons do ringue (sintetizados) ----------
 let actx = null;
@@ -277,13 +287,16 @@ function boxerSVG(side) {
 function ensureBoxer(side, f) {
   const box = $('boxers');
   let el = box.querySelector(`.boxer.s${side}`);
-  if (!f) { if (el) { el.style.opacity = 0; setTimeout(() => el.remove(), 500); } return null; }
-  if (!el || el.dataset.id !== f.uniqueId) {
+  if (!f) { if (el) el.remove(); return null; }
+  const style = arenaStyle();
+  if (!el || el.dataset.id !== f.uniqueId || el.dataset.style !== style) {
     if (el) el.remove();
     el = document.createElement('div');
-    el.className = `boxer s${side} enter`; el.dataset.id = f.uniqueId;
+    el.className = `boxer s${side} enter`; el.dataset.id = f.uniqueId; el.dataset.style = style;
     el.style.setProperty('--tc', TC[side]);
-    el.innerHTML = `<div class="body">${boxerSVG(side)}<div class="head"><img src="${esc(f.avatar || AV)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'"></div><div class="stars">💫 ⭐ 💫</div><div class="bubble"></div></div><div class="tag disp shadow">${esc(f.nickname)}</div>`;
+    const picture = `<img src="${esc(f.avatar || AV)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'">`;
+    const model = style === 'pro' ? '<div class="sprite" aria-hidden="true"></div>' : `${boxerSVG(side)}<div class="head">${picture}</div>`;
+    el.innerHTML = `<div class="body">${model}<div class="stars">💫 ⭐ 💫</div><div class="bubble"></div></div><div class="tag disp shadow">${style === 'pro' ? picture + '<span>' + esc(f.nickname) + '</span>' : esc(f.nickname)}</div>`;
     box.append(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('enter')));
   }
@@ -359,6 +372,7 @@ setInterval(() => { const c = $('clock'); if (c && st && st.phase === 'fight') c
 
 // ---------- Efeitos ----------
 function confetti(x, y, n) {
+  if (document.body.dataset.motion === 'light') n = Math.min(n, 12);
   const colors = ['#FFD23F', '#FF3D5A', '#3D8BFF', '#2ED3A0', '#fff', '#B98CFF'];
   for (let i = 0; i < n; i++) {
     const p = document.createElement('div'); p.className = 'cf'; p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.background = colors[i % colors.length];
@@ -396,7 +410,7 @@ function onPunch(e) {
   noiseHit(big ? .7 : .4, big ? 500 : 320, big ? .25 : .15);
   if (Math.random() < .25) flashCam();
 }
-function flashCam() { const c = $('crowd').getBoundingClientRect(); const f = document.createElement('div'); f.className = 'flash'; f.style.left = (Math.random() * innerWidth) + 'px'; f.style.top = (c.top + Math.random() * c.height) + 'px'; document.body.append(f); setTimeout(() => f.remove(), 400); }
+function flashCam() { if (document.body.dataset.motion === 'light') return; const c = $('crowd').getBoundingClientRect(); const f = document.createElement('div'); f.className = 'flash'; f.style.left = (Math.random() * innerWidth) + 'px'; f.style.top = (c.top + Math.random() * c.height) + 'px'; document.body.append(f); setTimeout(() => f.remove(), 400); }
 setInterval(() => { if (W === 'ringue' && st && st.phase === 'fight' && Math.random() < .5) flashCam(); }, 700);
 function bigText(html, ms = 1600) { const ov = $('overlay'); const d = document.createElement('div'); d.className = 'big'; d.innerHTML = html; ov.append(d); setTimeout(() => d.remove(), ms); }
 const EFFECT_FX = {
@@ -476,13 +490,27 @@ const socket = io({ auth: { overlay: KEY } });
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link não vale mais. Copie o link novo no painel.</div>'; });
-socket.on('config', c => { cfg = c; renderRing(); renderWidgets(); });
+socket.on('config', c => { cfg = c; applyArenaVisual(); renderRing(); renderWidgets(); });
 socket.on('arena', s => {
   clockSkew = s.now - Date.now();
-  if (PREVIEW && s.phase === 'idle') { const d = demoState(); d.powerups = s.powerups; s = d; clockSkew = 0; }
+  demoPlaying = PREVIEW && s.phase === 'idle';
+  if (demoPlaying) { const d = demoState(); d.powerups = s.powerups; s = d; clockSkew = 0; }
   st = s; renderRing(); renderWidgets();
 });
 socket.on('arenaFx', onFx);
+// Demonstração somente local: não movimenta pontos, presentes ou a arena da conta.
+if (PREVIEW && W === 'ringue') {
+  let previewSide = 0;
+  setInterval(() => {
+    if (!demoPlaying || !st || st.phase !== 'fight') return;
+    if (st.phaseEndsAt <= Date.now() || st.f.some(x => x.hp < 15)) { st = demoState(); renderRing(); }
+    const side = previewSide++ % 2, dmg = 4 + Math.floor(Math.random() * 8);
+    st.f[1 - side].hp = Math.max(0, st.f[1 - side].hp - dmg);
+    st.f[side].energy = (st.f[side].energy + 12) % 100;
+    renderRing();
+    onPunch({ side, dmg, kind: previewSide % 4 === 0 ? 'hook' : 'jab' });
+  }, 1550);
+}
 // ---------- Recurso Premium ----------
 function premiumLock(active, label) {
   let el = document.getElementById('pm-lock');

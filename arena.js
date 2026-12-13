@@ -23,7 +23,7 @@ export function arenaDefaults() {
     joinGift: 'Rose', joinCommand: '!entrar', rounds: 3, roundSeconds: 30, winnerStays: true, maxQueue: 30,
     teamVotes: true, likeEnergy: true, giftEnergy: true, followEnergy: true,
     powerups: ARENA_PRESETS.fair.powerups.map(([gift, effect]) => ({ gift, effect })),
-    background: true, hints: true
+    background: true, hints: true, style: 'pro'
   };
 }
 

@@ -476,6 +476,7 @@
             <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.giftEnergy"> Outros presentes dão energia pro lado da pessoa</label></div>
             <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.followEnergy"> Seguir e compartilhar dão energia</label></div>
             <div class="section-title">Tela</div>
+            <div class="field"><label>Estilo dos lutadores e ringue</label><select data-bind="arena.style"><option value="pro">Arena Pro — lutadores 3D semirrealistas</option><option value="classic">Arena clássica — personagens com foto de perfil no rosto</option></select></div>
             <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.background"> Mostrar o fundo da arena (desligue pra ficar transparente)</label></div>
             <div class="field"><label class="switch"><input type="checkbox" data-bind="arena.hints"> Mostrar a dica de como entrar</label></div>
           </div>
@@ -578,6 +579,15 @@
         <div><b>Como usar:</b> copie um link e adicione como fonte. No <b>TikTok LIVE Studio</b>: Adicionar fonte → Link. No <b>OBS</b>: Fonte → Navegador, largura 1280 e altura 720. Os links são só seus, não compartilhe.</div>
       </div>
       <div class="field"><label class="switch"><input type="checkbox" id="ov-audio"> Tocar áudio dentro do overlay de alertas (use se a aba do painel não ficar aberta)</label></div>
+      <div class="card" style="margin-bottom:16px">
+        <h3>Identidade visual</h3>
+        <p class="muted">Aplique um estilo aos seus overlays. As cores personalizadas de metas, alertas e presentes são preservadas.</p>
+        <div class="row">
+          <div class="field"><label>Tema</label><select data-bind="visual.theme"><option value="cinema">Cinema — esportivo e dourado</option><option value="neon">Neon — violeta e ciano</option><option value="clean">Clean — discreto e escuro</option><option value="classic">Clássico — visual anterior</option></select></div>
+          <div class="field"><label>Efeitos visuais</label><select data-bind="visual.motion"><option value="normal">Completos</option><option value="light">Leves — menos partículas e brilhos</option></select></div>
+        </div>
+        <p class="muted" style="font-size:.85rem;margin-bottom:0">As preferências são salvas na sua conta. Os links antigos continuam funcionando.</p>
+      </div>
       <div class="grid2" id="overlay-list"></div>
 
       <div class="card" style="margin-top:16px">

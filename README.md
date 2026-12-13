@@ -109,3 +109,12 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 - O TikTok não tem uma forma oficial de ler eventos da live. O site usa a biblioteca aberta `tiktok-live-connector`, que pode parar de funcionar quando o TikTok muda alguma coisa. Se isso acontecer, rode `npm update tiktok-live-connector`.
 - A voz do texto-para-fala vem do navegador. No Chrome e no Edge há vozes em português bem naturais.
 - O Faísca Live não é afiliado ao TikTok.
+
+## Atualização visual — Arena Pro e overlays
+
+- Em **Overlays → Identidade visual**, escolha Cinema, Neon, Clean ou Clássico. O modo Leve limita partículas e reduz efeitos decorativos contínuos. A configuração é salva por conta e os links anteriores continuam válidos.
+- Em **Jogos → Tela**, selecione Arena Pro (ilustração semirrealista com quatro poses por canto, foto de perfil na identificação e cenário de estádio) ou Arena clássica (bonecos com a foto no rosto). A lógica de combate, power-ups, fila e pontuação não mudou.
+- O overlay **Último apoiador** usa o registro do último presente válido no ranking de moedas, inclusive entre lives até o ranking ser zerado.
+- A demonstração local da Arena simula golpes na prévia quando o ringue está vazio, sem enviar eventos de teste ao servidor.
+- Overlays e prévias continuam usando a camada transparente do navegador. Desative o fundo da Arena para retirar o estádio e manter o ringue.
+- As artes originais WebP em `public/img/arena/` foram geradas para este projeto e são carregadas localmente, sem CDN ou biblioteca gráfica nova. São sprites 2D renderizados, não modelos 3D animados em tempo real.

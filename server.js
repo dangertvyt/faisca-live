@@ -53,6 +53,7 @@ const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').
 function defaultConfig() {
   return {
     v: 5,
+    visual: { theme: 'cinema', motion: 'normal' },
     username: '',
     signApiKey: '',
     tts: {
