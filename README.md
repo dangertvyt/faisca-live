@@ -144,3 +144,7 @@ A síntese de voz está desativada no painel e overlays; o servidor também bloq
 ## V6.6 — Simular teclas nas regras
 
 Em Ações e eventos → Nova regra, ative Simular teclas e clique no teclado virtual para escolher até quatro teclas simultâneas e o tempo pressionado. Salve ou teste a prévia. A configuração é salva no servidor e o evento keyActionPreview é enviado apenas ao painel autenticado quando a regra dispara. O navegador não simula teclas do Windows, Free Fire ou emulador; a execução nativa está reservada à próxima versão desktop. Não há auxiliar, código de pareamento ou instalação extra nesta versão web. A narração permanece desativada.
+
+## V6.7 — Login Google no Windows
+
+O aplicativo V1.1 abre o login no navegador padrão. O callback Google continua o mesmo endereço HTTPS já configurado no Google Cloud. Depois do login, o servidor envia um código descartável ao loopback 127.0.0.1 do aplicativo e o aplicativo troca o código por uma sessão HTTPS, com desafio SHA-256, estado aleatório e validade de dois minutos. O login web normal continua disponível. Não são necessárias novas variáveis ou URLs de retorno no Google Cloud. Use uma única instância do Railway (os estados OAuth e códigos temporários ficam em memória).

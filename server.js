@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEulerRoute } from 'tiktok-live-connector';
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
+import { parseDesktopGoogle, desktopRedirect, DesktopGoogleCodes } from './desktop-google.js';
 import { normalizeKeyAction } from './key-actions.js';
 import { TTS_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
@@ -1106,6 +1107,7 @@ app.post('/api/login', (req, res) => {
 const G_ID = process.env.GOOGLE_CLIENT_ID || '';
 const G_KEY = process.env.GOOGLE_CLIENT_SECRET || '';
 const googleReady = !!(G_ID && G_KEY);
+const desktopGoogleCodes = new DesktopGoogleCodes();
 const googleStates = new Map(); // state -> { exp, link: id da conta (quando é pra ligar numa conta existente) }
 function siteBase(req) {
   if (/^https:\/\//i.test(configuredAppUrl)) return configuredAppUrl.replace(/\/+$/, '');
@@ -1124,11 +1126,11 @@ function googleLoginFromEmail(email, name) {
   return login;
 }
 app.get('/api/site', (_req, res) => res.json({ google: googleReady }));
-function newGoogleState(link, ref = '') {
+function newGoogleState(link, ref = '', desktop = null) {
   const now = Date.now();
   for (const [k, v] of googleStates) if (v.exp < now) googleStates.delete(k);
   const state = uid(24);
-  googleStates.set(state, { exp: now + 10 * 60e3, link, ref });
+  googleStates.set(state, { exp: now + 10 * 60e3, link, ref, desktop });
   return state;
 }
 // Painel: ligar o Google numa conta que já existe (código de uso único, sem o token no endereço)
@@ -1139,20 +1141,26 @@ app.post('/api/google/link-start', auth, (req, res) => {
 // Começa o login com Google
 app.get('/auth/google', (req, res) => {
   if (!googleReady) return res.redirect('/?erro=google-off#entrar');
+  let desktop;
+  try { desktop = parseDesktopGoogle(req.query); } catch { return res.status(400).send('Retorno desktop inválido.'); }
   let state = String(req.query.s || '');
+  if (desktop && state) return res.status(400).send('Retorno desktop inválido.');
   const pending = state && googleStates.get(state);
   if (state && (!pending || pending.exp < Date.now() || !pending.link)) return res.redirect('/?erro=google-expirou#entrar');
-  if (!state) state = newGoogleState(null, normCode(req.query.ref));
+  if (!state) state = newGoogleState(null, normCode(req.query.ref), desktop);
   res.setHeader('Set-Cookie', `g_state=${state}; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${req.secure ? '; Secure' : ''}`);
   const q = new URLSearchParams({ client_id: G_ID, redirect_uri: siteBase(req) + '/auth/google/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' });
   res.redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q);
 });
 app.get('/auth/google/callback', async (req, res) => {
-  const fail = code => res.redirect(`/?erro=${code}#entrar`);
   const state = String(req.query.state || ''), saved = googleStates.get(state);
+  const valid = googleReady && saved && saved.exp >= Date.now() && readCookie(req, 'g_state') === state;
+  if (!valid) return res.redirect('/?erro=google-expirou#entrar');
   googleStates.delete(state);
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Referrer-Policy','no-referrer');
+  const fail = code => res.redirect(saved.desktop ? desktopRedirect(saved.desktop,{error:code}) : `/?erro=${code}#entrar`);
   if (req.query.error) return fail('google-cancelado');
-  if (!googleReady || !saved || saved.exp < Date.now() || readCookie(req, 'g_state') !== state) return fail('google-expirou');
   res.setHeader('Set-Cookie', `g_state=; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`);
   try {
     const tok = await fetch('https://oauth2.googleapis.com/token', {
@@ -1183,6 +1191,11 @@ app.get('/auth/google/callback', async (req, res) => {
     }
     const ch = getChannel(id); if (!ch) return fail('google-erro');
     ch.acc.google = { ...ch.acc.google, ...google };
+    if (saved.desktop) {
+      ch.save();
+      const code = desktopGoogleCodes.issue(id, saved.desktop);
+      return res.redirect(desktopRedirect(saved.desktop,{code}));
+    }
     const token = uid(24);
     ch.acc.tokens = [...(ch.acc.tokens || []).slice(-4), token];
     index.byToken.set(token, id); ch.save();
@@ -1191,6 +1204,19 @@ app.get('/auth/google/callback', async (req, res) => {
     console.error('[google]', e?.message || e);
     fail('google-erro');
   }
+});
+// O retorno ao Windows leva apenas um código curto; a sessão é emitida por HTTPS.
+app.post('/api/desktop/google/exchange', (req, res) => {
+  res.setHeader('Cache-Control','no-store');
+  if (tooMany(req.ip)) return res.status(429).json({error:'Muitas tentativas. Aguarde.'});
+  const id = desktopGoogleCodes.redeem(req.body);
+  const ch = id && getChannel(id);
+  if (!ch) return res.status(401).json({error:'Código inválido ou expirado. Entre novamente.'});
+  const token = uid(24);
+  ch.acc.tokens = [...(ch.acc.tokens || []).slice(-4), token];
+  index.byToken.set(token,id);
+  ch.save();
+  res.json({token});
 });
 app.post('/api/google/unlink', auth, (req, res) => {
   const acc = req.ch.acc;
