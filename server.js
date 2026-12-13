@@ -13,18 +13,22 @@ import { Server } from 'socket.io';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEulerRoute } from 'tiktok-live-connector';
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
 import { KeyboardBridge, normalizeKeyAction, keyHash, newBridgeToken, validBridgeToken } from './keyboard.js';
+import { GOOGLE_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const CHANNELS_DIR = path.join(DATA_DIR, 'canais');
 const SOUNDS_ROOT = path.join(DATA_DIR, 'sons');
+const VIDEOS_ROOT = path.join(DATA_DIR, 'videos');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const SITE_EULER_KEY = process.env.EULER_API_KEY || '';      // chave Euler Stream do site (recomendado)
 const IDLE_DISCONNECT_MIN = Number(process.env.IDLE_DISCONNECT_MIN || 15);
 const MAX_SOUND_MB = Number(process.env.MAX_SOUND_MB || 5);
 const MAX_SOUNDS = Number(process.env.MAX_SOUNDS || 40);
+const MAX_VIDEO_MB = Math.max(1, Math.min(100, Number(process.env.MAX_VIDEO_MB) || 25));
+const MAX_VIDEOS = Math.max(1, Math.min(50, Math.floor(Number(process.env.MAX_VIDEOS) || 12)));
 
 // ---------------------------------------------------------------------------
 // Premium (Mercado Pago Checkout Pro)
@@ -44,6 +48,7 @@ const mpClient = MP_TOKEN ? new MercadoPagoConfig({ accessToken: MP_TOKEN, optio
 
 fs.mkdirSync(CHANNELS_DIR, { recursive: true });
 fs.mkdirSync(SOUNDS_ROOT, { recursive: true });
+fs.mkdirSync(VIDEOS_ROOT, { recursive: true });
 
 const uid = (n = 8) => crypto.randomBytes(n).toString('base64url').slice(0, n + 2);
 const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').trim();
@@ -59,7 +64,7 @@ function defaultConfig() {
     signApiKey: '',
     tts: {
       enabled: true, mode: 'all', prefix: '!', template: '{nome} disse: {mensagem}',
-      voice: '', rate: 1, pitch: 1, volume: 1, maxLength: 150, readName: true,
+      voice: GOOGLE_VOICE, rate: 1, pitch: 1, volume: 1, maxLength: 150, readName: true,
       skipLinks: true, skipCommands: true, minPoints: 0, cooldownPerUser: 0,
       blockedWords: [], blockedUsers: [], readEvents: true, onlyFollowers: false
     },
@@ -109,7 +114,7 @@ function defaultConfig() {
 function rule(name, trigger, sound, overlay = {}, tts = '') {
   return {
     id: uid(), enabled: true, name, trigger,
-    sound: { src: sound, volume: 1 },
+    sound: { src: sound, volume: 1 }, video: null,
     overlay: { show: true, text: '', image: 'avatar', duration: 5, color: '#ff4d6d', animation: 'pop', ...overlay },
     tts, obsScene: '', obsSource: '', webhook: '', keyAction: null, timerAdd: 0, wheel: false, cooldown: 0, minPoints: 0, stop: false
   };
@@ -209,6 +214,11 @@ app.set('trust proxy', 1);
 const server = http.createServer(app);
 const io = new Server(server);
 
+// Autentique antes de aceitar o corpo binário; não aumente o limite das outras APIs.
+app.post('/api/videos', auth, express.raw({ type: 'application/octet-stream', limit: Math.floor(MAX_VIDEO_MB * 1024 * 1024) }), uploadVideo, (err, req, res, next) => {
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: `O vídeo pode ter no máximo ${MAX_VIDEO_MB} MB.` });
+  return next(err);
+});
 app.use(express.json({ limit: `${MAX_SOUND_MB * 1.5 + 1}mb` }));
 // Termos e Privacidade: o e-mail de contato vem da variável CONTACT_EMAIL
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || '';
@@ -223,6 +233,7 @@ for (const page of ['termos', 'privacidade']) {
 }
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use('/sons', express.static(SOUNDS_ROOT, { maxAge: '1h' }));
+app.use('/videos', express.static(VIDEOS_ROOT, { index: false, dotfiles: 'deny', maxAge: 0, setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff') }));
 
 // Proteção simples contra tentativas de senha em massa
 const attempts = new Map();
@@ -343,6 +354,7 @@ class Channel {
     this.id = acc.id;
     this.acc = acc;
     this.config = deepMerge(defaultConfig(), acc.config || {});
+    this.config.tts.voice = GOOGLE_VOICE;
     // v2: alertas de presente passam a mostrar a foto da pessoa junto com o presente
     if (!acc.config?.v || acc.config.v < 2) {
       for (const r of this.config.rules) if (r.trigger?.type === 'gift' && r.overlay?.image === 'gift') r.overlay.image = 'both';
@@ -382,6 +394,7 @@ class Channel {
     this.dirty = false;
     this.lastActivity = Date.now();
     this.soundsDir = path.join(SOUNDS_ROOT, acc.overlayKey);
+    this.videosDir = path.join(VIDEOS_ROOT, acc.overlayKey);
   }
 
   // ---------------- Premium ----------------
@@ -846,9 +859,10 @@ class Channel {
       user: ev.user ? { uniqueId: ev.user.uniqueId, nickname: ev.user.nickname } : null,
       duration: Number(o.duration) || 5, color: o.color || '#ff4d6d', animation: o.animation || 'pop',
       sound: r.sound?.src ? { src: r.sound.src, volume: Number(r.sound.volume ?? 1) } : null,
+      video: r.video ? normalizeVideoAction(r.video, this.listVideos()) : null,
       tts: this.config.tts.readEvents ? noEmoji(this.fill(r.tts, ev)) : ''
     };
-    if (alert.show || alert.sound || alert.tts) this.emit('alert', alert);
+    if (alert.show || alert.sound || alert.tts || alert.video) this.emit('alert', alert);
     this.addLog('regra', `"${r.name}" disparada por ${ev.user?.nickname || 'alguém'}`);
     // Ações no OBS rodam no navegador do streamer (o painel fala com o OBS do PC dele)
     if (r.obsScene || r.obsSource) this.emitAdmin('obsAction', { scene: r.obsScene, source: r.obsSource, seconds: Number(o.duration) || 5 });
@@ -948,6 +962,9 @@ class Channel {
     return true;
   }
 
+  listVideos() {
+    try { return fs.readdirSync(this.videosDir, { withFileTypes: true }).filter(f => f.isFile() && validVideoName(f.name)).map(f => f.name).sort(); } catch { return []; }
+  }
   listSounds() {
     try { return fs.readdirSync(this.soundsDir).filter(f => /\.(mp3|wav|ogg|m4a|webm)$/i.test(f)); } catch { return []; }
   }
@@ -1243,6 +1260,8 @@ app.post('/api/overlay-key/reset', auth, (req, res) => {
   index.byOverlay.delete(old); index.byOverlay.set(key, ch.id);
   const oldDir = ch.soundsDir; ch.acc.overlayKey = key; ch.soundsDir = path.join(SOUNDS_ROOT, key);
   if (fs.existsSync(oldDir)) fs.renameSync(oldDir, ch.soundsDir);
+  const oldVideos = ch.videosDir; ch.videosDir = path.join(VIDEOS_ROOT, key);
+  if (fs.existsSync(oldVideos)) fs.renameSync(oldVideos, ch.videosDir);
   ch.save();
   io.in(ch.room).fetchSockets().then(ss => ss.forEach(s => { if (!s.data.admin) s.disconnect(true); }));
   res.json({ overlayKey: key });
@@ -1268,19 +1287,22 @@ app.get('/api/presentes', (req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), siteKey: !!SITE_EULER_KEY });
+  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
   const body = JSON.stringify(req.body || {});
   if (body.length > 300000) return res.status(413).json({ error: 'Configuração grande demais.' });
   const next = deepMerge(defaultConfig(), req.body || {});
+  next.tts.voice = GOOGLE_VOICE;
   next.rules = (next.rules || []).slice(0, 100);
+  const videos = ch.listVideos();
   for (const r of next.rules) {
     if (!r || typeof r !== 'object') return res.status(400).json({error:'Regra inválida.'});
     const action = normalizeKeyAction(r.keyAction);
     if (r.keyAction?.enabled === true && !action) return res.status(400).json({error:'Escolha uma tecla válida para simular.'});
     r.keyAction = action;
+    r.video = normalizeVideoAction(r.video, videos);
   }
   ch.config = next;
   ch.save();
@@ -1300,7 +1322,9 @@ app.post('/api/wheel/spin', auth, (req, res) => { req.ch.spinWheel(null); res.js
 app.post('/api/speak', auth, (req, res) => { req.ch.emit('speak', { text: String(req.body?.text || '').slice(0, 300), source: 'manual' }); res.json({ ok: true }); });
 app.post('/api/alert', auth, (req, res) => {
   const b = req.body || {};
-  req.ch.emit('alert', { id: uid(), show: true, text: String(b.text || '').slice(0, 200), image: '', duration: 5, color: b.color || '#ff4d6d', animation: 'pop', sound: b.sound ? { src: b.sound, volume: 1 } : null, tts: '' });
+  const video = normalizeVideoAction(b.video, req.ch.listVideos());
+  if (b.video && !video) return res.status(400).json({ error: 'Vídeo não encontrado.' });
+  req.ch.emit('alert', { id: uid(), video, show: true, text: String(b.text || '').slice(0, 200), image: '', duration: 5, color: b.color || '#ff4d6d', animation: 'pop', sound: b.sound ? { src: b.sound, volume: 1 } : null, tts: '' });
   res.json({ ok: true });
 });
 app.get('/api/points', auth, (req, res) => res.json(req.ch.topPoints(300)));
@@ -1366,6 +1390,31 @@ app.delete('/api/sounds/:name', auth, (req, res) => {
   const f = path.join(req.ch.soundsDir, path.basename(req.params.name));
   if (fs.existsSync(f)) fs.unlinkSync(f);
   res.json({ ok: true, sounds: req.ch.listSounds() });
+});
+
+// Arquivos de vídeo separados dos sons, por conta e chave de overlay.
+function uploadVideo(req, res) {
+  const ch = req.ch;
+  let name;
+  try { name = safeVideoName(decodeURIComponent(req.get('x-file-name') || '')); } catch { return res.status(400).json({ error: 'Nome do arquivo inválido.' }); }
+  if (!name || !validVideoHeader(name, req.body)) return res.status(400).json({ error: 'Selecione um vídeo MP4 ou WebM válido.' });
+  if (req.body.length > MAX_VIDEO_MB * 1024 * 1024) return res.status(413).json({ error: `O vídeo pode ter no máximo ${MAX_VIDEO_MB} MB.` });
+  const names = ch.listVideos();
+  if (names.some(f => f.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'Já existe um vídeo com esse nome. Renomeie o arquivo.' });
+  if (names.length >= MAX_VIDEOS) return res.status(400).json({ error: `Limite de ${MAX_VIDEOS} vídeos atingido.` });
+  fs.mkdirSync(ch.videosDir, { recursive: true });
+  fs.writeFileSync(path.join(ch.videosDir, name), req.body, { flag: 'wx' });
+  res.json({ ok: true, file: name, videos: ch.listVideos() });
+}
+app.delete('/api/videos/:name', auth, (req, res) => {
+  const ch = req.ch, name = req.params.name;
+  if (!validVideoName(name) || !ch.listVideos().includes(name)) return res.status(404).json({ error: 'Vídeo não encontrado.' });
+  fs.unlinkSync(path.join(ch.videosDir, name));
+  for (const r of ch.config.rules) if (r.video?.file === name) r.video = null;
+  ch.save();
+  ch.emit('config', ch.overlayConfig());
+  ch.emitAdmin('config', ch.config);
+  res.json({ ok: true, videos: ch.listVideos() });
 });
 
 // ---------------- Pagamentos (Checkout Pro) ----------------
@@ -1655,6 +1704,7 @@ app.post('/api/account/delete', auth, async (req, res) => {
   ch.dirty = false;
   try { fs.unlinkSync(accFile(ch.id)); } catch {}
   try { fs.rmSync(ch.soundsDir, { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(ch.videosDir, { recursive: true, force: true }); } catch {}
   io.in(ch.room).disconnectSockets(true);
   res.json({ ok: true });
 });

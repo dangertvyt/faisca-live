@@ -29,7 +29,7 @@ let toastTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
 
 // ---------- Estado ----------
-let cfg = null, me = null, gifts = [], sounds = [], overlayKey = '';
+let cfg = null, me = null, gifts = [], sounds = [], videos = [], overlayKey = '';
 
 // ---------- Navegação ----------
 const ICONS = {
@@ -50,7 +50,7 @@ const ICONS = {
   overlays: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['afiliados', 'Afiliados'], ['overlays', 'Overlays'], ['config', 'Configurações']];
+const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['sons', 'Sons e vídeos'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['afiliados', 'Afiliados'], ['overlays', 'Overlays'], ['config', 'Configurações']];
 $('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
@@ -190,17 +190,74 @@ $('#upload').addEventListener('change', async e => {
   renderSounds();
 });
 
+// ---------- Vídeos ----------
+function videoOptions(selected) {
+  return '<option value="">— sem vídeo —</option>' + videos.map(f => `<option value="${esc(f)}" ${selected === f ? 'selected' : ''}>${esc(f)}</option>`).join('');
+}
+function videoUrl(file) { return `/videos/${encodeURIComponent(overlayKey)}/${encodeURIComponent(file)}`; }
+function renderVideos() {
+  $('#video-limits').textContent = `MP4 e WebM · até ${me?.videoMaxMb || 25} MB por arquivo · ${videos.length}/${me?.videoLimit || 12} vídeos. O áudio segue a fonte de áudio selecionada no painel.`;
+  $('#video-uploads').innerHTML = videos.length ? videos.map(f => `<div class="video-card">
+    <video controls playsinline preload="none" src="${esc(videoUrl(f))}" aria-label="Prévia de ${esc(f)}"></video>
+    <div class="row"><span class="video-name" title="${esc(f)}">${esc(f)}</span>
+    <button class="btn sm danger" style="flex:0 0 auto" data-video-del="${esc(f)}" aria-label="Apagar ${esc(f)}">✕</button></div></div>`).join('') : '<div class="muted">Nenhum vídeo enviado ainda.</div>';
+  $$('.video-select').forEach(s => { const v = s.value; s.innerHTML = videoOptions(v); s.value = videos.includes(v) ? v : ''; });
+  videoFieldsChanged();
+}
+function videoFieldsChanged() { R('video-fields').hidden = !R('video').value; }
+$('#r-video').addEventListener('change', videoFieldsChanged);
+$('#video-upload').addEventListener('change', async e => {
+  const input = e.target, files = [...input.files], status = $('#video-upload-status');
+  input.disabled = true;
+  let uploaded = 0, failures = [];
+  try {
+    for (const file of files) {
+      if (!/\.(mp4|webm)$/i.test(file.name)) { failures.push(file.name + ': use MP4 ou WebM'); continue; }
+      if (file.size > (me?.videoMaxMb || 25) * 1024 * 1024) { failures.push(file.name + ': arquivo muito grande'); continue; }
+      status.textContent = 'Enviando ' + file.name + '…';
+      try {
+        const res = await fetch('/api/videos', { method:'POST', headers: { 'Content-Type':'application/octet-stream', 'x-token':TOKEN, 'x-file-name':encodeURIComponent(file.name) }, body:file });
+        if (res.status === 401) { logoutLocal(); return; }
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || 'Falha no envio.');
+        videos = j.videos; uploaded++;
+      } catch (err) { failures.push(file.name + ': ' + err.message); }
+    }
+  } finally {
+    input.value = ''; input.disabled = false;
+    renderVideos();
+    status.textContent = [uploaded ? uploaded + ' vídeo(s) enviado(s).' : '', ...failures].filter(Boolean).join(' · ');
+    if (uploaded) toast('Vídeo enviado ✓');
+  }
+});
+$('#video-uploads').addEventListener('click', async e => {
+  const name = e.target.closest('[data-video-del]')?.dataset.videoDel;
+  if (!name || !confirm(`Apagar "${name}"? O vídeo será removido das regras que o utilizam.`)) return;
+  try {
+    const r = await api('/api/videos/' + encodeURIComponent(name), undefined, 'DELETE');
+    videos = r.videos;
+    for (const rule of cfg.rules) if (rule.video?.file === name) rule.video = null;
+    renderVideos(); renderRules(); toast('Vídeo removido.');
+  } catch {}
+});
+function manualMediaAlert() {
+  const file = $('#manual-video').value;
+  api('/api/alert', { text:$('#manual-alert').value, sound:$('#manual-sound').value, video:file ? {file,volume:1,maxSeconds:60} : null }).then(() => toast('Alerta enviado ✓')).catch(() => {});
+}
+
 // ---------- Vozes ----------
 function renderVoices() {
-  const sel = $('#voice-select');
-  const vs = FaiscaAudio.voices();
-  const pt = vs.filter(v => /^pt/i.test(v.lang)), others = vs.filter(v => !/^pt/i.test(v.lang));
-  const opt = v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang)})</option>`;
-  sel.innerHTML = `<option value="">Automática (português)</option>${pt.length ? `<optgroup label="Português">${pt.map(opt).join('')}</optgroup>` : ''}${others.length ? `<optgroup label="Outras">${others.map(opt).join('')}</optgroup>` : ''}`;
-  if (cfg) sel.value = cfg.tts.voice || '';
+  const available = FaiscaAudio.voices().length > 0;
+  $('#voice-select').innerHTML = '<option>Google português do Brasil</option>';
+  $('#google-voice-status').textContent = available
+    ? 'Voz do Google disponível neste navegador.'
+    : 'Voz do Google indisponível neste navegador. Abra o painel no Google Chrome e ative o áudio aqui. Nenhuma outra voz será usada.';
 }
-if (window.speechSynthesis) speechSynthesis.onvoiceschanged = renderVoices;
-function testVoice() { FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts); FaiscaAudio.say($('#tts-test').value); }
+if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', renderVoices);
+function testVoice() {
+  if (!FaiscaAudio.voices().length) { renderVoices(); toast('Voz do Google indisponível neste navegador.'); return; }
+  FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts); FaiscaAudio.say($('#tts-test').value);
+}
 
 // ---------- Regras ----------
 const TRIGGER_LABEL = {
@@ -215,6 +272,7 @@ function renderRules() {
   $('#rules').innerHTML = cfg.rules.map(r => {
     const chips = [];
     if (r.sound?.src) chips.push('🔊 ' + soundName(r.sound.src));
+    if (r.video?.file) chips.push('🎬 ' + r.video.file);
     if (r.overlay?.show) chips.push('🖼 alerta');
     if (r.tts) chips.push('🗣 fala');
     if (r.wheel) chips.push('🎡 roleta');
@@ -265,6 +323,11 @@ function editRule(id) {
   R('cooldown').value = r.cooldown || 0; R('minpoints').value = r.minPoints || 0; R('stop').checked = !!r.stop;
   R('sound').innerHTML = soundOptions(r.sound?.src || ''); R('sound').value = r.sound?.src || '';
   R('volume').value = r.sound?.volume ?? 1;
+  R('video').innerHTML = videoOptions(r.video?.file || '');
+  R('video').value = videos.includes(r.video?.file) ? r.video.file : '';
+  R('video-volume').value = r.video?.volume ?? 1;
+  R('video-max').value = r.video?.maxSeconds ?? 60;
+  videoFieldsChanged();
   const o = r.overlay || {};
   R('show').checked = !!o.show; R('text').value = o.text || '';
   const img = o.image || 'avatar';
@@ -298,6 +361,7 @@ function saveRule(test) {
   if (action && (!KEY_CHOICES.some(([v])=>v===action.key) || !(action.holdMs>=40&&action.holdMs<=2000) || !(action.repeat>=1&&action.repeat<=4) || !(action.gapMs>=80&&action.gapMs<=750))) { toast('Confira os limites da ação Simular teclas.'); return; }
   Object.assign(r, {
     keyAction: action,
+    video: R('video').value ? {file:R('video').value, volume:Number(R('video-volume').value), maxSeconds:Math.max(1,Math.min(60,Math.round(Number(R('video-max').value)||60)))} : null,
     name: R('name').value.trim() || 'Regra', enabled: R('enabled').checked,
     trigger: { type, giftName: R('gift').value.trim(), minDiamonds: Number(R('mindiamonds').value) || 0, likesEvery: Number(R('likes').value) || 100, command: R('command').value.trim(), keyword: R('keyword').value.trim() },
     cooldown: Number(R('cooldown').value) || 0, minPoints: Number(R('minpoints').value) || 0, stop: R('stop').checked,
@@ -557,8 +621,8 @@ async function googleUnlink() {
 async function resetOverlayKey() {
   if (!confirm('Gerar links novos? Você vai precisar trocar os links no LIVE Studio/OBS.')) return;
   const r = await api('/api/overlay-key/reset', {});
-  overlayKey = r.overlayKey; FaiscaAudio.setSoundBase(`/sons/${overlayKey}/`);
-  renderOverlays(); renderGoals(); toast('Links novos gerados');
+  overlayKey = r.overlayKey; FaiscaAudio.setSoundBase(`/sons/${overlayKey}/`); FaiscaAudio.setVideoBase(`/videos/${overlayKey}/`);
+  renderOverlays(); renderGoals(); renderVideos(); toast('Links novos gerados');
 }
 
 // ---------- Socket ----------
@@ -630,7 +694,7 @@ document.addEventListener('click', e => {
 function renderAll() {
   bindFields();
   FaiscaAudio.setTts(cfg.tts);
-  renderRules(); renderGoals(); renderWheel(); renderSounds(); renderVoices(); renderOverlays(); renderRanks(); renderBattleTab(); renderArenaTab(); renderGiftGallery();
+  renderRules(); renderGoals(); renderWheel(); renderSounds(); renderVideos(); renderVoices(); renderOverlays(); renderRanks(); renderBattleTab(); renderArenaTab(); renderGiftGallery();
   renderOnb();
 }
 
@@ -642,8 +706,8 @@ window.rSound = R('sound'); window.rVolume = R('volume');
 // ---------- Início ----------
 (async function init() {
   me = await api('/api/me');
-  if (me.account) account = me.account; cfg = me.config; gifts = me.gifts; giftFetchInfo = me.giftFetch || null; sounds = me.sounds; overlayKey = me.overlayKey;
-  FaiscaAudio.setSoundBase(`/sons/${overlayKey}/`);
+  if (me.account) account = me.account; cfg = me.config; gifts = me.gifts; giftFetchInfo = me.giftFetch || null; sounds = me.sounds; videos = me.videos || []; overlayKey = me.overlayKey;
+  FaiscaAudio.setSoundBase(`/sons/${overlayKey}/`); FaiscaAudio.setVideoBase(`/videos/${overlayKey}/`);
   $('#me-login').textContent = me.login;
   if (me.siteKey) $('#euler-hint').textContent = 'O site já tem uma chave. Só coloque a sua se quiser usar a sua própria.';
   renderConn(me.conn); renderStats(me.stats); renderSimGifts();

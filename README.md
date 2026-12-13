@@ -13,7 +13,7 @@ Cada pessoa cria uma conta, coloca o próprio @ do TikTok e recebe links de over
 | Conexão automática com a live (espera você entrar ao vivo e conecta sozinho) | Início |
 | Simulador de presentes, seguidores, curtidas e mensagens | Início |
 | Ações e eventos: quando (presente, seguidor, compartilhar, X curtidas, comando, palavra, mensagem, inscrição, entrada) → faça (som, alerta na tela, fala, roleta, timer, OBS, webhook) | Ações e eventos |
-| 12 sons prontos + envio dos seus sons (MP3, WAV, OGG, M4A) | Sons |
+| 12 sons prontos + envio de sons (MP3, WAV, OGG, M4A) e vídeos (MP4, WebM) | Sons e vídeos |
 | Leitura do chat em voz alta com filtros (prefixo, palavras e usuários bloqueados, só seguidores, pontos mínimos, espera por pessoa) | Texto-para-fala |
 | Metas com barra de progresso (curtidas, seguidores, moedas, compartilhamentos, presentes, mensagens) | Metas |
 | Top curtidas: ranking de quem mais curtiu, salvo entre as lives, com overlay animado | Top curtidas |
@@ -82,11 +82,13 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 | Variável | Para quê | Padrão |
 |---|---|---|
 | `PORT` | Porta do servidor | 3000 |
-| `DATA_DIR` | Pasta onde salvar contas, pontos e sons | `./data` |
+| `DATA_DIR` | Pasta onde salvar contas, pontos, sons e vídeos | `./data` |
 | `EULER_API_KEY` | Chave do Euler Stream do site | vazio |
 | `IDLE_DISCONNECT_MIN` | Desliga a conexão de quem fechou painel e overlays depois de X minutos | 15 |
 | `MAX_SOUND_MB` | Tamanho máximo de cada som | 5 |
 | `MAX_SOUNDS` | Quantos sons cada conta pode enviar | 40 |
+| `MAX_VIDEO_MB` | Tamanho máximo de cada vídeo (1–100 MB) | 25 |
+| `MAX_VIDEOS` | Quantos vídeos cada conta pode enviar (1–50) | 12 |
 | `CONTACT_EMAIL` | E-mail de contato mostrado nos Termos e na Privacidade | vazio |
 | `APP_URL` | Endereço público do site, com https (ex.: https://faisca.up.railway.app). Necessário pro Mercado Pago avisar os pagamentos | vazio |
 | `MP_ACCESS_TOKEN` | Access Token do Mercado Pago (Credenciais de produção = cobrança real; de teste = sem cobrança) | vazio |
@@ -107,7 +109,7 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 ## Avisos
 
 - O TikTok não tem uma forma oficial de ler eventos da live. O site usa a biblioteca aberta `tiktok-live-connector`, que pode parar de funcionar quando o TikTok muda alguma coisa. Se isso acontecer, rode `npm update tiktok-live-connector`.
-- A voz do texto-para-fala vem do navegador. No Chrome e no Edge há vozes em português bem naturais.
+- O texto-para-fala usa exclusivamente a voz Google português do Brasil do navegador. Se essa voz não estiver disponível (inclusive em navegadores integrados ao OBS), não será usada outra voz. Abra o Google Chrome, verifique o indicador em Texto-para-fala e habilite o áudio no painel.
 - O Faísca Live não é afiliado ao TikTok.
 
 ## Atualização visual — Arena Pro e overlays
@@ -137,3 +139,11 @@ O código exclusivo pode ser revogado no painel; a fila é limitada e os comando
 A execução depende de o jogo aceitar entradas simuladas pelo Windows (SendInput).
 O auxiliar não tenta contornar proteções de jogos. Use em jogos e modos que permitam a interação.
 O teste de transporte local pode ser executado com `node tests/keyboard-smoke.mjs`.
+
+## Vídeos nos alertas e voz exclusiva do Google
+
+1. Em **Sons e vídeos → Seus vídeos**, envie um MP4 (preferencialmente H.264/AAC) ou WebM compatível com o navegador. Por padrão são 12 arquivos de até 25 MB por conta. É possível conferir o arquivo pelo player de prévia e apagá-lo quando quiser.
+2. Em **Ações e eventos → Nova regra → Vídeo no overlay**, selecione o arquivo, o volume (zero silencia o vídeo) e o limite de duração de 1 a 60 segundos. Ele termina antes se o arquivo acabar. Pode ser usado sozinho ou com som e texto; a imagem padrão dá lugar ao vídeo quando configurado.
+3. Clique em **Salvar e testar** ou use **Sons e vídeos → Tocar na hora**. Mantenha o overlay de **Alertas** aberto no LIVE Studio/OBS. A imagem é reproduzida nesse overlay; a faixa de áudio segue a fonte de áudio configurada (o painel ou o overlay com áudio, não os dois). Filas de áudio e de visual podem ter tempos diferentes quando muitas regras disparam juntas.
+4. Em **Texto-para-fala**, só aparece Google português do Brasil, sem alternativa automática. A disponibilidade depende do navegador e da conexão; testar a voz pelo botão do painel.
+5. No Railway, mantenha um volume persistente no caminho de `DATA_DIR` (no Docker, `/data`) para preservar os arquivos entre deploys. Os vídeos são guardados separadamente em `DATA_DIR/videos` por chave de overlay; não compartilhe a chave publicamente.

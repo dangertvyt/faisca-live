@@ -49,6 +49,7 @@
 
   let master = 0.8;
   let soundBase = ''; // pasta dos sons enviados (/sons/<chave>/)
+  let videoBase = '';
 
   function playPreset(name, vol) {
     const p = PRESETS[name];
@@ -79,29 +80,83 @@
     return Promise.resolve();
   }
 
-  // ---- Texto-para-fala ----
-  let ttsCfg = { voice: '', rate: 1, pitch: 1, volume: 1 };
-  const synth = window.speechSynthesis;
-  function voices() { return synth ? synth.getVoices() : []; }
-  function pickVoice() {
-    const vs = voices();
-    return vs.find(v => v.voiceURI === ttsCfg.voice || v.name === ttsCfg.voice)
-      || vs.find(v => /pt[-_]BR/i.test(v.lang) && /google|natural|online/i.test(v.name))
-      || vs.find(v => /pt[-_]BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null;
+  // Vídeos: os mesmos limites valem para reprodução visual e faixa de áudio.
+  function playVideo(action, element = null, muted = false) {
+    if (!action?.file || typeof action.file !== 'string' || !/\.(mp4|webm)$/i.test(action.file)) return Promise.resolve(false);
+    return new Promise(resolve => {
+      const v = element || document.createElement('video');
+      if (!element) { v.hidden = true; v.setAttribute('aria-hidden', 'true'); document.body.append(v); }
+      v.playsInline = true;
+      v.preload = 'auto';
+      v.muted = muted;
+      const volume = Number(action.volume ?? 1);
+      v.volume = Math.max(0, Math.min(1, Number.isFinite(volume) ? master * volume : master));
+      const ms = Math.max(1, Math.min(60, Number(action.maxSeconds) || 60)) * 1000;
+      let done = false, playbackTimer, startTimer;
+      const end = ok => {
+        if (done) return;
+        done = true; clearTimeout(startTimer); clearTimeout(playbackTimer);
+        v.onended = v.onerror = v.onplaying = null;
+        v.pause();
+        if (!element) { v.removeAttribute('src'); v.load(); v.remove(); }
+        resolve(ok);
+      };
+      v.onended = () => end(true);
+      v.onerror = () => end(false);
+      // Limite de carregamento e limite total de reprodução, inclusive se travar.
+      startTimer = setTimeout(() => end(false), 10000);
+      v.onplaying = () => {
+        clearTimeout(startTimer);
+        if (!playbackTimer) playbackTimer = setTimeout(() => end(true), ms);
+      };
+      v.src = videoBase + encodeURIComponent(action.file);
+      const failed = err => {
+        // Se o navegador bloquear autoplay com áudio, preserve o vídeo visual.
+        if (!done && element && !v.muted && err?.name === 'NotAllowedError') {
+          v.muted = true;
+          try { Promise.resolve(v.play()).catch(() => end(false)); } catch { end(false); }
+        } else end(false);
+      };
+      try { Promise.resolve(v.play()).catch(failed); } catch (err) { failed(err); }
+    });
   }
-  function speak(text) {
-    if (!synth || !text) return Promise.resolve();
+
+  // ---- Texto-para-fala: somente Google português do Brasil ----
+  let ttsCfg = { rate: 1, pitch: 1, volume: 1 };
+  const synth = window.speechSynthesis;
+  function pickVoice() {
+    if (!synth) return null;
+    const vs = synth.getVoices().filter(v => /^pt[-_]BR$/i.test(v.lang) && /\bGoogle\b/i.test(v.name));
+    return vs.find(v => /^Google português do Brasil$/i.test(v.name)) || vs[0] || null;
+  }
+  function voices() { const v = pickVoice(); return v ? [v] : []; }
+  function waitForVoice() {
+    const v = pickVoice();
+    if (v || !synth) return Promise.resolve(v);
+    return new Promise(resolve => {
+      let timer;
+      const finish = () => { clearTimeout(timer); synth.removeEventListener('voiceschanged', changed); resolve(pickVoice()); };
+      const changed = () => { if (pickVoice()) finish(); };
+      synth.addEventListener('voiceschanged', changed);
+      timer = setTimeout(finish, 1500);
+      changed();
+    });
+  }
+  async function speak(text) {
+    if (!synth || !text) return;
+    const v = await waitForVoice();
+    if (!v) return; // Jamais usar uma voz alternativa.
     return new Promise(resolve => {
       const u = new SpeechSynthesisUtterance(text);
-      const v = pickVoice();
-      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'pt-BR';
-      u.rate = Number(ttsCfg.rate) || 1; u.pitch = Number(ttsCfg.pitch) || 1;
-      u.volume = Math.max(0, Math.min(1, (Number(ttsCfg.volume) || 1) * master));
-      let done = false;
-      const end = () => { if (!done) { done = true; resolve(); } };
+      u.voice = v; u.lang = 'pt-BR';
+      const setting = (key) => Number.isFinite(Number(ttsCfg[key])) ? Number(ttsCfg[key]) : 1;
+      u.rate = setting('rate'); u.pitch = setting('pitch');
+      u.volume = Math.max(0, Math.min(1, setting('volume') * master));
+      let done = false, timer;
+      const end = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
       u.onend = end; u.onerror = end;
-      setTimeout(end, 4000 + text.length * 150); // proteção caso o navegador trave
-      synth.speak(u);
+      timer = setTimeout(end, 4000 + text.length * 150);
+      try { synth.speak(u); } catch { end(); }
     });
   }
   function skip() { if (synth) synth.cancel(); }
@@ -128,15 +183,22 @@
 
   window.FaiscaAudio = {
     PRESETS,
-    unlock: () => { getCtx(); if (synth) { const u = new SpeechSynthesisUtterance(''); synth.speak(u); } },
+    unlock: () => { getCtx(); const v = pickVoice(); if (v) { const u = new SpeechSynthesisUtterance(''); u.voice = v; u.lang = 'pt-BR'; synth.speak(u); } },
     get unlocked() { return !!ctx && ctx.state === 'running'; },
     setMaster: v => { master = Number(v); },
     setSoundBase: b => { soundBase = b; },
+    setVideoBase: b => { videoBase = b; },
     setTts: cfg => { ttsCfg = { ...ttsCfg, ...cfg }; },
-    voices, playSound, speak, enqueue, clear, skip,
+    voices, playSound, playVideo, speak, enqueue, clear, skip,
     queueLength: () => queue.length + (busy ? 1 : 0),
     // Toca um alerta (som e depois fala)
-    alert: a => enqueue(async () => { if (a.sound) await playSound(a.sound.src, a.sound.volume ?? 1); if (a.tts) await speak(a.tts); }),
+    alert: (a, options = {}) => enqueue(async () => {
+      const media = [];
+      if (a.sound) media.push(playSound(a.sound.src, a.sound.volume ?? 1));
+      if (a.video && !options.skipVideo && a.video.volume !== 0) media.push(playVideo(a.video));
+      await Promise.allSettled(media);
+      if (a.tts) await speak(a.tts);
+    }),
     say: text => enqueue(() => speak(text))
   };
 })();

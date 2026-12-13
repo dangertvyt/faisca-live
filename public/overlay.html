@@ -50,6 +50,7 @@
   .alert .badge { position: absolute; right: -18px; bottom: -10px; width: 74px; height: 74px; border-radius: 22px; background: rgba(15,12,21,.9); border: 3px solid var(--c); display: grid; place-items: center; animation: popin .6s .35s var(--spring) both, floaty 1.8s 1s ease-in-out infinite; z-index: 3; }
   .alert .badge img { width: 54px; height: 54px; object-fit: contain; }
   .alert .badge b { position: absolute; bottom: -12px; right: -10px; background: var(--c); color: #1a0f14; font-weight: 800; font-size: 16px; padding: 1px 8px; border-radius: 10px; }
+  .alert video.alert-video { display:block; max-width:min(82vw, 960px); max-height:66vh; width:auto; height:auto; object-fit:contain; border-radius:16px; box-shadow:0 8px 30px #0006; }
   .alert img.free { max-width: 380px; height: 220px; object-fit: contain; }
   .alert .txt { position: relative; overflow: hidden; background: var(--ink); border: 3px solid var(--c); border-radius: 20px; padding: 14px 28px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 36px; text-align: center; line-height: 1.15; box-shadow: 0 10px 40px rgba(0,0,0,.35), 0 0 30px color-mix(in srgb, var(--c) 45%, transparent); }
   .alert .txt::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation: sweep 2.2s .6s ease-in-out infinite; }
@@ -280,7 +281,7 @@
 <div class="w" id="audio"></div>
 
 <script src="/socket.io/socket.io.js"></script>
-<script src="/js/audio.js"></script>
+<script src="/js/audio.js?v=5"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const KEY = q.get('k') || '';
@@ -296,6 +297,7 @@ const AV = '/img/avatar.svg';
 
 $(W)?.classList.add('on');
 FaiscaAudio.setSoundBase(`/sons/${encodeURIComponent(KEY)}/`);
+FaiscaAudio.setVideoBase(`/videos/${encodeURIComponent(KEY)}/`);
 let cfg = null, stats = {};
 function applyVisual() {
   const V = cfg?.visual || {};
@@ -397,12 +399,23 @@ async function pumpAlerts() {
     // cada palavra entra com um pulinho
     const words = String(a.text || '').split(/(\s+)/).map((w, i) => /\s+/.test(w) ? w : `<span class="w1" style="animation-delay:${0.25 + i * 0.04}s">${esc(w)}</span>`).join('');
     box.innerHTML = `<div class="alert a-${esc(a.animation || 'pop')}" style="--c:${esc(a.color || '#ff7a59')}">
-      ${alertPicture(a)}${a.text ? `<div class="txt shadow">${words}</div>` : ''}</div>`;
+      ${a.video ? '<video class="alert-video" playsinline aria-label="Vídeo do alerta"></video>' : alertPicture(a)}${a.show !== false && a.text ? `<div class="txt shadow">${words}</div>` : ''}</div>`;
     const el = box.firstElementChild;
-    setTimeout(() => { const st = el.querySelector('.stage, .txt'); if (st) confettiFrom(st, (a.gift && a.gift.total >= 100) || a.animation === 'zoom' ? 130 : 60); }, 250);
-    await sleep((Number(a.duration) || 5) * 1000);
+    setTimeout(() => { const st = el.querySelector('.stage, .txt'); if (st && st.isConnected) confettiFrom(st, (a.gift && a.gift.total >= 100) || a.animation === 'zoom' ? 130 : 60); }, 250);
+    if (a.video) {
+      const video = el.querySelector('video');
+      const played = await FaiscaAudio.playVideo(a.video, video, !PLAY_AUDIO || a.video.volume === 0);
+      if (!played) {
+        video.remove();
+        if (a.show !== false) {
+          el.insertAdjacentHTML('afterbegin', alertPicture(a));
+          await sleep((Number(a.duration) || 5) * 1000);
+        }
+      }
+    } else await sleep((Number(a.duration) || 5) * 1000);
     el.classList.add('out');
     await sleep(470);
+    const video = el.querySelector('video'); if (video) { video.removeAttribute('src'); video.load(); }
     box.innerHTML = '';
   }
   alertBusy = false;
@@ -715,7 +728,7 @@ socket.on('config', c => { cfg = c; applyVisual(); FaiscaAudio.setTts(c.tts); re
 socket.on('stats', s => { if (PREVIEW && W === 'ultimoapoio' && !s.ranks?.coins?.last) return; if (PREVIEW && demoStats) { const B = BOARDS[W]; if ((B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) || (W === 'ultimoapoio' && s.ranks?.coins?.last)) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); renderSupport(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: PREVIEW && !t.remaining ? 4530000 : t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);
-socket.on('alert', a => { if (a.show !== false) showAlert(a); if (PLAY_AUDIO) FaiscaAudio.alert(a); });
+socket.on('alert', a => { if (a.show !== false || a.video) showAlert(a); if (PLAY_AUDIO) FaiscaAudio.alert(a, { skipVideo: W === 'alertas' }); });
 socket.on('speak', s => { if (PLAY_AUDIO) FaiscaAudio.say(s.text); });
 socket.on('chat', addChat);
 socket.on('emojis', e => rain(e.emojis));

@@ -7,6 +7,13 @@
 <link rel="icon" href="/img/logo.svg">
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/coin.css?v=1">
+<style>
+.video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.video-card{min-width:0;padding:10px;border:1px solid var(--line, #39304c);border-radius:12px;background:rgba(0,0,0,.13)}
+.video-card video{display:block;width:100%;height:132px;object-fit:contain;background:#100d18;border-radius:8px;margin-bottom:9px}
+.video-card .video-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.video-card .row{align-items:center;gap:6px}
+</style>
 </head>
 <body>
 <div class="app">
@@ -108,7 +115,7 @@
 
     <!-- ===================== SONS ===================== -->
     <section class="tab" id="tab-sons">
-      <h2>Sons</h2>
+      <h2>Sons e vídeos</h2>
       <div class="card">
         <h3>Sons prontos</h3>
         <div class="sound-grid" id="presets"></div>
@@ -122,11 +129,21 @@
         <div class="sound-grid" id="uploads"></div>
       </div>
       <div class="card">
+        <div class="row" style="align-items:center;margin-bottom:10px">
+          <h3 style="margin:0">Seus vídeos</h3>
+          <div style="flex:0 0 auto"><label class="btn primary sm" style="margin:0;color:#1a0f14">⬆ Enviar vídeo<input type="file" id="video-upload" accept=".mp4,.webm,video/mp4,video/webm" multiple hidden></label></div>
+        </div>
+        <p class="hint" id="video-limits" style="margin-top:0">MP4 e WebM. Escolha um vídeo na Nova regra para exibi-lo no overlay de alertas.</p>
+        <div id="video-upload-status" class="hint" aria-live="polite"></div>
+        <div class="video-grid" id="video-uploads"></div>
+      </div>
+      <div class="card">
         <h3>Tocar na hora</h3>
         <div class="row">
           <div><label>Mostrar alerta com o texto</label><input type="text" id="manual-alert" placeholder="Valeu galera!"></div>
           <div><label>Som</label><select id="manual-sound" class="sound-select"></select></div>
-          <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="api('/api/alert',{text:manualAlert.value,sound:manualSound.value})">Mostrar</button></div>
+          <div><label>Vídeo</label><select id="manual-video" class="video-select"></select></div>
+          <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="manualMediaAlert()">Mostrar</button></div>
         </div>
       </div>
     </section>
@@ -158,7 +175,7 @@
         <div>
           <div class="card">
             <h3>Voz</h3>
-            <div class="field"><label>Voz</label><select data-bind="tts.voice" id="voice-select"></select><div class="hint">As vozes vêm do navegador. No Chrome e no Edge há vozes em português bem naturais.</div></div>
+            <div class="field"><label for="voice-select">Voz</label><select id="voice-select" disabled><option>Google português do Brasil</option></select><div class="hint" id="google-voice-status" role="status">Verificando a disponibilidade da voz do Google…</div></div>
             <div class="field"><label>Velocidade <span data-show="tts.rate"></span></label><input type="range" min="0.5" max="2" step="0.1" data-bind="tts.rate"></div>
             <div class="field"><label>Tom <span data-show="tts.pitch"></span></label><input type="range" min="0" max="2" step="0.1" data-bind="tts.pitch"></div>
             <div class="field"><label>Volume da voz <span data-show="tts.volume"></span></label><input type="range" min="0" max="1" step="0.05" data-bind="tts.volume"></div>
@@ -726,6 +743,11 @@
       <div class="field" style="flex:0 0 160px"><label>Volume</label><input type="range" id="r-volume" min="0" max="1" step="0.05"></div>
       <div class="field" style="flex:0 0 auto;align-self:flex-end"><button class="btn sm" onclick="FaiscaAudio.unlock();FaiscaAudio.playSound(rSound.value, Number(rVolume.value))">▶</button></div>
     </div>
+    <div class="field"><label for="r-video">Vídeo no overlay</label><select id="r-video" class="video-select"></select><div class="hint">Envie os arquivos em Sons e vídeos. O vídeo aparece no overlay de alertas, mesmo com o alerta de texto desligado.</div></div>
+    <div class="row" id="r-video-fields" hidden>
+      <div class="field"><label for="r-video-volume">Volume do vídeo</label><input type="range" id="r-video-volume" min="0" max="1" step="0.05" value="1"></div>
+      <div class="field"><label for="r-video-max">Duração máxima (s)</label><input type="number" id="r-video-max" min="1" max="60" value="60"></div>
+    </div>
     <div class="field"><label class="switch"><input type="checkbox" id="r-show"> Mostrar alerta na tela</label></div>
     <div class="field"><label>Texto do alerta</label><input type="text" id="r-text"><div class="hint">Use {nome}, {usuario}, {presente}, {quantidade}, {moedas}, {mensagem}, {curtidas}, {pontos}, {nivel}.</div></div>
     <div class="row">
@@ -772,7 +794,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
-<script src="/js/audio.js"></script>
-<script src="/js/painel.js?v=4"></script>
+<script src="/js/audio.js?v=5"></script>
+<script src="/js/painel.js?v=5"></script>
 </body>
 </html>
