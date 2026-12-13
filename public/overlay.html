@@ -281,7 +281,7 @@
 <div class="w" id="audio"></div>
 
 <script src="/socket.io/socket.io.js"></script>
-<script src="/js/audio.js?v=6"></script>
+<script src="/js/audio.js?v=6.2"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const KEY = q.get('k') || '';
@@ -296,6 +296,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const AV = '/img/avatar.svg';
 
 $(W)?.classList.add('on');
+FaiscaAudio.setSpeechAuth({'x-overlay-key':KEY});
 FaiscaAudio.setSoundBase(`/sons/${encodeURIComponent(KEY)}/`);
 FaiscaAudio.setVideoBase(`/videos/${encodeURIComponent(KEY)}/`);
 let cfg = null, stats = {};

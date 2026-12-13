@@ -175,9 +175,8 @@
         <div>
           <div class="card">
             <h3>Voz do Google</h3>
-            <div class="field"><label for="voice-select">Voz</label><select id="voice-select" disabled><option>Google português do Brasil</option></select><div class="hint" id="google-voice-status" role="status">Verificando a disponibilidade da voz do Google…</div></div>
-            <div class="field"><label>Velocidade <span data-show="tts.rate"></span></label><input type="range" min="0.5" max="2" step="0.1" data-bind="tts.rate"></div>
-            <div class="field"><label>Tom <span data-show="tts.pitch"></span></label><input type="range" min="0" max="2" step="0.1" data-bind="tts.pitch"></div>
+            <div class="field"><label for="voice-select">Voz</label><select id="voice-select" disabled><option>Google feminina · Português do Brasil</option></select><div class="hint" id="google-voice-status" role="status">Verificando a disponibilidade da voz do Google…</div></div>
+            <div class="field"><label>Velocidade <span data-show="tts.rate"></span></label><input type="range" min="0.8" max="1.25" step="0.05" data-bind="tts.rate"></div>
             <div class="field"><label>Volume da voz <span data-show="tts.volume"></span></label><input type="range" min="0" max="1" step="0.05" data-bind="tts.volume"></div>
             <div class="row"><div><input type="text" id="tts-test" maxlength="300" aria-label="Texto para falar" value="Olá! Essa é a voz da sua live."></div><div style="flex:0 0 auto"><button class="btn" onclick="testVoice()">▶ Testar</button></div></div>
             <div class="row" style="margin-top:8px"><div style="flex:0 0 auto"><button class="btn sm" id="speak-live" onclick="speakLive()">Falar na live</button></div></div>
@@ -768,7 +767,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
-<script src="/js/audio.js?v=6"></script>
-<script src="/js/painel.js?v=6.1"></script>
+<script src="/js/audio.js?v=6.2"></script>
+<script src="/js/painel.js?v=6.2"></script>
 </body>
 </html>

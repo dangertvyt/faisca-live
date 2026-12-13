@@ -104,12 +104,12 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 
 1. Cria a conta, coloca o @ e clica em **Conectar**.
 2. Em **Overlays**, copia os links e adiciona no **TikTok LIVE Studio** (Adicionar fonte → Link) ou no **OBS** (Fonte → Navegador, 1280×720).
-3. Deixa a aba do painel aberta com **Áudio nesta aba** ligado (é ela que toca os sons e a voz), Capture o som do Chrome ou do desktop no OBS/LIVE Studio. O overlay **Só áudio** é uma alternativa somente quando a voz Google português do Brasil estiver disponível na fonte; não use duas fontes de áudio simultaneamente.
+3. Deixa a aba do painel aberta com **Áudio nesta aba** ligado (é ela que toca os sons e a voz), Capture o som do Chrome ou do desktop no OBS/LIVE Studio. O overlay **Só áudio** também reproduz o áudio do Google Cloud; não use duas fontes de áudio simultaneamente.
 
 ## Avisos
 
 - O TikTok não tem uma forma oficial de ler eventos da live. O site usa a biblioteca aberta `tiktok-live-connector`, que pode parar de funcionar quando o TikTok muda alguma coisa. Se isso acontecer, rode `npm update tiktok-live-connector`.
-- O texto-para-fala usa exclusivamente a voz Google português do Brasil do navegador. Se essa voz não estiver disponível (inclusive em navegadores integrados ao OBS), não será usada outra voz. Abra o Google Chrome, verifique o indicador em Texto-para-fala e habilite o áudio no painel.
+- O texto-para-fala usa exclusivamente a voz feminina Google Cloud Neural2-A. É necessário configurar a conta de serviço no Railway. Se indisponível, não será usada outra voz.
 - O Faísca Live não é afiliado ao TikTok.
 
 ## Atualização visual — Arena Pro e overlays
@@ -126,7 +126,7 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 1. Em **Sons e vídeos → Seus vídeos**, envie um MP4 (preferencialmente H.264/AAC) ou WebM compatível com o navegador. Por padrão são 12 arquivos de até 25 MB por conta. É possível conferir o arquivo pelo player de prévia e apagá-lo quando quiser.
 2. Em **Ações e eventos → Nova regra → Vídeo no overlay**, selecione o arquivo, o volume (zero silencia o vídeo) e o limite de duração de 1 a 60 segundos. Ele termina antes se o arquivo acabar. Pode ser usado sozinho ou com som e texto; a imagem padrão dá lugar ao vídeo quando configurado.
 3. Clique em **Salvar e testar** ou use **Sons e vídeos → Tocar na hora**. Mantenha o overlay de **Alertas** aberto no LIVE Studio/OBS. A imagem é reproduzida nesse overlay; a faixa de áudio segue a fonte de áudio configurada (o painel ou o overlay com áudio, não os dois). Filas de áudio e de visual podem ter tempos diferentes quando muitas regras disparam juntas.
-4. Em **Texto-para-fala**, a única voz aceita é Google português do Brasil, sem alternativa automática. O mesmo motor lê o chat, as regras, as ações de jogos e a fala manual. Teste pelo botão **Testar**; **Falar na live** envia a frase às fontes com áudio habilitado. A disponibilidade depende do navegador e da conexão.
+4. Em **Texto-para-fala**, a única voz aceita é Google português do Brasil, sem alternativa automática. O mesmo motor lê o chat, as regras, as ações de jogos e a fala manual. Teste pelo botão **Testar**; **Falar na live** envia a frase às fontes com áudio habilitado. A disponibilidade depende das credenciais Google Cloud, da conexão e da captura de áudio.
 5. No Railway, mantenha um volume persistente no caminho de `DATA_DIR` (no Docker, `/data`) para preservar os arquivos entre deploys. Os vídeos são guardados separadamente em `DATA_DIR/videos` por chave de overlay; não compartilhe a chave publicamente.
 
 ## V6 — Site sem auxiliar de teclas
@@ -136,3 +136,17 @@ A seção de instalação e vinculação do auxiliar, o download, as rotas de vi
 ### V6.1 — Texto de fala por regra
 
 Em **Ações e eventos → Nova regra**, ative **Ativar texto de fala (voz do Google)** e escreva a frase. Use os campos dinâmicos como {nome}, {presente} ou {mensagem}. Desativar a fala preserva a frase e não desativa som, vídeo, alerta nem outras ações. A leitura geral em Texto-para-fala também precisa estar ligada. Regras antigas com frase já ficam ativadas; novas regras começam com essa opção desligada.
+
+## V6.2 — Voz feminina fixa do Google Cloud
+
+A voz do navegador foi removida integralmente. Chat, regras, eventos e fala manual pedem MP3 ao servidor, que usa exclusivamente o modelo feminino **pt-BR-Neural2-A**. O tom é fixo e neutro, sem fallback. Não é uma garantia de timbre idêntico ao Google Tradutor.
+
+**Configuração necessária no Railway:**
+
+1. No Google Cloud, habilite a API Cloud Text-to-Speech e configure o faturamento do projeto conforme exigido pelo Google. A API tem franquia e pode cobrar se excedida. Nenhuma conta ou cobrança foi ativada por esta versão.
+2. Crie uma conta de serviço com permissões necessárias para usar Cloud Text-to-Speech no projeto; gere uma chave JSON se sua política permitir. Nunca publique o JSON no GitHub nem compartilhe o segredo.
+3. Na aba Variables do Railway, crie `GOOGLE_TTS_SERVICE_ACCOUNT_JSON` e cole o conteúdo integral do arquivo JSON como valor privado.
+4. Opcionalmente, defina `GOOGLE_TTS_DAILY_CHARS` (padrão 25000 caracteres/dia por servidor, limitado a 1 milhão). O limite é salvo em DATA_DIR; mantenha volume persistente. A cobrança real depende do projeto e da franquia compartilhada; o limite não é garantia de ausência de cobrança.
+5. Faça redeploy e recarregue o painel e todas as fontes do OBS/LIVE Studio para descartar scripts antigos. Abra Texto-para-fala e clique em Testar. Se o Google não estiver configurado ou falhar, não haverá fala. Sons e vídeos enviados continuam inalterados.
+
+Documentação oficial: https://cloud.google.com/text-to-speech/docs/authentication e https://cloud.google.com/text-to-speech/pricing

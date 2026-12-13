@@ -10,6 +10,7 @@ const hashT = location.hash.match(/t=([\w-]+)/);
 if (hashT) { TOKEN = hashT[1]; try { localStorage.setItem('faisca_token', TOKEN); } catch {} history.replaceState(null, '', location.pathname); }
 if (!TOKEN) { try { TOKEN = localStorage.getItem('faisca_token') || ''; } catch {} }
 if (!TOKEN) location.replace('/');
+FaiscaAudio.setSpeechAuth({'x-token':TOKEN});
 
 async function api(path, body, method) {
   const r = await fetch(path, {
@@ -247,22 +248,21 @@ function manualMediaAlert() {
 
 // ---------- Vozes ----------
 function renderVoices() {
-  const available = FaiscaAudio.voices().length > 0;
+  const available = !!me?.ttsReady;
   $('#google-voice-status').textContent = available
-    ? 'Voz do Google disponível neste navegador.'
-    : 'Voz do Google indisponível nesta aba. Abra o painel no Chrome e aguarde o carregamento da voz. Nenhuma outra voz será usada.';
+    ? 'Voz feminina Google Cloud configurada. Clique em Testar para verificar o áudio.'
+    : 'Voz feminina Google Cloud ainda não configurada no servidor. Nenhuma outra voz será usada.';
   $('#tts-live-route').textContent = audioHere.checked
     ? 'Saída: áudio do painel. Verifique se o OBS/LIVE Studio está capturando o som.'
-    : 'Áudio do painel desligado. A fala será enviada às fontes de overlay com áudio; elas também precisam ter a voz do Google.';
+    : 'Áudio do painel desligado. A fala será enviada às fontes de overlay com áudio; o áudio será gerado pelo servidor do Google.';
 }
-if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', renderVoices);
 function testVoice() {
-  if (!FaiscaAudio.voices().length) { renderVoices(); toast('Voz do Google indisponível neste navegador.'); return; }
+  if (!me?.ttsReady) { renderVoices(); toast('Configure a voz feminina Google no servidor.'); return; }
   const text = $('#tts-test').value.trim();
   if (!text) { toast('Digite um texto para testar.'); return; }
   FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts);
   FaiscaAudio.say(text, result => {
-    toast(result === 'ok' ? 'Teste de voz concluído.' : 'Não foi possível reproduzir a voz do Google. Verifique o Chrome e o áudio.');
+    toast(result === 'ok' ? 'Teste de voz concluído.' : 'Não foi possível reproduzir a voz feminina Google. Verifique a configuração e o áudio.');
   });
 }
 
@@ -270,8 +270,8 @@ async function speakLive() {
   const text = $('#tts-test').value.trim();
   if (!text) { toast('Digite o texto que deseja falar na live.'); return; }
   if (!cfg) return;
-  if (audioHere.checked && !FaiscaAudio.voices().length) {
-    renderVoices(); toast('Voz Google indisponível no painel. Verifique o Chrome.'); return;
+  if (!me?.ttsReady) {
+    renderVoices(); toast('Configure a voz feminina Google no servidor.'); return;
   }
   if (audioHere.checked) FaiscaAudio.unlock();
   const b = $('#speak-live');

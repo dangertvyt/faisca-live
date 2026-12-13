@@ -12,25 +12,28 @@ assert.match(server, /next\.tts\.voice = GOOGLE_VOICE/);
 for (const file of ['companion','public/downloads/Faisca-Teclas-Windows.zip','keyboard.js']) {
   assert.equal(fs.existsSync(new URL('../'+file, import.meta.url)), false);
 }
-const google={name:'Google português do Brasil',lang:'pt-BR'};
-const others=[{name:'Microsoft Francisca',lang:'pt-BR'}, {name:'Google outra voz',lang:'pt-BR'}, {name:'Google português do Brasil',lang:'pt-PT'}];
-let voices=[...others,google], spoken=[], failed=false;
-const synth={getVoices:()=>voices,addEventListener(){},removeEventListener(){},cancel(){},speak:u=>{spoken.push(u);failed?u.onerror():u.onend()}};
-const context=vm.createContext({window:{speechSynthesis:synth},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},setTimeout:(fn,t)=>setTimeout(fn, Math.min(t,20)),clearTimeout,console});
-vm.runInContext(read('public/js/audio.js'),context);
+const audioSource=read('public/js/audio.js');
+assert.doesNotMatch(audioSource,/speechSynthesis|SpeechSynthesisUtterance/);
+let requests=[], played=[], fail=false;
+const context=vm.createContext({window:{},AbortController,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
+  fetch:async(url,options)=>{requests.push({url,options});return fail?{ok:false,status:503}:{ok:true,blob:async()=>({})}},
+  Audio:class {constructor(url){this.url=url;}play(){played.push(this);queueMicrotask(()=>this.onended());return Promise.resolve()}pause(){}},
+  setTimeout:(fn,t)=>setTimeout(fn,Math.min(t,30)),clearTimeout,console,queueMicrotask});
+vm.runInContext(audioSource,context);
 const audio=context.window.FaiscaAudio;
-audio.setTts({voice:'Microsoft Francisca',rate:1.2,pitch:1,volume:1});
-for (const msg of ['chat: Olá', 'regra: Obrigado', 'fala manual: Bem-vindos']) {
+audio.setSpeechAuth({'x-token':'test'});
+audio.setTts({voice:'Microsoft Francisca',rate:1.2,pitch:0,volume:1});
+for (const msg of ['chat: Olá','regra: Obrigado','fala manual: Bem-vindos']) {
   assert.equal(await audio.speak(msg),'ok');
-  assert.equal(spoken.at(-1).voice,google);
-  assert.equal(spoken.at(-1).rate,1.2);
+  const req=requests.at(-1);
+  assert.equal(req.url,'/api/tts/audio');
+  assert.equal(req.options.headers['x-token'],'test');
+  assert.deepEqual(JSON.parse(req.options.body),{text:msg,rate:1.2});
 }
-voices=others;
-assert.equal(await audio.speak('não usar outra voz'), 'unavailable');
-assert.equal(spoken.length,3);
-voices=[google];failed=true;
-assert.equal(await audio.speak('erro de reprodução'), 'error');
-assert.equal(spoken.at(-1).voice,google);
+assert.equal(played.length,3);
+fail=true;
+assert.equal(await audio.speak('não usar outra voz'),'unavailable');
+assert.equal(played.length,3);
 for (const js of [panelJS,overlay]) {
   assert.match(js,/socket\.on\('alert',.*FaiscaAudio\.alert\(a/);
   assert.match(js,/socket\.on\('speak',.*FaiscaAudio\.say\(s\.text/);
