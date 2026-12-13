@@ -70,4 +70,4 @@ assert.match(panelJs,/normalize|video: R\('video'\)/);
 assert.match(overlay,/a\.show !== false \|\| a\.video/);
 assert.match(overlay,/skipVideo: W === 'alertas'/);
 assert.match(server,/alert\.show \|\| alert\.sound \|\| alert\.tts \|\| alert\.video/);
-console.log('OK: formatos, upload isolado, duplicatas, limites, reprodução simulada e voz exclusiva Google pt-BR.');
+console.log('OK: formatos, upload isolado, duplicatas, limites, reprodução simulada.');

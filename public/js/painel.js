@@ -250,19 +250,20 @@ function manualMediaAlert() {
 function renderVoices() {
   const available = !!me?.ttsReady;
   $('#google-voice-status').textContent = available
-    ? 'Voz feminina Google Cloud configurada. Clique em Testar para verificar o áudio.'
-    : 'Voz feminina Google Cloud ainda não configurada no servidor. Nenhuma outra voz será usada.';
+    ? 'Dora · voz feminina neural local. A primeira fala pode demorar enquanto o modelo carrega.'
+    : 'Motor Dora não instalado no servidor. Nenhuma voz alternativa será usada.';
   $('#tts-live-route').textContent = audioHere.checked
     ? 'Saída: áudio do painel. Verifique se o OBS/LIVE Studio está capturando o som.'
-    : 'Áudio do painel desligado. A fala será enviada às fontes de overlay com áudio; o áudio será gerado pelo servidor do Google.';
+    : 'Áudio do painel desligado. A fala será enviada às fontes de overlay com áudio; o áudio será gerado no servidor Faísca Live.';
 }
 function testVoice() {
-  if (!me?.ttsReady) { renderVoices(); toast('Configure a voz feminina Google no servidor.'); return; }
+  if (!me?.ttsReady) { renderVoices(); toast('Motor Dora indisponível. Confira o deploy do servidor.'); return; }
   const text = $('#tts-test').value.trim();
   if (!text) { toast('Digite um texto para testar.'); return; }
   FaiscaAudio.unlock(); FaiscaAudio.setTts(cfg.tts);
+  toast('Gerando áudio da Dora…');
   FaiscaAudio.say(text, result => {
-    toast(result === 'ok' ? 'Teste de voz concluído.' : 'Não foi possível reproduzir a voz feminina Google. Verifique a configuração e o áudio.');
+    toast(result === 'ok' ? 'Teste de voz concluído.' : 'Não foi possível reproduzir a Dora. Confira a memória do servidor e o áudio.');
   });
 }
 
@@ -271,7 +272,7 @@ async function speakLive() {
   if (!text) { toast('Digite o texto que deseja falar na live.'); return; }
   if (!cfg) return;
   if (!me?.ttsReady) {
-    renderVoices(); toast('Configure a voz feminina Google no servidor.'); return;
+    renderVoices(); toast('Motor Dora indisponível. Confira o deploy do servidor.'); return;
   }
   if (audioHere.checked) FaiscaAudio.unlock();
   const b = $('#speak-live');
@@ -301,7 +302,7 @@ function ruleSpeechChanged() {
     ? 'Desativado nesta regra. O texto escrito permanece salvo.'
     : cfg?.tts?.readEvents === false
       ? 'Ativado nesta regra, mas a leitura geral de eventos está desligada em Texto-para-fala.'
-      : 'Ativado. A voz do Google lerá o texto quando esta regra disparar.';
+      : 'Ativado. A Dora lerá o texto quando esta regra disparar.';
 }
 function renderRules() {
   $('#rules').innerHTML = cfg.rules.map(r => {
@@ -309,7 +310,7 @@ function renderRules() {
     if (r.sound?.src) chips.push('🔊 ' + soundName(r.sound.src));
     if (r.video?.file) chips.push('🎬 ' + r.video.file);
     if (r.overlay?.show) chips.push('🖼 alerta');
-    if (ruleSpeechEnabled(r)) chips.push(cfg.tts.readEvents ? '🗣 Fala Google' : '🗣 Fala pausada');
+    if (ruleSpeechEnabled(r)) chips.push(cfg.tts.readEvents ? '🗣 Fala Dora' : '🗣 Fala pausada');
     if (r.wheel) chips.push('🎡 roleta');
     if (Number(r.timerAdd)) chips.push(`⏱ ${r.timerAdd > 0 ? '+' : ''}${r.timerAdd}s`);
     if (r.obsScene || r.obsSource) chips.push('🎬 OBS');

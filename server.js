@@ -13,7 +13,7 @@ import { Server } from 'socket.io';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEulerRoute } from 'tiktok-live-connector';
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
 import { safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
-import { GOOGLE_VOICE, createGoogleTts } from './google-tts.js';
+import { TTS_VOICE, createKokoroTts } from './kokoro-tts.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -49,7 +49,7 @@ const mpClient = MP_TOKEN ? new MercadoPagoConfig({ accessToken: MP_TOKEN, optio
 fs.mkdirSync(CHANNELS_DIR, { recursive: true });
 fs.mkdirSync(SOUNDS_ROOT, { recursive: true });
 fs.mkdirSync(VIDEOS_ROOT, { recursive: true });
-const googleTts = createGoogleTts({credentials:process.env.GOOGLE_TTS_SERVICE_ACCOUNT_JSON,dataDir:DATA_DIR,dailyLimit:process.env.GOOGLE_TTS_DAILY_CHARS});
+const kokoroTts = createKokoroTts();
 
 const uid = (n = 8) => crypto.randomBytes(n).toString('base64url').slice(0, n + 2);
 const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').trim();
@@ -65,7 +65,7 @@ function defaultConfig() {
     signApiKey: '',
     tts: {
       enabled: true, mode: 'all', prefix: '!', template: '{nome} disse: {mensagem}',
-      voice: GOOGLE_VOICE, rate: 1, pitch: 1, volume: 1, maxLength: 150, readName: true,
+      voice: TTS_VOICE, rate: 1, pitch: 1, volume: 1, maxLength: 150, readName: true,
       skipLinks: true, skipCommands: true, minPoints: 0, cooldownPerUser: 0,
       blockedWords: [], blockedUsers: [], readEvents: true, onlyFollowers: false
     },
@@ -358,7 +358,7 @@ class Channel {
     this.id = acc.id;
     this.acc = acc;
     this.config = deepMerge(defaultConfig(), acc.config || {});
-    this.config.tts.voice = GOOGLE_VOICE;
+    this.config.tts.voice = TTS_VOICE;
     this.config.tts.pitch = 1;
     // v2: alertas de presente passam a mostrar a foto da pessoa junto com o presente
     if (!acc.config?.v || acc.config.v < 2) {
@@ -1207,9 +1207,9 @@ app.post('/api/tts/audio', async (req,res) => {
   const ch=id && getChannel(id);
   if (!ch || (token ? !(ch.acc.tokens || []).includes(token) : !overlay || ch.acc.overlayKey!==overlay)) return res.status(401).json({error:'Fonte de áudio inválida.'});
   try {
-    const audio=await googleTts.synthesize(req.body?.text,req.body?.rate,ch.id);
-    res.set('Cache-Control','no-store').type('audio/mpeg').send(audio);
-  } catch(err) { res.status(err.status || 502).json({error:err.status ? err.message : 'Voz do Google indisponível.'}); }
+    const audio=await kokoroTts.synthesize(req.body?.text,req.body?.rate,ch.id);
+    res.set('Cache-Control','no-store').type('audio/wav').send(audio);
+  } catch(err) { res.status(err.status || 502).json({error:err.status ? err.message : 'Voz Dora indisponível.'}); }
 });
 app.post('/api/logout', auth, (req, res) => {
   req.ch.acc.tokens = req.ch.acc.tokens.filter(t => t !== req.token);
@@ -1258,7 +1258,7 @@ app.get('/api/presentes', (req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ ttsReady: googleTts.ready, referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
+  res.json({ ttsReady: kokoroTts.ready, referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
@@ -1266,7 +1266,7 @@ app.post('/api/config', auth, (req, res) => {
   if (body.length > 300000) return res.status(413).json({ error: 'Configuração grande demais.' });
   const next = deepMerge(defaultConfig(), req.body || {});
   next.v = 6;
-  next.tts.voice = GOOGLE_VOICE;
+  next.tts.voice = TTS_VOICE;
   next.tts.pitch = 1;
   next.rules = (next.rules || []).slice(0, 100);
   const videos = ch.listVideos();
@@ -1734,4 +1734,4 @@ server.listen(PORT, HOST, () => {
 });
 
 // Salva tudo ao desligar
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { for (const ch of channels.values()) if (ch.dirty) ch.save(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { kokoroTts.stop(); for (const ch of channels.values()) if (ch.dirty) ch.save(); process.exit(0); });

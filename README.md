@@ -104,12 +104,12 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 
 1. Cria a conta, coloca o @ e clica em **Conectar**.
 2. Em **Overlays**, copia os links e adiciona no **TikTok LIVE Studio** (Adicionar fonte → Link) ou no **OBS** (Fonte → Navegador, 1280×720).
-3. Deixa a aba do painel aberta com **Áudio nesta aba** ligado (é ela que toca os sons e a voz), Capture o som do Chrome ou do desktop no OBS/LIVE Studio. O overlay **Só áudio** também reproduz o áudio do Google Cloud; não use duas fontes de áudio simultaneamente.
+3. Deixa a aba do painel aberta com **Áudio nesta aba** ligado (é ela que toca os sons e a voz), Capture o som do Chrome ou do desktop no OBS/LIVE Studio. O overlay **Só áudio** também reproduz o áudio local da Dora; não use duas fontes de áudio simultaneamente.
 
 ## Avisos
 
 - O TikTok não tem uma forma oficial de ler eventos da live. O site usa a biblioteca aberta `tiktok-live-connector`, que pode parar de funcionar quando o TikTok muda alguma coisa. Se isso acontecer, rode `npm update tiktok-live-connector`.
-- O texto-para-fala usa exclusivamente a voz feminina Google Cloud Neural2-A. É necessário configurar a conta de serviço no Railway. Se indisponível, não será usada outra voz.
+- O texto-para-fala usa exclusivamente a voz feminina Dora (Kokoro-82M) em português brasileiro. Se indisponível, não será usada outra voz.
 - O Faísca Live não é afiliado ao TikTok.
 
 ## Atualização visual — Arena Pro e overlays
@@ -121,12 +121,12 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 - Overlays e prévias continuam usando a camada transparente do navegador. Desative o fundo da Arena para retirar o estádio e manter o ringue.
 - As artes originais WebP em `public/img/arena/` foram geradas para este projeto e são carregadas localmente, sem CDN ou biblioteca gráfica nova. São sprites 2D renderizados, não modelos 3D animados em tempo real.
 
-## Vídeos nos alertas e voz exclusiva do Google
+## Vídeos nos alertas e voz feminina Dora
 
 1. Em **Sons e vídeos → Seus vídeos**, envie um MP4 (preferencialmente H.264/AAC) ou WebM compatível com o navegador. Por padrão são 12 arquivos de até 25 MB por conta. É possível conferir o arquivo pelo player de prévia e apagá-lo quando quiser.
 2. Em **Ações e eventos → Nova regra → Vídeo no overlay**, selecione o arquivo, o volume (zero silencia o vídeo) e o limite de duração de 1 a 60 segundos. Ele termina antes se o arquivo acabar. Pode ser usado sozinho ou com som e texto; a imagem padrão dá lugar ao vídeo quando configurado.
 3. Clique em **Salvar e testar** ou use **Sons e vídeos → Tocar na hora**. Mantenha o overlay de **Alertas** aberto no LIVE Studio/OBS. A imagem é reproduzida nesse overlay; a faixa de áudio segue a fonte de áudio configurada (o painel ou o overlay com áudio, não os dois). Filas de áudio e de visual podem ter tempos diferentes quando muitas regras disparam juntas.
-4. Em **Texto-para-fala**, a única voz aceita é Google português do Brasil, sem alternativa automática. O mesmo motor lê o chat, as regras, as ações de jogos e a fala manual. Teste pelo botão **Testar**; **Falar na live** envia a frase às fontes com áudio habilitado. A disponibilidade depende das credenciais Google Cloud, da conexão e da captura de áudio.
+4. Em **Texto-para-fala**, a única voz aceita é Dora em português do Brasil, sem alternativa automática. O mesmo motor lê o chat, as regras, as ações de jogos e a fala manual. Teste pelo botão **Testar**; **Falar na live** envia a frase às fontes com áudio habilitado. A disponibilidade depende da memória/CPU do servidor e da captura de áudio.
 5. No Railway, mantenha um volume persistente no caminho de `DATA_DIR` (no Docker, `/data`) para preservar os arquivos entre deploys. Os vídeos são guardados separadamente em `DATA_DIR/videos` por chave de overlay; não compartilhe a chave publicamente.
 
 ## V6 — Site sem auxiliar de teclas
@@ -135,18 +135,18 @@ A seção de instalação e vinculação do auxiliar, o download, as rotas de vi
 
 ### V6.1 — Texto de fala por regra
 
-Em **Ações e eventos → Nova regra**, ative **Ativar texto de fala (voz do Google)** e escreva a frase. Use os campos dinâmicos como {nome}, {presente} ou {mensagem}. Desativar a fala preserva a frase e não desativa som, vídeo, alerta nem outras ações. A leitura geral em Texto-para-fala também precisa estar ligada. Regras antigas com frase já ficam ativadas; novas regras começam com essa opção desligada.
+Em **Ações e eventos → Nova regra**, ative **Ativar texto de fala (Dora)** e escreva a frase. Use os campos dinâmicos como {nome}, {presente} ou {mensagem}. Desativar a fala preserva a frase e não desativa som, vídeo, alerta nem outras ações. A leitura geral em Texto-para-fala também precisa estar ligada. Regras antigas com frase já ficam ativadas; novas regras começam com essa opção desligada.
 
-## V6.2 — Voz feminina fixa do Google Cloud
+## V6.3 — Voz local Dora (Kokoro-82M)
 
-A voz do navegador foi removida integralmente. Chat, regras, eventos e fala manual pedem MP3 ao servidor, que usa exclusivamente o modelo feminino **pt-BR-Neural2-A**. O tom é fixo e neutro, sem fallback. Não é uma garantia de timbre idêntico ao Google Tradutor.
+A voz feminina `pf_dora` (pt-BR) é a única utilizada por chat, regras, ações e fala manual. Não é a voz do TikTok ou do Google; é uma alternativa neural de código aberto com licenciamento Apache 2.0. O próprio servidor gera arquivos WAV sem API externa, sem credenciais e sem cobrança por caracteres. Não existe fallback para voz masculina ou voz do navegador.
 
-**Configuração necessária no Railway:**
+### Deploy no Railway
 
-1. No Google Cloud, habilite a API Cloud Text-to-Speech e configure o faturamento do projeto conforme exigido pelo Google. A API tem franquia e pode cobrar se excedida. Nenhuma conta ou cobrança foi ativada por esta versão.
-2. Crie uma conta de serviço com permissões necessárias para usar Cloud Text-to-Speech no projeto; gere uma chave JSON se sua política permitir. Nunca publique o JSON no GitHub nem compartilhe o segredo.
-3. Na aba Variables do Railway, crie `GOOGLE_TTS_SERVICE_ACCOUNT_JSON` e cole o conteúdo integral do arquivo JSON como valor privado.
-4. Opcionalmente, defina `GOOGLE_TTS_DAILY_CHARS` (padrão 25000 caracteres/dia por servidor, limitado a 1 milhão). O limite é salvo em DATA_DIR; mantenha volume persistente. A cobrança real depende do projeto e da franquia compartilhada; o limite não é garantia de ausência de cobrança.
-5. Faça redeploy e recarregue o painel e todas as fontes do OBS/LIVE Studio para descartar scripts antigos. Abra Texto-para-fala e clique em Testar. Se o Google não estiver configurado ou falhar, não haverá fala. Sons e vídeos enviados continuam inalterados.
+1. Substitua o código pela V6.3 mantendo as variáveis existentes de conta, OAuth Google (login), TikTok e pagamentos, e o volume persistente DATA_DIR. A variável de TTS da V6.2 não é mais usada: `GOOGLE_TTS_SERVICE_ACCOUNT_JSON` e `GOOGLE_TTS_DAILY_CHARS` podem ser removidas se existirem. Não remova GOOGLE_CLIENT_ID nem GOOGLE_CLIENT_SECRET (são do login).
+2. Faça o deploy com o Dockerfile incluso. O build instala Python, PyTorch CPU e Kokoro, baixa o modelo de aproximadamente 327 MB, verifica os hashes dos pesos e sintetiza uma frase de teste real antes de entregar a imagem. Não é necessário baixar auxiliar do Windows nem configurar API.
+3. A primeira solicitação de voz carrega o modelo no worker Python. O processador e a memória do Railway ainda podem gerar custos; recomenda-se começar com 2 GB de RAM e verificar os gráficos do seu plano. Essa é uma estimativa, não um benchmark. Se ficar lento, avalie CPU e memória (KOKORO_THREADS=2 por padrão, de 1 a 4). O worker é encerrado depois de 2 minutos sem pedidos, liberando memória.
+4. Atualize o painel (Ctrl+F5) e recarregue as fontes de navegador no OBS/LIVE Studio. Em **Texto-para-fala**, clique em **Testar** e aguarde o primeiro áudio. Use **Áudio nesta aba** ou um overlay com áudio, não duas fontes simultaneamente.
+5. Em **Ações e eventos → Nova regra**, ligue a fala Dora e escreva o texto. As frases podem ter até 600 caracteres após substituir as variáveis. Os demais alertas permanecem independentes da voz.
 
-Documentação oficial: https://cloud.google.com/text-to-speech/docs/authentication e https://cloud.google.com/text-to-speech/pricing
+A geração é serializada para proteger a CPU, com fila limitada e cache temporário dos áudios. Se o motor estiver indisponível ou a fila cheia, a fala não recebe outra voz. O projeto do modelo é https://huggingface.co/hexgrad/Kokoro-82M e a biblioteca de inferência é https://github.com/hexgrad/kokoro. Os pesos e dependências são baixados no deploy, não inclusos no ZIP.

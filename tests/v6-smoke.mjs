@@ -8,7 +8,7 @@ assert.doesNotMatch(panelJS, /refreshKeyBridge|keyBridgeBusy|\/api\/teclas/);
 assert.doesNotMatch(server, /\/api\/teclas|KeyboardBridge|keyBridge\.enqueue/);
 assert.match(server, /r\.keyAction = previous\?\.keyAction \|\| null/);
 assert.match(server, /delete acc\.keyBridgeHash/);
-assert.match(server, /next\.tts\.voice = GOOGLE_VOICE/);
+assert.match(server, /next\.tts\.voice = TTS_VOICE/);
 for (const file of ['companion','public/downloads/Faisca-Teclas-Windows.zip','keyboard.js']) {
   assert.equal(fs.existsSync(new URL('../'+file, import.meta.url)), false);
 }
@@ -55,4 +55,4 @@ assert.equal(manual('   ').sent.length,0);
 assert.equal(manual(' Olá! ').sent[0].text,'Olá!');
 assert.equal(manual(' Olá! ').sent[0].name,'speak');
 assert.equal(manual('a'.repeat(400)).sent[0].text.length,300);
-console.log('OK: voz Google exata sem alternativa, erros de voz, roteamento e fala manual; auxiliar retirado.');
+console.log('OK: voz Dora exclusiva sem alternativa, erros de voz, roteamento e fala manual; auxiliar retirado.');

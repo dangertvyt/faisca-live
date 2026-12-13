@@ -174,8 +174,8 @@
         </div>
         <div>
           <div class="card">
-            <h3>Voz do Google</h3>
-            <div class="field"><label for="voice-select">Voz</label><select id="voice-select" disabled><option>Google feminina · Português do Brasil</option></select><div class="hint" id="google-voice-status" role="status">Verificando a disponibilidade da voz do Google…</div></div>
+            <h3>Voz feminina</h3>
+            <div class="field"><label for="voice-select">Voz</label><select id="voice-select" disabled><option>Dora · Português do Brasil</option></select><div class="hint" id="google-voice-status" role="status">Verificando a disponibilidade da Dora…</div></div>
             <div class="field"><label>Velocidade <span data-show="tts.rate"></span></label><input type="range" min="0.8" max="1.25" step="0.05" data-bind="tts.rate"></div>
             <div class="field"><label>Volume da voz <span data-show="tts.volume"></span></label><input type="range" min="0" max="1" step="0.05" data-bind="tts.volume"></div>
             <div class="row"><div><input type="text" id="tts-test" maxlength="300" aria-label="Texto para falar" value="Olá! Essa é a voz da sua live."></div><div style="flex:0 0 auto"><button class="btn" onclick="testVoice()">▶ Testar</button></div></div>
@@ -738,11 +738,11 @@
       <div class="field"><label>Animação</label><select id="r-anim"><option value="pop">Pular</option><option value="slide">Deslizar</option><option value="zoom">Zoom</option><option value="shake">Tremer</option><option value="fade">Aparecer</option></select></div>
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg2)">
-      <label class="switch"><input type="checkbox" id="r-tts-enabled" aria-controls="r-tts"> Ativar texto de fala (voz do Google)</label>
+      <label class="switch"><input type="checkbox" id="r-tts-enabled" aria-controls="r-tts"> Ativar texto de fala (Dora)</label>
       <div class="hint" id="r-tts-status" role="status"></div>
       <div class="field" style="margin-top:12px;margin-bottom:0">
         <label for="r-tts">Texto para falar na live</label>
-        <textarea id="r-tts" rows="3" placeholder="Obrigado {nome} por enviar {presente}!"></textarea>
+        <textarea id="r-tts" rows="3" maxlength="600" placeholder="Obrigado {nome} por enviar {presente}!"></textarea>
         <div class="hint">Use {nome}, {usuario}, {presente}, {quantidade}, {moedas}, {mensagem}, {curtidas}, {pontos}, {nivel}.</div>
       </div>
     </div>
@@ -767,7 +767,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
-<script src="/js/audio.js?v=6.2"></script>
-<script src="/js/painel.js?v=6.2"></script>
+<script src="/js/audio.js?v=6.3"></script>
+<script src="/js/painel.js?v=6.3"></script>
 </body>
 </html>

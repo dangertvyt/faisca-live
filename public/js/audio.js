@@ -121,7 +121,7 @@
     });
   }
 
-  // ---- Fala exclusivamente feminina Google Cloud, áudio MP3; sem voz nativa ----
+  // ---- Fala exclusivamente feminina Dora, áudio WAV; sem voz nativa ----
   let ttsCfg = { rate: 1, volume: 1 }, speechAuth = {}, activeSpeech = null, speechCancel = null;
   async function speak(text) {
     if (!text || !Object.keys(speechAuth).length) return 'unavailable';
