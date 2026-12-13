@@ -632,6 +632,27 @@
           </div>
           <button class="btn sm" onclick="obsTest()">Testar conexão</button> <span class="muted" id="obs-result" style="font-size:.88rem"></span>
         </div>
+        <div class="card" id="teclas-config">
+          <div class="row" style="align-items:center;margin-bottom:8px"><h3 style="margin:0">Faísca Teclas</h3><span id="key-bridge-status" class="pill bad" style="flex:0 0 auto">Não vinculado</span></div>
+          <p class="muted" style="font-size:.9rem">Execute teclas no seu jogo quando os eventos da live dispararem suas regras. O auxiliar roda no seu Windows e só atua na janela do jogo que você selecionar.</p>
+          <ol class="muted" style="font-size:.88rem;padding-left:20px">
+            <li>Baixe e extraia o auxiliar no PC do jogo (requer Python 3).</li>
+            <li>Gere um código abaixo e cole no auxiliar junto com o endereço do site.</li>
+            <li>Selecione a janela do jogo e clique em Conectar.</li>
+          </ol>
+          <div class="field"><label for="key-bridge-url">Endereço do Faísca Live</label><input id="key-bridge-url" readonly type="text"></div>
+          <div class="row tight" style="flex-wrap:wrap">
+            <a class="btn primary sm" href="/downloads/Faisca-Teclas-Windows.zip" download>Baixar auxiliar Windows</a>
+            <button class="btn sm" id="key-bridge-pair" type="button">Gerar código</button>
+            <button class="btn sm danger" id="key-bridge-revoke" type="button" disabled>Desvincular</button>
+          </div>
+          <div class="field" id="key-bridge-token-wrap" hidden style="margin-top:12px">
+            <label for="key-bridge-token">Código privado (copie agora)</label>
+            <div class="overlay-link"><input id="key-bridge-token" type="password" readonly autocomplete="off"><button class="btn sm" id="key-bridge-copy" type="button">Copiar</button></div>
+            <div class="hint">Nunca compartilhe este código. Gerar outro invalida o anterior.</div>
+          </div>
+          <p class="muted" id="key-bridge-result" style="font-size:.85rem;margin-bottom:0"></p>
+        </div>
         <div class="card">
           <h3>Sua conta</h3>
           <div id="acc-google" class="acc-google" hidden>
@@ -723,6 +744,21 @@
       <div class="field"><label>OBS: trocar para a cena</label><input type="text" id="r-obsscene" list="obs-scenes" placeholder="nome da cena"><datalist id="obs-scenes"></datalist></div>
       <div class="field"><label>OBS: mostrar a fonte (pela duração)</label><input type="text" id="r-obssource" placeholder="nome da fonte"></div>
     </div>
+    <div class="key-action" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 14px;background:var(--bg2)">
+      <div class="row" style="align-items:center;gap:8px">
+        <label class="switch"><input type="checkbox" id="r-key-enabled"> Simular teclas</label>
+        <span id="r-key-status" class="pill bad" style="flex:0 0 auto">Auxiliar não conectado</span>
+      </div>
+      <div id="r-key-fields" hidden style="margin-top:12px">
+        <div class="row">
+          <div class="field"><label for="r-key-code">Tecla</label><select id="r-key-code"></select></div>
+          <div class="field"><label for="r-key-hold">Segurar (ms)</label><input type="number" id="r-key-hold" min="40" max="2000" step="10" value="120"></div>
+          <div class="field"><label for="r-key-repeat">Repetições</label><input type="number" id="r-key-repeat" min="1" max="4" value="1"></div>
+        </div>
+        <div class="field"><label for="r-key-gap">Intervalo entre repetições (ms)</label><input type="number" id="r-key-gap" min="80" max="750" step="10" value="150"></div>
+        <div class="hint">Por exemplo: Z por 120 ms a cada novo seguidor, se Z for a tecla de deitar no seu jogo. Configure o auxiliar em Configurações → Faísca Teclas. O teste dá 4 segundos para voltar ao jogo. Ações muito rápidas podem ser descartadas para evitar travar o teclado.</div>
+      </div>
+    </div>
     <div class="field"><label>Webhook (avançado)</label><input type="url" id="r-webhook" placeholder="https://… (recebe os dados do evento)"></div>
 
     <div class="row" style="margin-top:10px">
@@ -737,6 +773,6 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
 <script src="/js/audio.js"></script>
-<script src="/js/painel.js?v=3"></script>
+<script src="/js/painel.js?v=4"></script>
 </body>
 </html>

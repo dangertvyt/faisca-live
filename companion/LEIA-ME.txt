@@ -1,0 +1,25 @@
+FAÍSCA TECLAS — WINDOWS
+=====================
+1. Instale Python 3 para Windows (incluindo Tkinter) se ainda não tiver.
+2. Extraia este ZIP numa pasta. Abra ABRIR-FAISCA-TECLAS.cmd.
+3. No Faísca Live, Configurações > Faísca Teclas, gere um código.
+4. Cole o endereço do seu site e o código privado no auxiliar.
+5. Clique Selecionar janela do jogo e mude para o jogo/emulador em 5 segundos.
+6. Confira o título capturado e clique Conectar. Autorize a janela.
+7. Crie uma regra, escolha o evento, ligue Simular teclas e selecione a tecla.
+8. Salvar e testar espera 4 segundos: volte ao jogo.
+
+Por segurança:
+- Funciona somente com a janela capturada em primeiro plano. Se fechar ou
+  reiniciar o jogo, selecione a janela de novo. Não troca o foco do PC.
+- Não envia atalhos de sistema nem combinações; teclas únicas e repetições.
+- O código é exclusivo do auxiliar. Não é senha, token de login ou link de overlay.
+  Não compartilhe. Desvincule no painel para cancelar a autorização.
+- O código não é gravado no computador pelo auxiliar.
+- Pare ou feche o auxiliar para interromper as ações.
+- Só aceita HTTPS ou HTTP em localhost para testes.
+- A fila é curta e os comandos expiram no servidor em 4 segundos.
+  Eventos muito próximos ou sem o auxiliar ativo podem ser descartados.
+- Alguns jogos, emuladores ou proteções de entrada podem rejeitar SendInput.
+  O auxiliar não tenta contornar essas proteções.
+  Use apenas onde as regras do jogo e da plataforma permitirem.

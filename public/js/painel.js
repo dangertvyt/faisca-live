@@ -59,6 +59,7 @@ function showTab(id) {
   $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + id));
   store.set('faisca_tab', id);
   if (id === 'pontos') loadPoints();
+  if (id === 'config') refreshKeyBridge();
   refreshPreviews();
   window.scrollTo(0, 0);
 }
@@ -220,6 +221,7 @@ function renderRules() {
     if (Number(r.timerAdd)) chips.push(`⏱ ${r.timerAdd > 0 ? '+' : ''}${r.timerAdd}s`);
     if (r.obsScene || r.obsSource) chips.push('🎬 OBS');
     if (r.webhook) chips.push('🔗 webhook');
+    if (r.keyAction?.enabled) chips.push('Tecla ' + r.keyAction.key + ' · ' + r.keyAction.holdMs + ' ms' + (r.keyAction.repeat > 1 ? ' ×' + r.keyAction.repeat : ''));
     if (r.cooldown) chips.push(`⏳ ${r.cooldown}s`);
     return `<div class="rule ${r.enabled ? '' : 'off'}">
       <div class="ico" style="background:${esc(r.overlay?.color || '#262033')}22">${TRIGGER_ICON[r.trigger.type] || '⚡'}</div>
@@ -235,7 +237,7 @@ function renderRules() {
 $('#rules').addEventListener('click', e => {
   const t = e.target.closest('[data-test],[data-edit],[data-dup]');
   if (!t) return;
-  if (t.dataset.test) { FaiscaAudio.unlock(); api('/api/rule/test', { id: t.dataset.test }); }
+  if (t.dataset.test) requestRuleTest(t.dataset.test);
   if (t.dataset.edit) editRule(t.dataset.edit);
   if (t.dataset.dup) { const r = cfg.rules.find(x => x.id === t.dataset.dup); cfg.rules.push({ ...structuredClone(r), id: rid(), name: r.name + ' (cópia)' }); renderRules(); scheduleSave(); }
 });
@@ -271,6 +273,11 @@ function editRule(id) {
   R('duration').value = o.duration || 5; R('color').value = o.color || '#ff7a59'; R('anim').value = o.animation || 'pop';
   R('tts').value = r.tts || ''; R('wheel').checked = !!r.wheel; R('timer').value = r.timerAdd || 0;
   R('obsscene').value = r.obsScene || ''; R('obssource').value = r.obsSource || ''; R('webhook').value = r.webhook || '';
+  const key = r.keyAction || {};
+  R('key-enabled').checked = key.enabled === true;
+  R('key-code').value = KEY_CHOICES.some(([v])=>v===key.key) ? key.key : 'Z';
+  R('key-hold').value = key.holdMs ?? 120; R('key-repeat').value = key.repeat ?? 1; R('key-gap').value = key.gapMs ?? 150;
+  keyFieldsChanged(); refreshKeyBridge();
   R('delete').hidden = !id;
   $('#gift-list').innerHTML = gifts.map(g => `<option value="${esc(g.name)}">${esc(g.name)} — ${coinText(g.diamonds)}</option>`).join('');
   ruleTypeChanged(); imageChanged();
@@ -286,7 +293,11 @@ function saveRule(test) {
   const existing = editingId ? cfg.rules.find(x => x.id === editingId) : null;
   const r = existing || { id: rid() };
   const type = R('type').value;
+  const enabledKey = R('key-enabled').checked;
+  const action = enabledKey ? { enabled:true, key:R('key-code').value, holdMs:Math.round(Number(R('key-hold').value)), repeat:Math.round(Number(R('key-repeat').value)), gapMs:Math.round(Number(R('key-gap').value)) } : null;
+  if (action && (!KEY_CHOICES.some(([v])=>v===action.key) || !(action.holdMs>=40&&action.holdMs<=2000) || !(action.repeat>=1&&action.repeat<=4) || !(action.gapMs>=80&&action.gapMs<=750))) { toast('Confira os limites da ação Simular teclas.'); return; }
   Object.assign(r, {
+    keyAction: action,
     name: R('name').value.trim() || 'Regra', enabled: R('enabled').checked,
     trigger: { type, giftName: R('gift').value.trim(), minDiamonds: Number(R('mindiamonds').value) || 0, likesEvery: Number(R('likes').value) || 100, command: R('command').value.trim(), keyword: R('keyword').value.trim() },
     cooldown: Number(R('cooldown').value) || 0, minPoints: Number(R('minpoints').value) || 0, stop: R('stop').checked,
@@ -298,8 +309,56 @@ function saveRule(test) {
   if (!existing) cfg.rules.push(r);
   closeRule(); renderRules();
   clearTimeout(saveTimer);
-  api('/api/config', cfg).then(() => { toast('Regra salva ✓'); if (test) { FaiscaAudio.unlock(); api('/api/rule/test', { id: r.id }); } });
+  api('/api/config', cfg).then(() => { toast('Regra salva ✓'); if (test) requestRuleTest(r.id); });
 }
+// ---------- Faísca Teclas ----------
+const KEY_CHOICES = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...'0123456789', ...Array.from({length:12},(_,i)=>'F'+(i+1))].map(v=>[v,v]).concat([
+  ['SPACE','Espaço'],['ENTER','Enter'],['ESC','Esc'],['TAB','Tab'],['UP','Seta ↑'],['DOWN','Seta ↓'],['LEFT','Seta ←'],['RIGHT','Seta →'],['SHIFT','Shift'],['CTRL','Ctrl'],['BACKSPACE','Backspace']
+]);
+R('key-code').innerHTML = KEY_CHOICES.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+function keyFieldsChanged() { R('key-fields').hidden = !R('key-enabled').checked; }
+R('key-enabled').addEventListener('change',keyFieldsChanged);
+let keyBridgeBusy=false, keyTestTimer=null;
+function requestRuleTest(id) {
+  FaiscaAudio.unlock();
+  const r=cfg?.rules.find(x=>x.id===id);
+  if (!r?.keyAction?.enabled) { api('/api/rule/test',{id}).catch(()=>{}); return; }
+  if (keyTestTimer) { toast('Já existe um teste de tecla aguardando.'); return; }
+  toast('Teste em 4 segundos. Volte para a janela do jogo!');
+  keyTestTimer=setTimeout(()=>{ keyTestTimer=null; api('/api/rule/test',{id}).catch(()=>{}); },4000);
+}
+function showKeyBridgeStatus(b) {
+  if (!b) return;
+  const status=b.online?'Auxiliar conectado':b.paired?'Aguardando auxiliar':'Não vinculado';
+  for(const el of [$('#key-bridge-status'), R('key-status')]) {
+    if(!el) continue; el.textContent=status; el.className='pill '+(b.online?'ok':b.paired?'warn':'bad');
+  }
+  $('#key-bridge-revoke').disabled=!b.paired;
+  const statuses={sent:'Tecla enviada ao Windows',inactive:'Ignorado: jogo não estava em primeiro plano',blocked:'Ignorado: tecla ou modificador em uso',error:'O Windows recusou a simulação',stopped:'Comando interrompido'};
+  $('#key-bridge-result').textContent=b.lastResult? (statuses[b.lastResult.status]||'')+' · '+new Date(b.lastResult.at).toLocaleTimeString('pt-BR'):'';
+}
+async function refreshKeyBridge() {
+  if(keyBridgeBusy||!TOKEN) return;
+  keyBridgeBusy=true;
+  try { showKeyBridgeStatus(await api('/api/teclas/status')); } catch {} finally { keyBridgeBusy=false; }
+}
+$('#key-bridge-url').value=location.origin;
+$('#key-bridge-copy').addEventListener('click', async()=>{
+  const input=$('#key-bridge-token'); if(!input.value) return;
+  try { await navigator.clipboard.writeText(input.value); toast('Código copiado ✓'); }
+  catch { const previous=input.type; input.type='text'; input.select(); const ok=document.execCommand('copy'); input.type=previous; toast(ok?'Código copiado ✓':'Não foi possível copiar. Gere outro código se necessário.'); }
+});
+$('#key-bridge-pair').addEventListener('click',async()=>{
+  if(!confirm('Gerar um código privado para o auxiliar? O código anterior deixará de funcionar.')) return;
+  const b=$('#key-bridge-pair'); b.disabled=true;
+  try { const r=await api('/api/teclas/vincular',{}); $('#key-bridge-token').value=r.token; $('#key-bridge-token-wrap').hidden=false; showKeyBridgeStatus(r.status); toast('Código gerado. Copie para o auxiliar.'); } catch {} finally { b.disabled=false; }
+});
+$('#key-bridge-revoke').addEventListener('click',async()=>{
+  if(!confirm('Desvincular o auxiliar e cancelar os comandos pendentes?')) return;
+  try { await api('/api/teclas/revogar',{}); $('#key-bridge-token').value=''; $('#key-bridge-token-wrap').hidden=true; showKeyBridgeStatus({paired:false,online:false}); toast('Auxiliar desvinculado.'); } catch {}
+});
+setInterval(()=>{if($('#tab-config').classList.contains('active')||$('#rule-modal').classList.contains('open')) refreshKeyBridge();},5000);
+
 function deleteRule() {
   if (!editingId || !confirm('Apagar esta regra?')) return;
   cfg.rules = cfg.rules.filter(x => x.id !== editingId);

@@ -118,3 +118,22 @@ A conexão com as lives passa por um serviço chamado Euler Stream, que assina o
 - A demonstração local da Arena simula golpes na prévia quando o ringue está vazio, sem enviar eventos de teste ao servidor.
 - Overlays e prévias continuam usando a camada transparente do navegador. Desative o fundo da Arena para retirar o estádio e manter o ringue.
 - As artes originais WebP em `public/img/arena/` foram geradas para este projeto e são carregadas localmente, sem CDN ou biblioteca gráfica nova. São sprites 2D renderizados, não modelos 3D animados em tempo real.
+
+## Simular teclas (Faísca Teclas)
+
+Na aba **Ações e eventos → Nova regra → Fazer**, ligue **Simular teclas**,
+escolha uma tecla, o tempo pressionado (40 a 2.000 ms), as repetições (1 a 4)
+e o intervalo. Funciona com os gatilhos já existentes, como seguidores, presentes e curtidas.
+
+1. Em **Configurações → Faísca Teclas**, baixe o auxiliar Windows e extraia o ZIP.
+2. Com Python 3 instalado, abra `ABRIR-FAISCA-TECLAS.cmd`. Não é necessário instalar bibliotecas.
+3. Gere um código privado no painel; informe o endereço do site e o código no auxiliar.
+4. Capture a janela de jogo/emulador e autorize a conexão.
+5. Deixe a janela selecionada em primeiro plano. Em **Salvar e testar**, você tem 4 segundos para voltar ao jogo.
+
+Por segurança o auxiliar não recebe o token da conta, não troca o foco,
+não aceita combinações/atalhos de sistema e não envia teclas para outras janelas.
+O código exclusivo pode ser revogado no painel; a fila é limitada e os comandos expiram em 4 s.
+A execução depende de o jogo aceitar entradas simuladas pelo Windows (SendInput).
+O auxiliar não tenta contornar proteções de jogos. Use em jogos e modos que permitam a interação.
+O teste de transporte local pode ser executado com `node tests/keyboard-smoke.mjs`.

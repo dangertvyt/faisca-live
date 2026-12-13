@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEulerRoute } from 'tiktok-live-connector';
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
+import { KeyboardBridge, normalizeKeyAction, keyHash, newBridgeToken, validBridgeToken } from './keyboard.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -110,7 +111,7 @@ function rule(name, trigger, sound, overlay = {}, tts = '') {
     id: uid(), enabled: true, name, trigger,
     sound: { src: sound, volume: 1 },
     overlay: { show: true, text: '', image: 'avatar', duration: 5, color: '#ff4d6d', animation: 'pop', ...overlay },
-    tts, obsScene: '', obsSource: '', webhook: '', timerAdd: 0, wheel: false, cooldown: 0, minPoints: 0, stop: false
+    tts, obsScene: '', obsSource: '', webhook: '', keyAction: null, timerAdd: 0, wheel: false, cooldown: 0, minPoints: 0, stop: false
   };
 }
 
@@ -131,7 +132,7 @@ function saveJson(file, obj) { const tmp = file + '.' + process.pid + '.tmp'; fs
 // Contas
 // ---------------------------------------------------------------------------
 // Índice em memória: login -> id, token -> id, overlayKey -> id
-const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map(), byAffiliate: new Map() };
+const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map(), byAffiliate: new Map(), byKeyBridge: new Map() };
 for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   const acc = loadJson(path.join(CHANNELS_DIR, f), null);
   if (!acc?.id) continue;
@@ -140,6 +141,7 @@ for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   index.byOverlay.set(acc.overlayKey, acc.id);
   if (acc.google?.sub) index.byGoogle.set(acc.google.sub, acc.id);
   if (acc.affiliate?.code) index.byAffiliate.set(acc.affiliate.code, acc.id);
+  if (typeof acc.keyBridgeHash === 'string' && /^[a-f0-9]{64}$/.test(acc.keyBridgeHash)) index.byKeyBridge.set(acc.keyBridgeHash, acc.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -362,6 +364,7 @@ class Channel {
     this.battle = Object.assign({ a: 0, b: 0, winsA: 0, winsB: 0, round: 1, winner: null, endedAt: 0, imgA: '', imgB: '' }, acc.battle || {});
     this.battleTimer = null;
     this.arena = new Arena(this, acc.arena || {});
+    this.keyBridge = new KeyboardBridge();
     this.room = 'c:' + acc.id;
     this.adminRoom = 'a:' + acc.id;
     this.connection = null;
@@ -532,7 +535,7 @@ class Channel {
     this.dirty = true; this.battleEmit();
   }
 
-  overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return rest; }
+  overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return { ...rest, rules: (rest.rules || []).map(({ keyAction, ...rule }) => rule) }; }
 
   emit(ev, data) { io.to(this.room).emit(ev, data); }
   emitAdmin(ev, data) { io.to(this.adminRoom).emit(ev, data); }
@@ -849,6 +852,10 @@ class Channel {
     this.addLog('regra', `"${r.name}" disparada por ${ev.user?.nickname || 'alguém'}`);
     // Ações no OBS rodam no navegador do streamer (o painel fala com o OBS do PC dele)
     if (r.obsScene || r.obsSource) this.emitAdmin('obsAction', { scene: r.obsScene, source: r.obsSource, seconds: Number(o.duration) || 5 });
+    if (r.keyAction?.enabled === true) {
+      const result = this.keyBridge.enqueue(r.keyAction);
+      this.addLog('regra', result.ok ? 'Comando de tecla ' + r.keyAction.key + ' reservado para o auxiliar.' : 'Tecla não enviada: ' + (result.reason === 'offline' ? 'auxiliar desconectado' : result.reason === 'busy' ? 'fila ocupada' : 'tecla inválida') + '.');
+    }
     if (r.webhook) callWebhook(this, r.webhook, r, ev);
     if (Number(r.timerAdd)) this.timerAdd(Number(r.timerAdd), `regra ${r.name}`);
     if (r.wheel) this.spinWheel(ev.user);
@@ -965,7 +972,7 @@ setInterval(() => {
     if (listeners) ch.lastActivity = Date.now();
     if (!listeners && Date.now() - ch.lastActivity > IDLE_DISCONNECT_MIN * 60000) {
       if (ch.wantConnected) ch.disconnectLive('Desconectado por inatividade (nenhum painel ou overlay aberto).');
-      if (!ch.wantConnected && !ch.timer.running && ['idle', 'waiting'].includes(ch.arena.phase)) { ch.arena.stop(); if (ch.dirty) ch.save(); channels.delete(ch.id); }
+      if (!ch.wantConnected && !ch.timer.running && ['idle', 'waiting'].includes(ch.arena.phase)) { ch.arena.stop(); ch.keyBridge.reset(); if (ch.dirty) ch.save(); channels.delete(ch.id); }
     }
   }
 }, 5000);
@@ -1170,6 +1177,51 @@ function auth(req, res, next) {
   next();
 }
 
+// Faísca Teclas — credencial de escopo exclusivo para receber ações de teclado.
+function revokeKeyboard(ch) {
+  if (ch.acc.keyBridgeHash) index.byKeyBridge.delete(ch.acc.keyBridgeHash);
+  delete ch.acc.keyBridgeHash;
+  ch.keyBridge.reset();
+}
+function keyboardAuth(req, res, next) {
+  const token = req.get('x-faisca-key') || '';
+  if (!validBridgeToken(token)) return res.status(401).json({error:'Código inválido.'});
+  const hash = keyHash(token), id = index.byKeyBridge.get(hash), ch = id && getChannel(id);
+  if (!ch || ch.acc.keyBridgeHash !== hash) return res.status(401).json({error:'Código revogado. Gere outro no painel.'});
+  req.ch = ch; ch.lastActivity = Date.now();
+  res.set('Cache-Control','no-store');
+  next();
+}
+app.get('/api/teclas/status', auth, (req,res)=>{
+  res.set('Cache-Control','no-store').json(req.ch.keyBridge.status(req.ch.acc.keyBridgeHash));
+});
+app.post('/api/teclas/vincular', auth, (req,res)=>{
+  const ch = req.ch;
+  revokeKeyboard(ch);
+  const token = newBridgeToken(), hash = keyHash(token);
+  ch.acc.keyBridgeHash = hash; index.byKeyBridge.set(hash,ch.id); ch.save();
+  res.set('Cache-Control','no-store').json({token,status:ch.keyBridge.status(true)});
+});
+app.post('/api/teclas/revogar', auth, (req,res)=>{
+  revokeKeyboard(req.ch); req.ch.save(); res.json({ok:true});
+});
+app.post('/api/teclas/receber', keyboardAuth, (req,res)=>{
+  const cancel = req.ch.keyBridge.poll((command,reason)=>{
+    if (res.destroyed || res.writableEnded) return;
+    if (reason === 'revoked') return res.status(401).json({error:'Código revogado.'});
+    if (reason === 'superseded') return res.status(409).json({error:'Outro auxiliar conectado.'});
+    res.json({command:command || null});
+  });
+  res.on('close',cancel);
+});
+app.post('/api/teclas/desconectar', keyboardAuth, (req,res)=>{
+  req.ch.keyBridge.reset('disconnected'); res.json({ok:true});
+});
+app.post('/api/teclas/resultado', keyboardAuth, (req,res)=>{
+  if(!req.ch.keyBridge.result(req.body?.id,req.body?.status)) return res.status(400).json({error:'Resultado inválido.'});
+  res.json({ok:true});
+});
+
 app.post('/api/logout', auth, (req, res) => {
   req.ch.acc.tokens = req.ch.acc.tokens.filter(t => t !== req.token);
   index.byToken.delete(req.token); req.ch.save();
@@ -1180,6 +1232,7 @@ app.post('/api/password', auth, (req, res) => {
   if (req.ch.acc.hash && !checkPassword(String(current || ''), req.ch.acc)) return res.status(403).json({ error: 'Senha atual incorreta.' });
   if (String(next || '').length < 6) return res.status(400).json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' });
   Object.assign(req.ch.acc, hashPassword(String(next)));
+  revokeKeyboard(req.ch);
   for (const t of req.ch.acc.tokens) if (t !== req.token) index.byToken.delete(t);
   req.ch.acc.tokens = [req.token];
   req.ch.save();
@@ -1221,8 +1274,15 @@ app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
   const body = JSON.stringify(req.body || {});
   if (body.length > 300000) return res.status(413).json({ error: 'Configuração grande demais.' });
-  ch.config = deepMerge(defaultConfig(), req.body || {});
-  ch.config.rules = (ch.config.rules || []).slice(0, 100);
+  const next = deepMerge(defaultConfig(), req.body || {});
+  next.rules = (next.rules || []).slice(0, 100);
+  for (const r of next.rules) {
+    if (!r || typeof r !== 'object') return res.status(400).json({error:'Regra inválida.'});
+    const action = normalizeKeyAction(r.keyAction);
+    if (r.keyAction?.enabled === true && !action) return res.status(400).json({error:'Escolha uma tecla válida para simular.'});
+    r.keyAction = action;
+  }
+  ch.config = next;
   ch.save();
   ch.emit('config', ch.overlayConfig());
   ch.battleEmit();
@@ -1585,6 +1645,7 @@ app.post('/api/account/delete', auth, async (req, res) => {
   if (ch.acc.hash ? !checkPassword(typed, ch.acc) : typed.trim().toLowerCase() !== ch.acc.login) return res.status(403).json({ error: ch.acc.hash ? 'Senha incorreta.' : 'Digite o seu usuário pra confirmar.' });
   await ch.disconnectLive('Conta excluída.');
   ch.arena.stop(); clearTimeout(ch.battleTimer);
+  revokeKeyboard(ch);
   index.byLogin.delete(ch.acc.login);
   index.byOverlay.delete(ch.acc.overlayKey);
   if (ch.acc.google?.sub) index.byGoogle.delete(ch.acc.google.sub);
