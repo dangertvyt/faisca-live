@@ -235,6 +235,13 @@ for (const page of ['termos', 'privacidade']) {
     res.type('html').send(html.replace('__CONTATO__', contato));
   });
 }
+// Pacotes Windows versionados, servidos como anexos (nenhum instalador é executado no servidor).
+for (const name of ['Faisca-Live-Windows-V1.3.zip', 'Faisca-Live-Windows-V1.2-Teste-Direto.zip']) {
+  app.get('/downloads/' + name, (_req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.download(path.join(__dirname, 'downloads', name), name);
+  });
+}
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use('/sons', express.static(SOUNDS_ROOT, { maxAge: '1h' }));
 app.use('/videos', express.static(VIDEOS_ROOT, { index: false, dotfiles: 'deny', maxAge: 0, setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff') }));

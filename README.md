@@ -1,3 +1,7 @@
+# Atualização V6.9 — Aplicativo Windows 1.3
+
+Publique esta versão no Railway antes de instalar a V1.3. O menu Aplicativo Windows e a página inicial oferecem o ZIP, e a aba Simular teclas é integrada à janela Windows. No navegador e no aplicativo V1.2, os controles nativos da aba permanecem desativados; as regras do site continuam disponíveis. O ZIP V1.2 original permanece como opção de retorno na aba Aplicativo Windows. Feche a versão anterior e execute Instalar.cmd após extrair o novo pacote.
+
 # ⚡ Faísca Live
 
 Site de ferramentas para TikTok LIVE: alertas de presentes, texto-para-fala, ações e eventos, metas, timer de subathon, roleta, pontos e níveis, chat na tela, chuva de emojis, rankings e controle do OBS.
