@@ -243,10 +243,12 @@
 </style>
 <link rel="stylesheet" href="/css/overlay-pro.css">
 <link rel="stylesheet" href="/css/coin.css?v=1">
+<link rel="stylesheet" href="/css/edits.css">
 </head>
 <body data-theme="cinema" data-motion="normal">
 <div class="offline" id="offline">Faísca Live: sem conexão com o servidor</div>
 
+<div class="w" id="edits"></div>
 <div class="w" id="alertas"></div>
 <div class="w" id="chat"><div class="chat-list" id="chat-list"></div></div>
 <div class="w" id="metas"><div class="goals" id="goals"></div></div>
@@ -280,6 +282,7 @@
 <div class="w" id="ultimoapoio"><div id="support-content"></div></div>
 <div class="w" id="audio"></div>
 
+<script src="/js/edit-board.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/js/audio.js?v=6.5"></script>
 <script>
@@ -398,8 +401,10 @@ async function pumpAlerts() {
     const box = $('alertas');
     // cada palavra entra com um pulinho
     const words = String(a.text || '').split(/(\s+)/).map((w, i) => /\s+/.test(w) ? w : `<span class="w1" style="animation-delay:${0.25 + i * 0.04}s">${esc(w)}</span>`).join('');
-    box.innerHTML = `<div class="alert a-${esc(a.animation || 'pop')}" style="--c:${esc(a.color || '#ff7a59')}">
-      ${a.video ? '<video class="alert-video" playsinline aria-label="Vídeo do alerta"></video>' : alertPicture(a)}${a.show !== false && a.text ? `<div class="txt shadow">${words}</div>` : ''}</div>`;
+    const behind = !!a.video && a.videoBehind === true;
+    const picture = a.show !== false && (!a.video || behind) ? alertPicture(a) : '';
+    box.innerHTML = `<div class="alert ${behind ? 'edit-bg ' : ''}a-${esc(a.animation || 'pop')}" style="--c:${esc(a.color || '#ff7a59')}">
+      ${a.video ? '<video class="alert-video" playsinline aria-label="Vídeo do alerta"></video>' : ''}${picture}${a.show !== false && a.text ? `<div class="txt shadow">${words}</div>` : ''}</div>`;
     const el = box.firstElementChild;
     setTimeout(() => { const st = el.querySelector('.stage, .txt'); if (st && st.isConnected) confettiFrom(st, (a.gift && a.gift.total >= 100) || a.animation === 'zoom' ? 130 : 60); }, 250);
     if (a.video) {
@@ -407,8 +412,9 @@ async function pumpAlerts() {
       const played = await FaiscaAudio.playVideo(a.video, video, !PLAY_AUDIO || a.video.volume === 0);
       if (!played) {
         video.remove();
+        el.classList.remove('edit-bg');
         if (a.show !== false) {
-          el.insertAdjacentHTML('afterbegin', alertPicture(a));
+          if (!picture) el.insertAdjacentHTML('afterbegin', alertPicture(a));
           await sleep((Number(a.duration) || 5) * 1000);
         }
       }
@@ -720,7 +726,8 @@ function renderPoints(list) {
 
 // ---------- Conexão ----------
 if (!KEY) document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Link de overlay inválido. Copie de novo no painel do Faísca Live.</div>';
-const socket = io({ auth: { overlay: KEY } });
+const socket = io({ auth: { overlay: KEY, widget: W } });
+if (W === 'edits') setupEditBoard(socket, $('edits'), PREVIEW);
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });

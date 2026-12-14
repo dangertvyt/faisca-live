@@ -1,3 +1,12 @@
+# Faísca Live V6.10 — Edits de alertas
+
+Atualize o site, mantendo o mesmo volume de dados, as variáveis do Railway e o domínio. Não é necessário reinstalar o aplicativo Windows V1.4.
+
+1. Em Sons e vídeos, envie um MP4 ou WebM e clique em Criar regra com este vídeo. Também é possível começar em Ações e eventos > Nova regra.
+2. Escolha Novo seguidor ou Receber presente. Para um presente específico, selecione o nome dele; o campo vazio vale para qualquer presente. Selecione o vídeo e ative Usar vídeo como fundo para colocar a foto e o texto por cima. Sem vídeo, a foto continua disponível. Escolha Nenhuma em Imagem para esconder também o ícone do presente. Para exibir apenas o vídeo, desmarque Mostrar imagem e texto do alerta. O controle do nome remove os marcadores {nome} e {usuario}, não texto digitado manualmente.
+3. Em Overlays, use Alertas para a reprodução e Presentes com edit para a lista independente. Adicione os dois links como fontes separadas no OBS/LIVE Studio. Mantenha áudio em apenas uma fonte. Recarregue fontes antigas após atualizar. A lista alterna páginas a cada 7 segundos, aceita regras com nomes separados por vírgula e mostra o mínimo de moedas quando aplicável. A lista indica regras configuradas, não considera o saldo de pontos individual, a ordem de bloqueio ou o intervalo entre disparos. Sem regras elegíveis, a lista fica transparente na transmissão.
+4. Regras antigas mantêm a reprodução anterior. Edite uma regra e ative o fundo se quiser mudar. Teste na fonte Alertas com Salvar e testar antes da live. Os testes locais usam eventos simulados; valide reprodução, áudio e enquadramento no seu programa de transmissão.
+
 # Atualização V6.9.2 — Orientação de permissões do Windows
 
 Aba Simular teclas e Aplicativo Windows explicam o uso do mesmo nível de permissões do jogo. A preferência é executar ambos normalmente; use privilégios de administrador apenas quando necessário para um emulador já elevado. A documentação do Windows explica a restrição de entrada por nível de integridade: https://learn.microsoft.com/pt-br/windows/win32/api/winuser/nf-winuser-sendinput. O instalador V1.4 com ícone original e todas as regras permanecem sem alterações.

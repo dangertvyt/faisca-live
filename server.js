@@ -14,6 +14,7 @@ import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEul
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
 import { parseDesktopGoogle, desktopRedirect, DesktopGoogleCodes } from './desktop-google.js';
 import { normalizeKeyAction } from './key-actions.js';
+import { editGifts } from './edits.js';
 import { TTS_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
@@ -287,7 +288,7 @@ function catalogAdd(g, lang = '') {
   if (old && old.name === next.name && old.image === next.image && old.diamonds === next.diamonds && old.names.length === names.length && old.pt === pt) return false;
   giftCatalog.set(id, next); catalogDirty = true;
   // avisa os painéis abertos (agrupado, pra não mandar a cada presente)
-  if (!giftsBroadcastT) giftsBroadcastT = setTimeout(() => { giftsBroadcastT = null; for (const ch of channels.values()) ch.emitAdmin('gifts', ch.giftList()); }, 2000);
+  if (!giftsBroadcastT) giftsBroadcastT = setTimeout(() => { giftsBroadcastT = null; for (const ch of channels.values()) { ch.emitAdmin('gifts', ch.giftList()); ch.refreshEdits(); } }, 2000);
   return true;
 }
 function catalogList() { return [...giftCatalog.values()].sort((a, b) => a.diamonds - b.diamonds || a.name.localeCompare(b.name)); }
@@ -564,6 +565,11 @@ class Channel {
     this.dirty = true; this.battleEmit();
   }
 
+  editList() { return editGifts(this.config.rules, this.listVideos(), () => this.giftList(), normName); }
+  refreshEdits() {
+    const room = this.room + ':edits';
+    if (io.sockets.adapter.rooms.get(room)?.size) io.to(room).emit('editGifts', this.editList());
+  }
   overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return { ...rest, rules: (rest.rules || []).map(({ keyAction, ...rule }) => rule) }; }
 
   // Pausa global: inclusive overlays antigos não recebem texto para narrar.
@@ -573,6 +579,7 @@ class Channel {
       data = { ...data, tts: '' };
       if (!data.show && !data.sound && !data.video) return;
     }
+    if (ev === 'config') this.refreshEdits();
     io.to(this.room).emit(ev, data);
   }
   emitAdmin(ev, data) { io.to(this.adminRoom).emit(ev, data); }
@@ -877,8 +884,13 @@ class Channel {
     else if (o.image === 'gift') { image = giftImage || avatar; imageKind = giftImage ? 'gift' : 'avatar'; }
     else if (o.image === 'avatar') { image = avatar; imageKind = 'avatar'; }
     else if (o.image && o.image !== 'none') { image = o.image; imageKind = 'custom'; }
+    if ((o.showPhoto === false || (o.showPhoto !== undefined && o.image === 'gift')) && ['avatar','both'].includes(imageKind)) {
+      image = imageKind === 'both' ? giftImage : ''; imageKind = image ? 'gift' : 'none';
+    }
+    const template = o.showName === false ? String(o.text || '').replace(/\{(?:nome|usuario)\}/g,'').replace(/\s+/g,' ').trim() : o.text;
     const alert = {
-      id: uid(), rule: r.name, show: !!o.show, text: this.fill(o.text, ev), image: image || '',
+      videoBehind: o.videoBehind === true,
+      id: uid(), rule: r.name, show: !!o.show, text: this.fill(template, ev), image: image || '',
       imageKind, avatar, giftImage, gift: ev.gift ? { name: ev.gift.name, count: ev.gift.count, total: ev.gift.total } : null,
       user: ev.user ? { uniqueId: ev.user.uniqueId, nickname: ev.user.nickname } : null,
       duration: Number(o.duration) || 5, color: o.color || '#ff4d6d', animation: o.animation || 'pop',
@@ -981,8 +993,8 @@ class Channel {
     const r = this.config.rules.find(x => x.id === id);
     if (!r) return false;
     const list = this.giftList(), want = String(r.trigger.giftName || '').trim().toLowerCase();
-    const g = (want && list.find(x => x.name.toLowerCase() === want)) || list.find(x => x.image && x.diamonds >= (r.trigger.minDiamonds || 0)) || FAKE_GIFTS[2];
-    this.executeRule(r, { type: r.trigger.type, user: fakeUser('Teste'), comment: r.trigger.command || 'mensagem de teste', gift: { ...g, image: g.image || '', count: 3, total: g.diamonds * 3 }, likes: { count: 100 } }, testId);
+    const g = (want && list.find(x => giftMatches(x, want))) || list.find(x => x.image && x.diamonds >= (r.trigger.minDiamonds || 0)) || FAKE_GIFTS[2];
+    this.executeRule(r, { type: r.trigger.type, user: fakeUser('Teste'), comment: r.trigger.command || 'mensagem de teste', gift: r.trigger.type === 'gift' ? { ...g, image: g.image || '', count: 3, total: g.diamonds * 3 } : null, likes: { count: 100 } }, testId);
     return true;
   }
 
@@ -1009,7 +1021,7 @@ setInterval(() => {
   for (const ch of channels.values()) {
     if (ch.dirty) ch.save();
     ch.emit('pointsTop', ch.topPoints(10));
-    const listeners = io.sockets.adapter.rooms.get(ch.room)?.size || 0;
+    const listeners = (io.sockets.adapter.rooms.get(ch.room)?.size || 0) + (io.sockets.adapter.rooms.get(ch.room + ':edits')?.size || 0);
     if (listeners) ch.lastActivity = Date.now();
     if (!listeners && Date.now() - ch.lastActivity > IDLE_DISCONNECT_MIN * 60000) {
       if (ch.wantConnected) ch.disconnectLive('Desconectado por inatividade (nenhum painel ou overlay aberto).');
@@ -1266,6 +1278,7 @@ app.post('/api/overlay-key/reset', auth, (req, res) => {
   const oldVideos = ch.videosDir; ch.videosDir = path.join(VIDEOS_ROOT, key);
   if (fs.existsSync(oldVideos)) fs.renameSync(oldVideos, ch.videosDir);
   ch.save();
+  io.in(ch.room + ':edits').disconnectSockets(true);
   io.in(ch.room).fetchSockets().then(ss => ss.forEach(s => { if (!s.data.admin) s.disconnect(true); }));
   res.json({ overlayKey: key });
 });
@@ -1720,6 +1733,7 @@ app.post('/api/account/delete', auth, async (req, res) => {
   try { fs.unlinkSync(accFile(ch.id)); } catch {}
   try { fs.rmSync(ch.soundsDir, { recursive: true, force: true }); } catch {}
   try { fs.rmSync(ch.videosDir, { recursive: true, force: true }); } catch {}
+  io.in(ch.room + ':edits').disconnectSockets(true);
   io.in(ch.room).disconnectSockets(true);
   res.json({ ok: true });
 });
@@ -1748,6 +1762,11 @@ io.on('connection', socket => {
     if (!ch) { socket.emit('authError'); return socket.disconnect(true); }
   } else return socket.disconnect(true);
 
+  if (!socket.data.admin && socket.handshake.auth.widget === 'edits') {
+    socket.join(ch.room + ':edits');
+    socket.emit('editGifts', ch.editList());
+    return;
+  }
   socket.join(ch.room);
   ch.lastActivity = Date.now();
   socket.emit('config', socket.data.admin ? ch.config : ch.overlayConfig());

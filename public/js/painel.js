@@ -202,11 +202,15 @@ function renderVideos() {
   $('#video-uploads').innerHTML = videos.length ? videos.map(f => `<div class="video-card">
     <video controls playsinline preload="none" src="${esc(videoUrl(f))}" aria-label="Prévia de ${esc(f)}"></video>
     <div class="row"><span class="video-name" title="${esc(f)}">${esc(f)}</span>
-    <button class="btn sm danger" style="flex:0 0 auto" data-video-del="${esc(f)}" aria-label="Apagar ${esc(f)}">✕</button></div></div>`).join('') : '<div class="muted">Nenhum vídeo enviado ainda.</div>';
+    <button class="btn sm danger" style="flex:0 0 auto" data-video-del="${esc(f)}" aria-label="Apagar ${esc(f)}">✕</button></div>
+    <button type="button" class="btn sm primary" style="width:100%;margin-top:10px" data-use-edit="${esc(f)}">Criar regra com este vídeo</button></div>`).join('') : '<div class="muted">Nenhum vídeo enviado ainda.</div>';
   $$('.video-select').forEach(s => { const v = s.value; s.innerHTML = videoOptions(v); s.value = videos.includes(v) ? v : ''; });
   videoFieldsChanged();
 }
-function videoFieldsChanged() { R('video-fields').hidden = !R('video').value; }
+function videoFieldsChanged() {
+  R('edit-options').hidden = R('video-fields').hidden = !R('video').value;
+  if (!R('video').value) R('video-behind').checked = false;
+}
 $('#r-video').addEventListener('change', videoFieldsChanged);
 $('#video-upload').addEventListener('change', async e => {
   const input = e.target, files = [...input.files], status = $('#video-upload-status');
@@ -233,6 +237,12 @@ $('#video-upload').addEventListener('change', async e => {
   }
 });
 $('#video-uploads').addEventListener('click', async e => {
+  const use = e.target.closest('[data-use-edit]')?.dataset.useEdit;
+  if (use && videos.includes(use)) {
+    $$('#video-uploads video').forEach(v=>v.pause());
+    showTab('regras'); editRule(); R('video').value=use; R('sound').value='';
+    R('name').value='Edit: '+use.replace(/\.[^.]+$/, ''); videoFieldsChanged(); R('gift').focus(); return;
+  }
   const name = e.target.closest('[data-video-del]')?.dataset.videoDel;
   if (!name || !confirm(`Apagar "${name}"? O vídeo será removido das regras que o utilizam.`)) return;
   try {
@@ -388,6 +398,10 @@ function editRule(id) {
   R('video-max').value = r.video?.maxSeconds ?? 60;
   videoFieldsChanged();
   const o = r.overlay || {};
+  R('video-behind').checked = !!R('video').value && o.videoBehind === true;
+  R('list-edit').checked = o.listEdit !== false;
+  R('show-photo').checked = o.showPhoto !== false && ['both','avatar'].includes(o.image || 'avatar');
+  R('show-name').checked = o.showName !== false;
   R('show').checked = !!o.show; R('text').value = o.text || '';
   const img = o.image || 'avatar';
   R('image').value = ['both', 'gift', 'avatar', 'none'].includes(img) ? img : 'custom';
@@ -406,7 +420,20 @@ R('tts-enabled').addEventListener('change', ruleSpeechChanged);
 R('gift').addEventListener('input', () => { R('gift-img').innerHTML = gthumb(R('gift').value); });
 function ruleTypeChanged() { const t = R('type').value; $$('[data-for]').forEach(el => el.hidden = el.dataset.for !== t); }
 function imageChanged() { R('image-url-wrap').hidden = R('image').value !== 'custom'; }
-R('image').addEventListener('change', imageChanged);
+R('image').addEventListener('change', () => {
+  imageChanged(); R('show-photo').checked=['avatar','both'].includes(R('image').value);
+});
+R('show-photo').addEventListener('change', () => {
+  if(!R('show-photo').checked && ['both','avatar'].includes(R('image').value)){
+    R('image').value=R('image').value==='both'?'gift':'none'; imageChanged();
+  } else if(R('show-photo').checked && !['both','avatar'].includes(R('image').value)){
+    R('image').value=R('image').value==='gift'?'both':'avatar'; imageChanged();
+  }
+});
+R('type').addEventListener('change', () => {
+  if (R('type').value==='follow' && R('text').value==='{nome} enviou {presente}!') R('text').value='{nome} começou a seguir!';
+  else if (R('type').value==='gift' && R('text').value==='{nome} começou a seguir!') R('text').value='{nome} enviou {presente}!';
+});
 function closeRule() { $('#rule-modal').classList.remove('open'); }
 $('#rule-modal').addEventListener('click', e => { if (e.target.id === 'rule-modal') closeRule(); });
 function saveRule(test) {
@@ -422,7 +449,7 @@ function saveRule(test) {
     trigger: { type, giftName: R('gift').value.trim(), minDiamonds: Number(R('mindiamonds').value) || 0, likesEvery: Number(R('likes').value) || 100, command: R('command').value.trim(), keyword: R('keyword').value.trim() },
     cooldown: Number(R('cooldown').value) || 0, minPoints: Number(R('minpoints').value) || 0, stop: R('stop').checked,
     sound: { src: R('sound').value, volume: Number(R('volume').value) },
-    overlay: { show: R('show').checked, text: R('text').value, image: R('image').value === 'custom' ? R('image-url').value.trim() : R('image').value, duration: Number(R('duration').value) || 5, color: R('color').value, animation: R('anim').value },
+    overlay: { show: R('show').checked, showPhoto:R('show-photo').checked, showName:R('show-name').checked, videoBehind:!!R('video').value && R('video-behind').checked, listEdit:R('list-edit').checked, text: R('text').value, image: R('image').value === 'custom' ? R('image-url').value.trim() : R('image').value, duration: Number(R('duration').value) || 5, color: R('color').value, animation: R('anim').value },
     tts: R('tts').value, ttsEnabled: R('tts-enabled').checked, wheel: R('wheel').checked, timerAdd: Number(R('timer').value) || 0,
     obsScene: R('obsscene').value.trim(), obsSource: R('obssource').value.trim(), webhook: R('webhook').value.trim()
   });
@@ -527,6 +554,7 @@ function overlayUrl(w, extra = {}) {
 }
 const WIDGETS = [
   ['alertas', '🔔 Alertas', 'Mostra os alertas das suas regras.'],
+  ['edits', '🎬 Presentes com edit', 'Mostra os presentes das regras ativas com vídeo. Copie este link como uma segunda fonte. A lista muda ao salvar as regras.'],
   ['chat', '💬 Chat', 'As mensagens do chat na tela.'],
   ['metas', '🎯 Todas as metas', 'Barras de progresso das metas ligadas.'],
   ['timer', '⏱️ Timer', 'Contagem regressiva da subathon.'],
