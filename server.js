@@ -238,7 +238,7 @@ for (const page of ['termos', 'privacidade']) {
   });
 }
 // Pacotes Windows versionados, servidos como anexos (nenhum instalador é executado no servidor).
-for (const name of ['Faisca-Live-Setup-V1.4.exe', 'Faisca-Live-Windows-V1.4.zip', 'Faisca-Live-Windows-V1.3.zip', 'Faisca-Live-Windows-V1.2-Teste-Direto.zip']) {
+for (const name of ['Faisca-Live-Setup-V1.5.exe','Faisca-Live-Windows-V1.5.zip','Faisca-Live-Setup-V1.4.exe', 'Faisca-Live-Windows-V1.4.zip', 'Faisca-Live-Windows-V1.3.zip', 'Faisca-Live-Windows-V1.2-Teste-Direto.zip']) {
   app.get('/downloads/' + name, (_req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.download(path.join(__dirname, 'downloads', name), name);
@@ -1318,6 +1318,7 @@ app.post('/api/screens', auth, (req,res)=>{
   const id=req.body?.id ?? names.length+1;
   if(!Number.isInteger(id) || id<1 || id>names.length+1 || id>100)
     return res.status(400).json({error:'Tela inválida ou limite de 100 telas atingido.'});
+  if(id>names.length && id>5 && !ch.isPremium())return res.status(403).json({error:'A partir da 6ª tela, é necessário o Premium.'});
   names[id-1]=String(req.body?.name || '').trim().slice(0,40);
   ch.save();
   ch.emitAdmin('screens',names);
@@ -1333,7 +1334,11 @@ app.post('/api/config', auth, (req, res) => {
   next.alertScreens = ch.config.alertScreens;
   next.tts.voice = TTS_VOICE;
   next.tts.pitch = 1;
-  next.rules = (next.rules || []).slice(0, 100);
+  if(!Array.isArray(next.rules)||next.rules.length>100)return res.status(400).json({error:'Use até 100 regras.'});
+  if(!ch.isPremium() && next.rules.length>7){
+    const old=new Set(ch.config.rules.map(r=>r.id));
+    if(next.rules.some(r=>!old.delete(r?.id)))return res.status(403).json({error:'A partir da 8ª regra, é necessário o Premium.'});
+  }
   const videos = ch.listVideos();
   for (const r of next.rules) {
     if (!r || typeof r !== 'object') return res.status(400).json({error:'Regra inválida.'});

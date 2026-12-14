@@ -1,3 +1,10 @@
+# Faísca Live V6.13 • Windows V1.5 beta
+
+1. Publique a pasta faisca-live no Railway, preservando o domínio, volume de dados e variáveis.
+2. Feche o aplicativo anterior. Execute o instalador V1.5 da aba Aplicativo Windows. O instalador não tem assinatura digital e precisa de internet. O pacote ZIP alternativo inclui o código-fonte e o instalador em PowerShell.
+3. Em Overlays → Identidade visual, escolha um dos seis novos temas. A transparência da janela inteira (inclusive textos) começa em 16% e é salva neste PC. Use 0% para restaurar a opacidade; também há um menu pelo botão direito no rodapé. A transparência da janela não muda a das fontes do OBS.
+4. O plano gratuito inclui até 7 regras, contando as 5 iniciais, e as telas 1 a 5. Regras desativadas também contam. Premium permite até 100 de cada. Os excedentes existentes não são excluídos nem pausados ao terminar a assinatura. Criar novos itens acima da cota requer Premium.
+5. As versões anteriores estão documentadas abaixo. Teste o instalador e o visual no Windows antes de uma live.
 # Faísca Live V6.12 — Alertas imediatos e áudio por tela
 
 Publique o site mantendo domínio, volume e variáveis do Railway. No aplicativo Windows, use Atualizar painel. Não é necessário reinstalar.

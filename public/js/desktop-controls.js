@@ -6,9 +6,20 @@
   if (!host || typeof host.postMessage !== 'function' || typeof host.addEventListener !== 'function') return;
   let state = null;
   const send = (command, data = {}) => host.postMessage({kind: 'panelControl', data: {command, ...data}});
+  const slider=document.getElementById('glass-percent');
+  if(slider && slider.addEventListener){
+    slider.addEventListener('input',()=>document.getElementById('glass-label').textContent=slider.value+'%');
+    slider.addEventListener('change',e=>{if(e.isTrusted && state)send('glass',{percent:Number(slider.value)});});
+  }
   function render(next) {
     if (!next || next.version !== '1.3' || !Array.isArray(next.windows) || !Number.isInteger(next.listVersion) || !Number.isInteger(next.selected)) return;
     state = next;
+    if(slider && Number.isInteger(next.glass)){
+      document.getElementById('glass-controls').hidden=false;
+      document.getElementById('glass-help').hidden=true;
+      slider.value=next.glass;
+      document.getElementById('glass-label').textContent=next.glass+'%';
+    }
     notice.hidden = true;
     windowSelect.replaceChildren();
     const placeholder = document.createElement('option'); placeholder.value = '-1'; placeholder.textContent = 'Selecione uma janela'; windowSelect.append(placeholder);

@@ -7,7 +7,7 @@ assert.match(panelJS, /\['teclas', 'Simular teclas'\]/);
 assert.match(panelJS, /\['aplicativo', 'Aplicativo Windows'\]/);
 for (const id of ['teclas','aplicativo']) assert.match(panel, new RegExp('id="tab-'+id+'"'));
 for (const id of ['window','refresh','arm','stop','test']) assert.match(panel, new RegExp('id="desktop-key-'+id+'" disabled'));
-assert.match(panel,/desktop-controls\.js\?v=1\.3/);
+assert.match(panel,/desktop-controls\.js\?v=1\.5/);
 function fixture(native) {
   const elements = new Map(), calls = [], hostEvents = {};
   function element() {
@@ -48,7 +48,7 @@ assert.equal(app.get('test').disabled,true);assert.equal(app.get('arm').disabled
 const server = read('server.js'), start=server.indexOf('// Pacotes Windows versionados'), end=server.indexOf('app.use(express.static',start);
 const routes = new Map();
 vm.runInNewContext(server.slice(start,end),{app:{get:(url,fn)=>routes.set(url,fn)},path:{join:(...parts)=>parts.join('/')},__dirname:'/app'});
-for(const name of ['Faisca-Live-Setup-V1.4.exe','Faisca-Live-Windows-V1.4.zip','Faisca-Live-Windows-V1.3.zip','Faisca-Live-Windows-V1.2-Teste-Direto.zip']){
+for(const name of ['Faisca-Live-Setup-V1.5.exe','Faisca-Live-Windows-V1.5.zip','Faisca-Live-Windows-V1.3.zip','Faisca-Live-Windows-V1.2-Teste-Direto.zip']){
   const url='/downloads/'+name;
   assert.ok(panel.includes(url));
   assert.ok(fs.statSync(new URL('../downloads/'+name,import.meta.url)).size>1000);
@@ -56,10 +56,14 @@ for(const name of ['Faisca-Live-Setup-V1.4.exe','Faisca-Live-Windows-V1.4.zip','
   routes.get(url)({}, {setHeader:(k,v)=>assert.equal(v,'nosniff'),download:(path,filename)=>download={path,filename}});
   assert.deepEqual(download,{path:'/app/downloads/'+name,filename:name});
 }
-assert.ok(read('public/index.html').includes('/downloads/Faisca-Live-Setup-V1.4.exe'));
+assert.ok(read('public/index.html').includes('/downloads/Faisca-Live-Setup-V1.5.exe'));
 console.log('OK: abas, navegador e V1.2 desativados, estado V1.3, controles locais, download versionado e anexos.');
 
 assert.match(panel,/id="desktop-permission-note"/);
 assert.match(panel,/Prefira usar ambos normalmente/);
 assert.match(panel,/Executar como administrador<\/b> somente se necessário/);
 console.log('OK: orientação de permissões somente quando necessária.');
+deliver({version:'1.3',appVersion:'1.5',glass:16,windows:[],listVersion:5,selected:-1,armed:false,online:false,status:''});
+const slider=app.elements.get('glass-percent');
+assert.equal(slider.value,16);slider.value='34';slider.handlers.change({isTrusted:true});
+assert.deepEqual(app.calls.at(-1).data,{command:'glass',percent:34});

@@ -244,7 +244,7 @@
 <link rel="stylesheet" href="/css/overlay-pro.css">
 <link rel="stylesheet" href="/css/coin.css?v=1">
 <link rel="stylesheet" href="/css/edits.css">
-</head>
+<link rel="stylesheet" href="/css/glass.css?v=6.13"></head>
 <body data-theme="cinema" data-motion="normal">
 <div class="offline" id="offline">Faísca Live: sem conexão com o servidor</div>
 
@@ -305,7 +305,8 @@ FaiscaAudio.setVideoBase(`/videos/${encodeURIComponent(KEY)}/`);
 let cfg = null, stats = {};
 function applyVisual() {
   const V = cfg?.visual || {};
-  document.body.dataset.theme = ['cinema','neon','clean','classic'].includes(V.theme) ? V.theme : 'cinema';
+  document.body.dataset.glow=['aurora', 'pulse', 'arc', 'solar', 'acid', 'violet'].includes(V.theme)?'on':'off';
+  document.body.dataset.theme = ['cinema','neon','clean','classic',...['aurora', 'pulse', 'arc', 'solar', 'acid', 'violet']].includes(V.theme) ? V.theme : 'cinema';
   document.body.dataset.motion = V.motion === 'light' ? 'light' : 'normal';
 }
 let supportKey = '';

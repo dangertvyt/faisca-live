@@ -55,7 +55,7 @@ script="""$ErrorActionPreference = 'Stop'
 $stage = Join-Path $env:TEMP ('FaiscaLiveSetup-' + [Guid]::NewGuid().ToString('N'))
 $code = 1
 try {
-    Write-Host 'Faísca Live Windows V1.4 - Instalador' -ForegroundColor Yellow
+    Write-Host 'Faísca Live Windows V1.5 - Instalador' -ForegroundColor Yellow
     Write-Host 'Preparando os arquivos do aplicativo...'
     New-Item -ItemType Directory -Path $stage | Out-Null
     $archive = Join-Path $stage 'FaiscaLive.zip'

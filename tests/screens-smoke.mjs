@@ -6,7 +6,7 @@ const server=read('server.js'),html=read('public/overlay.html'),js=read('public/
 function part(src,a,b){const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j)}
 let create,status,result;
 vm.runInNewContext(part(server,"app.post('/api/screens'", "app.post('/api/config'"),{app:{post:(u,auth,f)=>create=f},auth(){}});
-const channel={config:{alertScreens:Array(5).fill('')},save(){},emitAdmin(){}};
+const channel={isPremium:()=>true,config:{alertScreens:Array(5).fill('')},save(){},emitAdmin(){}};
 const call=body=>create({body,ch:channel},{status(n){status=n;return this},json(o){result=o}});
 for(let i=6;i<=100;i++){call({id:null,name:'Teste '+i});assert.equal(result.id,i)}
 call({id:6,name:'Edit'});assert.equal(result.names[5],'Edit');assert.equal(result.names.length,100);

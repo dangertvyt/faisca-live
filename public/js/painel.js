@@ -76,7 +76,19 @@ function scheduleSave() {
   saveTimer = setTimeout(async () => { await api('/api/config', cfg); toast('Salvo ✓'); }, 700);
 }
 
+function paintPanel(){
+  const theme=cfg.visual?.theme||'cinema';
+  document.body.classList.add('glass-panel');
+  document.body.dataset.theme=theme;
+  const samples=$$('[data-look]');
+  document.body.dataset.glow=Array.from(samples).some(b=>b.dataset.look===theme)?'on':'off';
+  samples.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.look===theme)));
+}
+$$('[data-look]').forEach(b=>b.addEventListener('click',()=>{
+  const sel=$('[data-bind="visual.theme"]');sel.value=b.dataset.look;sel.dispatchEvent(new Event('change'));
+}));
 function bindFields() {
+  paintPanel();
   $$('[data-bind]').forEach(el => {
     const p = el.dataset.bind;
     const v = getPath(cfg, p);
@@ -92,6 +104,7 @@ function bindFields() {
       else if (el.hasAttribute('data-list')) val = el.value.split('\n').map(s => s.trim()).filter(Boolean);
       else val = el.value;
       setPath(cfg, p, val);
+      if(p==='visual.theme')paintPanel();
       showValues();
       if (p.startsWith('tts.')) FaiscaAudio.setTts(cfg.tts);
       if (p === 'username') $$('[data-bind="username"]').forEach(o => { if (o !== el) o.value = val; });
@@ -237,7 +250,7 @@ $('#video-uploads').addEventListener('click', async e => {
   const use = e.target.closest('[data-use-edit]')?.dataset.useEdit;
   if (use && videos.includes(use)) {
     $$('#video-uploads video').forEach(v=>v.pause());
-    showTab('regras'); editRule(); R('video').value=use; R('sound').value='';
+    showTab('regras'); if(editRule()===false)return; R('video').value=use; R('sound').value='';
     R('name').value='Edit: '+use.replace(/\.[^.]+$/, ''); videoFieldsChanged(); R('gift').focus(); return;
   }
   const name = e.target.closest('[data-video-del]')?.dataset.videoDel;
@@ -278,7 +291,19 @@ function ruleSpeechChanged() {
     ? 'Desativado nesta regra. O texto escrito permanece salvo.'
     : 'Texto salvo para uma futura integração. A narração está pausada.';
 }
+function canAddRule(){
+  if(cfg.rules.length>=100){toast('Limite de 100 regras atingido.');return false;}
+  if(!premium.active && cfg.rules.length>=7){toast('A partir da 8ª regra, é necessário o Premium.');return false;}
+  return true;
+}
+function renderLimits(){
+  if(!cfg)return;
+  const count=cfg.rules.length;
+  $('#rule-quota').textContent=premium.active?count+' de 100 regras':count+' regras · Grátis até 7. A partir da 8ª, Premium.';
+  document.querySelectorAll('[data-new-screen]').forEach(b=>b.textContent=premium.active?'+ Adicionar tela':'+ Adicionar tela · Premium');
+}
 function renderRules() {
+  renderLimits();
   $('#rules').innerHTML = cfg.rules.map(r => {
     const chips = [screenLabel(screenNumber(r.overlay?.screen))];
     if (r.sound?.src) chips.push('🔊 ' + soundName(r.sound.src));
@@ -307,7 +332,7 @@ $('#rules').addEventListener('click', e => {
   if (!t) return;
   if (t.dataset.test) requestRuleTest(t.dataset.test);
   if (t.dataset.edit) editRule(t.dataset.edit);
-  if (t.dataset.dup) { const r = cfg.rules.find(x => x.id === t.dataset.dup); cfg.rules.push({ ...structuredClone(r), id: rid(), name: r.name + ' (cópia)' }); renderRules(); scheduleSave(); }
+  if (t.dataset.dup) { if(!canAddRule())return; const r = cfg.rules.find(x => x.id === t.dataset.dup); cfg.rules.push({ ...structuredClone(r), id: rid(), name: r.name + ' (cópia)' }); renderRules(); scheduleSave(); }
 });
 $('#rules').addEventListener('change', e => {
   const id = e.target.dataset.toggle;
@@ -376,6 +401,7 @@ R('key-test').addEventListener('click',()=>{
 });
 
 function editRule(id) {
+  if(!id&&!canAddRule())return false;
   editingId = id || null;
   const r = id ? cfg.rules.find(x => x.id === id) : {
     name: 'Nova regra', enabled: true, trigger: { type: 'gift', giftName: '', minDiamonds: 1 }, sound: { src: 'preset:ding', volume: 1 },
@@ -437,6 +463,7 @@ function closeRule() { $('#rule-modal').classList.remove('open'); }
 $('#rule-modal').addEventListener('click', e => { if (e.target.id === 'rule-modal') closeRule(); });
 function saveRule(test) {
   const existing = editingId ? cfg.rules.find(x => x.id === editingId) : null;
+  if(!existing&&!canAddRule())return;
   const r = existing || { id: rid() };
   const type = R('type').value;
   if (R('tts-enabled').checked && !R('tts').value.trim()) { toast('Escreva o texto de fala ou desative a voz desta regra.'); R('tts').focus(); return; }
@@ -574,7 +601,7 @@ function screenLabel(n) {
   return 'Tela '+n+(name?' · '+name:'');
 }
 function screenExample(n){
-  editRule();
+  if(editRule()===false)return;
   R('screen').value=String(n);updateRuleScreenLink();
   R('type').value=n===1?'follow':'gift';ruleTypeChanged();
   R('name').value=n===1?'Novo seguidor':'Edit de presente';
@@ -589,6 +616,7 @@ function screenExample(n){
 }
 let screenEditId=null, pickNewScreen=false;
 function openScreenEditor(pick,id=null) {
+  if(!id&&!premium.active){toast('As telas 1 a 5 são grátis. A partir da 6ª, é necessário o Premium.');return;}
   const names=cfg.alertScreens||Array(5).fill('');
   if(!id && names.length>=100){toast('Limite de 100 telas atingido.');return;}
   screenEditId=id;pickNewScreen=pick;
@@ -794,7 +822,7 @@ function renderGiftGallery() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-gallery-gift]'); if (!b) return;
   const name = b.dataset.galleryGift;
-  editRule(); R('name').value = 'Presente: ' + name; R('gift').value = name; R('mindiamonds').value = 1;
+  if(editRule()===false)return; R('name').value = 'Presente: ' + name; R('gift').value = name; R('mindiamonds').value = 1;
   R('text').value = '{nome} enviou {quantidade}x {presente}!'; R('gift-img').innerHTML = gthumb(name);
 });
 
@@ -1052,6 +1080,7 @@ $('#af-join-btn').addEventListener('click', async () => {
 $('#af-pix-save').addEventListener('click', async () => { await api('/api/affiliate/pix', { pix: $('#af-pix2').value }); toast('Chave Pix salva ✓'); });
 socket.on('affiliate', () => { if ($('#tab-afiliados').classList.contains('active')) loadAffiliate(); });
 function renderPremium() {
+  renderLimits();
   document.querySelectorAll('[data-premium-lock]').forEach(b => b.hidden = !!premium.active);
   const navBtn = document.querySelector('.nav button[data-tab="premium"]');
   if (navBtn) navBtn.classList.toggle('is-premium', !!premium.active);
@@ -1059,7 +1088,7 @@ function renderPremium() {
   if (premium.admin) st.innerHTML = '✅ Sua conta é de administrador: o Premium está sempre liberado.';
   else if (premium.forever) st.innerHTML = '✅ O Premium desta conta está liberado pra sempre.';
   else if (premium.active) st.innerHTML = `✅ Seu Premium está ativo até <b>${new Date(premium.until).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}</b>. Se comprar outro plano, os dias são somados.`;
-  else st.innerHTML = 'Você está no plano grátis. Escolha um plano pra liberar o Arena e a Batalha de presentes.';
+  else st.innerHTML = 'Você está no plano grátis. Inclui 7 regras e 5 telas. O Premium libera até 100 de cada, Arena e Batalha de presentes.';
   const per = { semanal: 'por 7 dias', mensal: 'por 30 dias', anual: 'por 1 ano' };
   const badge = { mensal: 'Mais escolhido', anual: 'Mais barato' };
   $('#pm-plans').innerHTML = Object.entries(PLANS).map(([k, p]) => `<label class="plan ${k === chosenPlan ? 'on' : ''}">

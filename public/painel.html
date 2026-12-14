@@ -23,7 +23,7 @@
 .rule-keyboard-row button.key-preview{outline:2px solid #06d6a0;outline-offset:1px;transform:translateY(1px)}
 .rule-key-status{font-size:.86rem;color:var(--accent);font-weight:650;overflow-wrap:anywhere}
 </style>
-</head>
+<link rel="stylesheet" href="/css/glass.css?v=6.13"></head>
 <body>
 <div class="app">
   <aside class="side">
@@ -107,7 +107,7 @@
         <p class="hint">Abra um modelo, ajuste e salve. Se a regra já existe, edite a tela dela para evitar alertas duplicados.</p>
         <div class="row tight"><button class="btn sm" type="button" onclick="screenExample(1)">Seguidor · Tela 1</button><button class="btn sm" type="button" onclick="screenExample(2)">Presente com edit · Tela 2</button></div>
       </details>
-      <div class="rules" id="rules"></div>
+      <p class="hint" id="rule-quota"></p><div class="rules" id="rules"></div>
       <div class="card" id="key-action-preview" hidden style="margin-top:12px"><h3>Prévia de teclas</h3><div id="key-action-result" class="rule-key-status" role="status"></div><div class="hint">Prévia do site. A execução em jogos será feita pelo aplicativo Windows.</div></div>
       <div class="card" style="margin-top:18px">
         <h3>Presentes do TikTok</h3>
@@ -609,15 +609,20 @@
       <div class="field"><label class="switch"><input type="checkbox" id="ov-audio" checked> Incluir áudio nos links das telas de alerta</label></div>
       <div class="card" style="margin-bottom:16px">
         <h3>Identidade visual</h3>
-        <p class="muted">Aplique um estilo aos seus overlays. As cores personalizadas de metas, alertas e presentes são preservadas.</p>
-        <div class="row">
-          <div class="field"><label>Tema</label><select data-bind="visual.theme"><option value="cinema">Cinema — esportivo e dourado</option><option value="neon">Neon — violeta e ciano</option><option value="clean">Clean — discreto e escuro</option><option value="classic">Clássico — visual anterior</option></select></div>
+        <p class="muted">Escolha o visual do painel e dos alertas. As cores personalizadas de metas, alertas e presentes são preservadas.</p>
+        <div class="neon-grid"><button type="button" class="neon-sample sample-aurora" data-look="aurora" aria-pressed="false"><span></span>Aurora Boreal</button><button type="button" class="neon-sample sample-pulse" data-look="pulse" aria-pressed="false"><span></span>Pulso Rosa</button><button type="button" class="neon-sample sample-arc" data-look="arc" aria-pressed="false"><span></span>Arco Elétrico</button><button type="button" class="neon-sample sample-solar" data-look="solar" aria-pressed="false"><span></span>Sol Neon</button><button type="button" class="neon-sample sample-acid" data-look="acid" aria-pressed="false"><span></span>Lima Laser</button><button type="button" class="neon-sample sample-violet" data-look="violet" aria-pressed="false"><span></span>Ultravioleta</button></div>
+<div id="glass-controls" class="field" hidden><label for="glass-percent">Transparência da janela · <output id="glass-label">16%</output></label>
+<input type="range" id="glass-percent" min="0" max="45" step="1" value="16" style="width:100%">
+<div class="hint">0% deixa a janela opaca. O ajuste afeta a janela inteira, inclusive os textos, só neste computador.</div></div>
+<p class="hint" id="glass-help">Para ajustar a transparência da janela, abra o aplicativo Windows V1.5.</p>
+<div class="row">
+          <div class="field"><label>Tema</label><select data-bind="visual.theme"><option value="aurora">Aurora Boreal</option><option value="pulse">Pulso Rosa</option><option value="arc">Arco Elétrico</option><option value="solar">Sol Neon</option><option value="acid">Lima Laser</option><option value="violet">Ultravioleta</option><option value="cinema">Cinema — esportivo e dourado</option><option value="neon">Neon — violeta e ciano</option><option value="clean">Clean — discreto e escuro</option><option value="classic">Clássico — visual anterior</option></select></div>
           <div class="field"><label>Efeitos visuais</label><select data-bind="visual.motion"><option value="normal">Completos</option><option value="light">Leves — menos partículas e brilhos</option></select></div>
         </div>
         <p class="muted" style="font-size:.85rem;margin-bottom:0">As preferências são salvas na sua conta. Os links antigos continuam funcionando.</p>
       </div>
       <div class="card">
-        <div class="row tight" style="align-items:center;justify-content:space-between"><h3 style="margin:0">Alertas por tela</h3><button type="button" class="btn primary sm" onclick="openScreenEditor(false)">+ Adicionar tela</button></div>
+        <div class="row tight" style="align-items:center;justify-content:space-between"><h3 style="margin:0">Alertas por tela</h3><button type="button" class="btn primary sm" data-new-screen onclick="openScreenEditor(false)">+ Adicionar tela</button></div>
         <p class="muted">Cada alerta substitui o anterior na mesma tela, inclusive o som. No OBS, use uma fonte por tela com controle de áudio pelo OBS. Não combine com Só áudio. O link antigo de Alertas é a Tela 1. Em Ações e eventos, escolha a tela de cada regra e salve. Adicione cada link usado como uma fonte separada.</p>
         <div id="screen-links" style="display:grid;gap:12px"></div>
       </div>
@@ -647,7 +652,7 @@
     <section class="tab" id="tab-teclas">
       <h2>Simular teclas</h2>
       <div class="banner info" id="desktop-key-notice">
-        Use o Faísca Live Windows V1.4 para controlar a janela do jogo aqui.
+        Use o Faísca Live Windows V1.5 para controlar a janela do jogo aqui.
         <button type="button" class="btn sm" onclick="showTab('aplicativo')">Baixar aplicativo</button>
       </div>
       <div class="card">
@@ -675,7 +680,7 @@
       </div>
       <div class="card">
         <h3>Como testar</h3>
-        <p class="muted">Selecione a janela, ative as teclas e configure uma regra em Ações e eventos. Para testar a última regra novamente, clique em Testar última (3s). A V1.4 tenta abrir o jogo automaticamente e espera três segundos. Caso o Windows impeça a troca de foco, volte ao jogo manualmente antes do fim da contagem. Só a janela selecionada em primeiro plano recebe as teclas.</p>
+        <p class="muted">Selecione a janela, ative as teclas e configure uma regra em Ações e eventos. Para testar a última regra novamente, clique em Testar última (3s). A V1.5 tenta abrir o jogo automaticamente e espera três segundos. Caso o Windows impeça a troca de foco, volte ao jogo manualmente antes do fim da contagem. Só a janela selecionada em primeiro plano recebe as teclas.</p>
         <button type="button" class="btn" onclick="showTab('regras')">Ir para Ações e eventos</button>
       </div>
     </section>
@@ -686,8 +691,8 @@
       <div class="card">
         <div class="row" style="align-items:center;gap:16px">
           <img src="/img/logo.svg" alt="" width="54" height="54">
-          <div style="flex:1;min-width:180px"><h3 style="margin:0 0 5px">Faísca Live para Windows</h3><span class="muted">Versão 1.4 beta · Windows 10/11 (64 bits)</span></div>
-          <a class="btn primary" href="/downloads/Faisca-Live-Setup-V1.4.exe" download>Baixar instalador (.EXE)</a>
+          <div style="flex:1;min-width:180px"><h3 style="margin:0 0 5px">Faísca Live para Windows</h3><span class="muted">Versão 1.5 beta · Windows 10/11 (64 bits)</span></div>
+          <a class="btn primary" href="/downloads/Faisca-Live-Setup-V1.5.exe" download>Baixar instalador (.EXE)</a>
         </div>
         <p class="muted" style="margin:16px 0 0">Use sua mesma conta e regras. A aba Simular teclas reúne os controles do jogo no aplicativo.</p>
       </div>
@@ -695,13 +700,13 @@
         <h3>Instalação ou atualização</h3>
         <ol style="padding-left:22px;line-height:1.8">
           <li>Feche a versão anterior do Faísca Live, se estiver aberta.</li>
-          <li>Baixe e execute <b>Faisca-Live-Setup-V1.4.exe</b>.</li>
+          <li>Baixe e execute <b>Faisca-Live-Setup-V1.5.exe</b>.</li>
           <li>Aguarde a instalação terminar; o aplicativo será aberto automaticamente.</li>
           <li>Abra pelo atalho Faísca Live e entre com sua conta.</li>
         </ol>
         <div class="hint">Requer internet, Windows 10/11 x64 e .NET Framework 4.6.2 ou superior (4.8 recomendado). O instalador EXE empacota os arquivos, compila o aplicativo localmente e instala o WebView2 se necessário. O instalador ainda não é assinado digitalmente.</div>
         <div class="banner info" style="margin-top:14px"><div><b>Permissões do Windows:</b> se você usar um emulador como administrador e os testes de teclas não responderem, abra o Faísca Live com o mesmo nível de permissões. Não é necessário executar como administrador quando ambos funcionam normalmente.</div></div>
-        <div class="hint"><a href="/downloads/Faisca-Live-Windows-V1.4.zip" download>Baixar pacote ZIP alternativo V1.4</a> · <a href="/downloads/Faisca-Live-Windows-V1.3.zip" download>Baixar versão anterior 1.3</a></div>
+        <div class="hint"><a href="/downloads/Faisca-Live-Windows-V1.5.zip" download>Baixar pacote ZIP alternativo V1.5</a> · <a href="/downloads/Faisca-Live-Windows-V1.3.zip" download>Baixar versão anterior 1.3</a></div>
         <div class="hint"><a href="/downloads/Faisca-Live-Windows-V1.2-Teste-Direto.zip" download>Baixar versão anterior 1.2 (com barra superior)</a></div>
       </div>
     </section>
@@ -798,7 +803,7 @@
 
     <div class="section-title">Fazer</div>
     <div class="field">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px"><label for="r-screen" style="margin:0">Tela do alerta</label><button class="btn sm" type="button" onclick="openScreenEditor(true)">+ Adicionar tela</button></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px"><label for="r-screen" style="margin:0">Tela do alerta</label><button class="btn sm" type="button" data-new-screen onclick="openScreenEditor(true)">+ Adicionar tela</button></div>
       <select id="r-screen"><option value="1">Tela 1</option><option value="2">Tela 2</option><option value="3">Tela 3</option><option value="4">Tela 4</option><option value="5">Tela 5</option></select>
       <div class="hint">Escolha onde o alerta vai aparecer. Use uma fonte de navegador por tela no OBS ou LIVE Studio.</div>
       <div class="overlay-link" style="margin-top:8px"><input id="r-screen-url" aria-label="Link privado da tela selecionada" type="text" readonly style="min-width:0"><button type="button" class="btn sm" data-copy>Copiar link da tela</button></div>
@@ -885,7 +890,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
 <script src="/js/audio.js?v=6.12"></script>
-<script src="/js/painel.js?v=6.12"></script>
-<script src="/js/desktop-controls.js?v=1.3"></script>
+<script src="/js/painel.js?v=6.13"></script>
+<script src="/js/desktop-controls.js?v=1.5"></script>
 </body>
 </html>
