@@ -78,6 +78,6 @@ for(const id of ['video-upload','video-uploads','manual-video','r-video','r-vide
 assert.match(panel, /id="voice-select" disabled/);
 assert.match(panelJs,/normalize|video: R\('video'\)/);
 assert.match(overlay,/a\.show !== false \|\| a\.video/);
-assert.match(overlay,/skipVideo: W === 'alertas'/);
+assert.match(overlay,/playVideo\(a.video, video, !PLAY_AUDIO/);assert.doesNotMatch(panelJs,/FaiscaAudio.alert\(/);
 assert.match(server,/alert\.show \|\| alert\.sound \|\| alert\.tts \|\| alert\.video/);
 console.log('OK: formatos, upload isolado, duplicatas, limites, reprodução simulada e narração pausada.');

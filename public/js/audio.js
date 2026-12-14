@@ -51,38 +51,50 @@
   let soundBase = ''; // pasta dos sons enviados (/sons/<chave>/)
   let videoBase = '';
 
-  function playPreset(name, vol) {
+  function playPreset(name, vol, signal) {
     const p = PRESETS[name];
     if (!p) return Promise.resolve();
     const c = getCtx();
     const g = c.createGain(); g.gain.value = master * vol; g.connect(c.destination);
     p[2](c, g);
-    return new Promise(r => setTimeout(r, p[1] * 1000 + 100));
+    return new Promise(resolve => {
+      const stop = () => {
+        clearTimeout(timer); signal?.removeEventListener('abort',stop);
+        g.disconnect(); resolve();
+      };
+      const timer=setTimeout(stop,p[1]*1000+100);
+      signal?.addEventListener('abort',stop,{once:true});
+    });
   }
 
-  function playUrl(url, vol) {
+  function playUrl(url, vol, signal) {
     return new Promise(resolve => {
       const a = new Audio(url);
       a.volume = Math.max(0, Math.min(1, master * vol));
       let done = false;
-      const end = () => { if (!done) { done = true; resolve(); } };
+      const end = () => {
+        if(done)return;
+        done=true;clearTimeout(timer);signal?.removeEventListener('abort',end);
+        a.onended=a.onerror=null;a.pause();a.removeAttribute('src');a.load();resolve();
+      };
+      signal?.addEventListener('abort',end,{once:true});
       a.onended = end; a.onerror = end;
-      setTimeout(end, 30000);
+      const timer=setTimeout(end, 30000);
       a.play().catch(end);
     });
   }
 
-  function playSound(src, vol = 1) {
-    if (!src) return Promise.resolve();
-    if (src.startsWith('preset:')) return playPreset(src.slice(7), vol);
-    if (src.startsWith('file:')) return playUrl(soundBase + encodeURIComponent(src.slice(5)), vol);
-    if (/^https?:\/\//.test(src)) return playUrl(src, vol);
+  function playSound(src, vol = 1, signal) {
+    if (signal?.aborted || !src) return Promise.resolve();
+    if (src.startsWith('preset:')) return playPreset(src.slice(7), vol, signal);
+    if (src.startsWith('file:')) return playUrl(soundBase + encodeURIComponent(src.slice(5)), vol, signal);
+    if (/^https?:\/\//.test(src)) return playUrl(src, vol, signal);
     return Promise.resolve();
   }
 
   // Vídeos: os mesmos limites valem para reprodução visual e faixa de áudio.
-  function playVideo(action, element = null, muted = false) {
-    if (!action?.file || typeof action.file !== 'string' || !/\.(mp4|webm)$/i.test(action.file)) return Promise.resolve(false);
+  function playVideo(action, element = null, muted = false, signal) {
+    if (signal?.aborted || !action?.file || typeof action.file !== 'string' || !/\.(mp4|webm)$/i.test(action.file)) return Promise.resolve(false);
     return new Promise(resolve => {
       const v = element || document.createElement('video');
       if (!element) { v.hidden = true; v.setAttribute('aria-hidden', 'true'); document.body.append(v); }
@@ -95,12 +107,14 @@
       let done = false, playbackTimer, startTimer;
       const end = ok => {
         if (done) return;
-        done = true; clearTimeout(startTimer); clearTimeout(playbackTimer);
+        done = true; signal?.removeEventListener('abort',cancel); clearTimeout(startTimer); clearTimeout(playbackTimer);
         v.onended = v.onerror = v.onplaying = null;
         v.pause();
         if (!element) { v.removeAttribute('src'); v.load(); v.remove(); }
         resolve(ok);
       };
+      const cancel=()=>end(false);
+      signal?.addEventListener('abort',cancel,{once:true});
       v.onended = () => end(true);
       v.onerror = () => end(false);
       // Limite de carregamento e limite total de reprodução, inclusive se travar.

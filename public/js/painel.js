@@ -156,16 +156,13 @@ function addLog(item) {
 function sim(type, extra = {}) { FaiscaAudio.unlock(); api('/api/simulate', { type, ...extra }); markOnb('sim'); }
 
 // ---------- Áudio ----------
-const audioHere = $('#audio-here');
-audioHere.checked = store.get('faisca_audio_here', true);
-audioHere.addEventListener('change', () => { store.set('faisca_audio_here', audioHere.checked); if (audioHere.checked) unlockAudio(); else FaiscaAudio.clear(); checkAudioBanner(); renderVoices(); });
+$('#obs-main').checked=store.get('faisca_obs_main',true);
+$('#obs-main').addEventListener('change',()=>store.set('faisca_obs_main',$('#obs-main').checked));
 const masterVol = $('#master-volume');
 masterVol.value = store.get('faisca_master', 0.8);
 FaiscaAudio.setMaster(masterVol.value);
 masterVol.addEventListener('input', () => { FaiscaAudio.setMaster(masterVol.value); store.set('faisca_master', Number(masterVol.value)); });
-function unlockAudio() { FaiscaAudio.unlock(); setTimeout(checkAudioBanner, 100); }
-function checkAudioBanner() { $('#audio-banner').hidden = !audioHere.checked || FaiscaAudio.unlocked; }
-document.addEventListener('pointerdown', () => { if (!FaiscaAudio.unlocked) { FaiscaAudio.unlock(); setTimeout(checkAudioBanner, 100); } });
+
 
 function soundOptions(selected) {
   const presets = Object.entries(FaiscaAudio.PRESETS).map(([k, v]) => `<option value="preset:${k}" ${selected === 'preset:' + k ? 'selected' : ''}>${v[0]}</option>`).join('');
@@ -569,7 +566,7 @@ const WIDGETS = [
   ['arena', '🥊 Arena (jogo de boxe)', 'O ringue com a luta. Configure na aba Jogos.'],
   ['ultimoapoio', '🎁 Último apoiador', 'Destaque quem enviou o presente mais recente e seu valor em moedas.'],
   ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
-  ['audio', '🔊 Só áudio', 'Toca sons e a voz sem mostrar nada (para o LIVE Studio capturar o áudio).']
+  ['audio', '🔊 Só áudio', 'Alternativa global com fila. Não use junto com telas que já têm áudio.']
 ];
 function screenNumber(v) { return /^(?:[1-9][0-9]?|100)$/.test(String(v)) ? Number(v) : 1; }
 function screenLabel(n) {
@@ -613,7 +610,7 @@ $('#screen-form').addEventListener('submit',async e=>{
 });
 function screenUrl(n) {
   const extra = n === 1 ? {} : {screen:n};
-  if ($('#ov-audio').checked) extra.audio=1;
+  extra.audio=$('#ov-audio').checked?1:0;
   return overlayUrl('alertas',extra);
 }
 function updateRuleScreenLink() {
@@ -687,7 +684,7 @@ async function obsTest() {
   } catch (e) { out.textContent = 'Não conectou: ' + (e.message || e) + '. O OBS está aberto com o WebSocket ligado?'; }
 }
 async function obsAction({ scene, source, seconds }) {
-  if (!cfg.obs.enabled || !audioHere.checked) return; // só a aba "principal" executa
+  if (!cfg.obs.enabled || !$('#obs-main').checked) return;
   try {
     const o = await obsClient();
     if (scene) await o.call('SetCurrentProgramScene', { sceneName: scene });
@@ -743,8 +740,8 @@ socket.on('event', addFeed);
 socket.on('log', addLog);
 socket.on('gifts', g => { gifts = g; renderSimGifts(); renderGiftGallery(); renderBattleTab(); if (cfg && cfg.arena) $$('[data-ar-i]').forEach(row => { const t = row.querySelector('[data-ar-thumb]'); if (t) t.innerHTML = gthumb(row.querySelector('[data-ar-k=gift]').value); }); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: t.remaining, at: Date.now() }; });
-socket.on('alert', a => { if (audioHere.checked) FaiscaAudio.alert(a); });
-socket.on('speak', s => { if (audioHere.checked) FaiscaAudio.say(s.text); });
+
+
 socket.on('obsAction', obsAction);
 socket.on('keyActionPreview', showKeyPreview);
 socket.on('config', c => {
@@ -834,7 +831,7 @@ window.rSound = R('sound'); window.rVolume = R('volume');
   if (gq) { toast(gq === 'ligado' ? 'Conta Google ligada ✓' : 'Essa conta Google já está ligada em outra conta do Faísca.'); history.replaceState(null, '', location.pathname); }
   ARENA_FX = me.arenaEffects || {}; ARENA_PRESETS = me.arenaPresets || {}; arenaState = me.arena; renderArenaTab();
   showTab(store.get('faisca_tab', 'inicio'));
-  checkAudioBanner();
+
 })();
 
 // ---------- Top curtidas / Top moedas ----------

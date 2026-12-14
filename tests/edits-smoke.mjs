@@ -25,11 +25,11 @@ c.executeRule({...rule,video:null},{user:ev.user});assert.equal(sent.video,null)
 c.executeRule({...rule,overlay:{...rule.overlay,showPhoto:false}},{user:ev.user});assert.equal(sent.imageKind,'none');
 console.log('OK: edit de seguidor, foto sem vídeo, ocultação, seleção, deduplicação e remoção de presentes.');
 const html=fs.readFileSync(new URL('../public/overlay.html',import.meta.url),'utf8');
-const overlayCode=html.slice(html.indexOf('const alertQueue ='),html.indexOf('function levelUp('));
+const overlayCode=html.slice(html.indexOf('let currentAlert;'),html.indexOf('function levelUp('));
 const renders=[];
 const box={set innerHTML(v){if(v)renders.push(v)},firstElementChild:{querySelector:()=>null,classList:{add(){}}}};
-const ctx=vm.createContext({$:()=>box,W:'alertas',esc:s=>s,isTop:()=>false,avatarHTML:()=>'<img class="test-avatar">',setTimeout(){},sleep:async()=>{},PLAY_AUDIO:false,FaiscaAudio:{playVideo:async()=>true}});
-vm.runInContext(overlayCode+';this.run=async a=>{alertQueue.push(a);await pumpAlerts()}',ctx);
+const ctx=vm.createContext({$:()=>box,W:'alertas',esc:s=>s,isTop:()=>false,avatarHTML:()=>'<img class="test-avatar">',AbortController,clearTimeout,setTimeout:fn=>{queueMicrotask(fn)},sleep:async()=>{},PLAY_AUDIO:false,FaiscaAudio:{playVideo:async()=>true}});
+vm.runInContext(overlayCode+';this.run=async a=>{await showAlert(a)}',ctx);
 const alert={video:{file:'edit.webm'},show:true,imageKind:'avatar',avatar:'img',text:'Ana',videoBehind:true};
 await ctx.run(alert);assert.match(renders.at(-1),/edit-bg[\s\S]*<video[\s\S]*test-avatar[\s\S]*Ana/);
 await ctx.run({...alert,show:false});assert.match(renders.at(-1),/<video/);assert.doesNotMatch(renders.at(-1),/test-avatar|Ana/);

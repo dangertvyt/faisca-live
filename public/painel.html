@@ -39,15 +39,8 @@
         <span class="muted" id="conn-msg" style="font-size:.88rem"></span>
       </div>
       <div class="row tight">
-        <label class="switch" title="Toca sons e a voz nesta aba do navegador"><input type="checkbox" id="audio-here"> Áudio nesta aba</label>
-        <button class="btn sm" onclick="FaiscaAudio.clear();toast('Fila de áudio limpa')">⏭ Pular áudio</button>
         <button class="btn primary sm" id="btn-connect" onclick="toggleConnect()">Conectar</button>
       </div>
-    </div>
-
-    <div class="banner" id="audio-banner" hidden>
-      🔊 O navegador precisa de um clique para liberar o som.
-      <button class="btn sm primary" onclick="unlockAudio()">Ativar som</button>
     </div>
 
     <!-- ===================== INÍCIO ===================== -->
@@ -197,7 +190,7 @@
             <div class="row"><div><input type="text" id="tts-test" maxlength="300" aria-label="Texto para falar" value="Olá! Essa é a voz da sua live."></div><div style="flex:0 0 auto"><button class="btn" onclick="testVoice()">▶ Testar</button></div></div>
             <div class="row" style="margin-top:8px"><div style="flex:0 0 auto"><button class="btn sm" id="speak-live" onclick="speakLive()">Falar na live</button></div></div>
             <div class="hint" id="tts-live-route" role="status"></div>
-            <div class="hint">Use o Microsoft Edge com Áudio nesta aba ligado e capture o áudio do Edge (ou do desktop) no OBS/LIVE Studio. Para evitar eco, use apenas uma fonte de áudio do Faísca.</div>
+            <div class="hint">O som dos alertas sai pela fonte de cada tela. No painel você pode ouvir prévias manuais.</div>
           </div>
           <div class="card">
             <h3>Filtros</h3>
@@ -613,7 +606,7 @@
       <div class="banner info">
         <div><b>Como usar:</b> copie um link e adicione como fonte. No <b>TikTok LIVE Studio</b>: Adicionar fonte → Link. No <b>OBS</b>: Fonte → Navegador, largura 1280 e altura 720. Os links são só seus, não compartilhe.</div>
       </div>
-      <div class="field"><label class="switch"><input type="checkbox" id="ov-audio"> Incluir áudio nos links das telas de alerta (desative o áudio do painel para evitar eco)</label></div>
+      <div class="field"><label class="switch"><input type="checkbox" id="ov-audio" checked> Incluir áudio nos links das telas de alerta</label></div>
       <div class="card" style="margin-bottom:16px">
         <h3>Identidade visual</h3>
         <p class="muted">Aplique um estilo aos seus overlays. As cores personalizadas de metas, alertas e presentes são preservadas.</p>
@@ -625,7 +618,7 @@
       </div>
       <div class="card">
         <div class="row tight" style="align-items:center;justify-content:space-between"><h3 style="margin:0">Alertas por tela</h3><button type="button" class="btn primary sm" onclick="openScreenEditor(false)">+ Adicionar tela</button></div>
-        <p class="muted">O link antigo de Alertas é a Tela 1. Em Ações e eventos, escolha a tela de cada regra e salve. Adicione cada link usado como uma fonte separada.</p>
+        <p class="muted">Cada alerta substitui o anterior na mesma tela, inclusive o som. No OBS, use uma fonte por tela com controle de áudio pelo OBS. Não combine com Só áudio. O link antigo de Alertas é a Tela 1. Em Ações e eventos, escolha a tela de cada regra e salve. Adicione cada link usado como uma fonte separada.</p>
         <div id="screen-links" style="display:grid;gap:12px"></div>
       </div>
       <details class="card" id="screen-demo"><summary style="cursor:pointer">Prévia de exemplo · Tela 1</summary><div class="wpreview"><iframe loading="lazy" title="Exemplo de alerta da Tela 1" data-preview="alertas"></iframe></div></details>
@@ -722,13 +715,14 @@
           <div class="field"><label>Seu @ do TikTok</label><input type="text" data-bind="username"></div>
           <div class="field"><label>Chave Euler Stream (opcional)</label><input type="password" data-bind="signApiKey" autocomplete="off"><div class="hint" id="euler-hint">Só se a conexão der “limite atingido”. Crie uma chave grátis em eulerstream.com.</div></div>
           <hr>
-          <h3>Volume geral (desta aba)</h3>
+          <h3>Volume das prévias do painel</h3>
           <input type="range" min="0" max="1" step="0.05" id="master-volume">
         </div>
         <div class="card">
           <h3>OBS Studio</h3>
           <p class="muted" style="font-size:.9rem">Deixa as regras trocarem de cena ou mostrarem uma fonte. No OBS: Ferramentas → Configurações do servidor WebSocket → Ativar. O painel precisa estar aberto no mesmo computador do OBS.</p>
-          <div class="field"><label class="switch"><input type="checkbox" data-bind="obs.enabled"> Controlar o OBS</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="obs.enabled"> Controlar o OBS</label></div><label class="switch"><input type="checkbox" id="obs-main" checked> Executar ações de cenas e fontes nesta aba</label>
+
           <div class="row">
             <div class="field"><label>Endereço</label><input type="text" data-bind="obs.url"></div>
             <div class="field"><label>Senha do WebSocket</label><input type="password" data-bind="obs.password" autocomplete="off"></div>
@@ -890,8 +884,8 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
-<script src="/js/audio.js?v=6.6"></script>
-<script src="/js/painel.js?v=6.11"></script>
+<script src="/js/audio.js?v=6.12"></script>
+<script src="/js/painel.js?v=6.12"></script>
 <script src="/js/desktop-controls.js?v=1.3"></script>
 </body>
 </html>

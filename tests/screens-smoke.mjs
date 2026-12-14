@@ -28,7 +28,7 @@ for(const n of [1,2,6,100]){
  const expected=(target??1)===n;assert.equal(sent.rooms.includes(room),expected);
  for(const enabled of [true,false]){
  let video=0,audio=0;
- vm.runInNewContext(part(html,"socket.on('alert',", "socket.on('speak',"),{socket:{on:(e,f)=>f(sent.data)},W:'alertas',ALERT_SCREEN:n,PLAY_AUDIO:enabled,showAlert:()=>video++,FaiscaAudio:{alert:()=>audio++}});
+ vm.runInNewContext(part(html,"socket.on('alert',", "document.addEventListener('pointerdown'"),{socket:{on:(e,f)=>f(sent.data)},W:'alertas',ALERT_SCREEN:n,PLAY_AUDIO:enabled,showAlert:()=>{video++;if(enabled)audio++},FaiscaAudio:{alert:()=>audio++}});
  assert.equal(video,+expected);assert.equal(audio,+(expected&&enabled));
  }
  }

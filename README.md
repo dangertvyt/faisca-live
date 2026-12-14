@@ -1,13 +1,11 @@
-# Faísca Live V6.11 — Telas de alerta
+# Faísca Live V6.12 — Alertas imediatos e áudio por tela
 
-Publique o site mantendo o domínio, o volume e as variáveis do Railway. No Windows V1.4, use Atualizar painel. Recarregue as fontes do OBS.
+Publique o site mantendo domínio, volume e variáveis do Railway. No aplicativo Windows, use Atualizar painel. Não é necessário reinstalar.
 
-1. Em Overlays → Alertas por tela, use + Adicionar tela. Há cinco iniciais e até 100 por conta. Renomear não altera o link.
-2. Em Ações e eventos → Editar regra → Tela do alerta, escolha ou crie uma tela e salve. Regras antigas e o link anterior de Alertas usam a Tela 1. Os exemplos são rascunhos.
-3. Exemplo: mantenha seguidores na Tela 1 e mova as regras de presentes com edit para a Tela 2. Na aba Overlays, copie cada link para uma fonte de navegador diferente. A lista Presentes com edit continua independente.
-4. Para áudio por tela, marque Incluir áudio antes de copiar os links. Desative Áudio nesta aba e não use Só áudio junto. Teste as regras separadamente antes da live.
-5. Em Sons e vídeos, escolha a tela para o alerta manual. Não divulgue os links privados.
-
+1. Em Ações e eventos, mantenha os seguidores na Tela 1 e escolha a Tela 2 para os presentes com edit. Salve as regras. Para não ignorar seguidores próximos, deixe o intervalo de espera da regra em zero.
+2. Em Overlays → Alertas por tela, crie ou renomeie telas se precisar (até 100). Deixe Incluir áudio marcado e copie o link de cada tela para uma fonte Navegador distinta no OBS. Atualize as URLs antigas e recarregue as fontes. Links antigos sem parâmetro de áudio passam a tocar som. Para silenciar, copie novamente com a opção desmarcada.
+3. No OBS, ative o controle de áudio pelo OBS nas propriedades de cada fonte. Confira os medidores e a faixa da transmissão. Não use a fonte Só áudio junto. Feche abas antigas e links de teste para evitar duplicação. No navegador comum, clique na página antes de testar se houver bloqueio de reprodução automática.
+4. Teste dois seguidores durante um edit. Cada novo alerta interrompe imagem e som anteriores na mesma tela, inclusive se dois presentes usarem a mesma tela. As demais telas continuam. Use arquivos com faixa de áudio e volume acima de zero. O painel não reproduz alertas automaticamente. As prévias manuais continuam disponíveis.
 # Faísca Live V6.10 — Edits de alertas
 
 Atualize o site, mantendo o mesmo volume de dados, as variáveis do Railway e o domínio. Não é necessário reinstalar o aplicativo Windows V1.4.
