@@ -11,7 +11,7 @@ function slice(src,a,b){const i=src.indexOf(a); const j=src.indexOf(b,i); assert
 const util=slice(server,'function ruleSpeechEnabled(', 'function rule(');
 let events=[], timerAdds=[];
 const ctx=vm.createContext({uid:()=> 'test',noEmoji:s=>s,normalizeVideoAction:()=>null});
-vm.runInContext(util+'\nclass Demo {\n'+slice(server,'  fill(template, ev) {','\n  }\n')+'\n}\n'+slice(server,'  executeRule(r, ev) {','  // ---------------- Timer')+'\n}\nthis.Demo=Demo;',ctx);
+vm.runInContext(util+'\nclass Demo {\n'+slice(server,'  fill(template, ev) {','\n  }\n')+'\n}\n'+slice(server,'  executeRule(r, ev, testId = null) {','  // ---------------- Timer')+'\n}\nthis.Demo=Demo;',ctx);
 const ch=new ctx.Demo();
 Object.assign(ch,{config:{tts:{readEvents:true}},points:{},levelOf:()=>1,emit:(name,payload)=>events.push({name,payload}),addLog(){},timerAdd:n=>timerAdds.push(n)});
 const ev={user:{nickname:'Ana',uniqueId:'ana'},gift:{name:'Rosa',count:1,total:1}};

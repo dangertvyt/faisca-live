@@ -862,7 +862,7 @@ class Channel {
     }
   }
 
-  executeRule(r, ev) {
+  executeRule(r, ev, testId = null) {
     const o = r.overlay || {};
     const avatar = ev.user?.avatar || '', giftImage = ev.gift?.image || '';
     let image = '', imageKind = 'none';
@@ -883,7 +883,7 @@ class Channel {
     this.addLog('regra', `"${r.name}" disparada por ${ev.user?.nickname || 'alguém'}`);
     if (r.keyAction) {
       const keyAction = normalizeKeyAction(r.keyAction);
-      if (keyAction) this.emitAdmin('keyActionPreview', { ...keyAction, ruleId: r.id, ruleName: r.name });
+      if (keyAction) this.emitAdmin('keyActionPreview', { ...keyAction, ruleId: r.id, ruleName: r.name, ...(testId ? { testId } : {}) });
     }
     // Ações no OBS rodam no navegador do streamer (o painel fala com o OBS do PC dele)
     if (r.obsScene || r.obsSource) this.emitAdmin('obsAction', { scene: r.obsScene, source: r.obsSource, seconds: Number(o.duration) || 5 });
@@ -970,12 +970,12 @@ class Channel {
     }
   }
 
-  testRule(id) {
+  testRule(id, testId = null) {
     const r = this.config.rules.find(x => x.id === id);
     if (!r) return false;
     const list = this.giftList(), want = String(r.trigger.giftName || '').trim().toLowerCase();
     const g = (want && list.find(x => x.name.toLowerCase() === want)) || list.find(x => x.image && x.diamonds >= (r.trigger.minDiamonds || 0)) || FAKE_GIFTS[2];
-    this.executeRule(r, { type: r.trigger.type, user: fakeUser('Teste'), comment: r.trigger.command || 'mensagem de teste', gift: { ...g, image: g.image || '', count: 3, total: g.diamonds * 3 }, likes: { count: 100 } });
+    this.executeRule(r, { type: r.trigger.type, user: fakeUser('Teste'), comment: r.trigger.command || 'mensagem de teste', gift: { ...g, image: g.image || '', count: 3, total: g.diamonds * 3 }, likes: { count: 100 } }, testId);
     return true;
   }
 
@@ -1319,7 +1319,10 @@ app.post('/api/config', auth, (req, res) => {
 app.post('/api/connect', auth, (req, res) => { req.ch.connectLive(); res.json({ ok: true }); });
 app.post('/api/disconnect', auth, async (req, res) => { await req.ch.disconnectLive(); res.json({ ok: true }); });
 app.post('/api/simulate', auth, (req, res) => { req.ch.simulate(req.body); res.json({ ok: true }); });
-app.post('/api/rule/test', auth, (req, res) => res.json({ ok: req.ch.testRule(req.body?.id) }));
+app.post('/api/rule/test', auth, (req, res) => {
+  const testId = typeof req.body?.testId === 'string' && /^[a-f0-9]{32}$/.test(req.body.testId) ? req.body.testId : null;
+  res.json({ ok: req.ch.testRule(req.body?.id, testId) });
+});
 app.post('/api/stats/reset', auth, (req, res) => { const ch = req.ch; ch.stats = ch.emptyStats(); ch.likeCounters.clear(); ch.emit('stats', ch.publicStats()); res.json({ ok: true }); });
 app.post('/api/timer/:action', auth, (req, res) => { req.ch.timerAction(req.params.action, Number(req.body?.seconds) || 0); res.json(req.ch.timerState()); });
 app.post('/api/wheel/spin', auth, (req, res) => { req.ch.spinWheel(null); res.json({ ok: true }); });

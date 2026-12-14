@@ -431,7 +431,10 @@ function saveRule(test) {
 }
 function requestRuleTest(id) {
   FaiscaAudio.unlock();
-  api('/api/rule/test', {id}).catch(() => {});
+  const testId = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
+  // Apenas um teste iniciado nesta janela pode solicitar mudança de foco no aplicativo.
+  document.dispatchEvent(new CustomEvent('faisca:rule-test', { detail: { id, testId } }));
+  api('/api/rule/test', {id, testId}).catch(() => {});
 }
 
 function deleteRule() {

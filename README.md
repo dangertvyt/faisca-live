@@ -148,3 +148,7 @@ Em Ações e eventos → Nova regra, ative Simular teclas e clique no teclado vi
 ## V6.7 — Login Google no Windows
 
 O aplicativo V1.1 abre o login no navegador padrão. O callback Google continua o mesmo endereço HTTPS já configurado no Google Cloud. Depois do login, o servidor envia um código descartável ao loopback 127.0.0.1 do aplicativo e o aplicativo troca o código por uma sessão HTTPS, com desafio SHA-256, estado aleatório e validade de dois minutos. O login web normal continua disponível. Não são necessárias novas variáveis ou URLs de retorno no Google Cloud. Use uma única instância do Railway (os estados OAuth e códigos temporários ficam em memória).
+
+## V6.8 — Salvar e testar no Windows
+
+O teste explícito de regra gera um identificador aleatório, enviado pelo painel autenticado e devolvido apenas no evento correspondente. O Faísca Windows V1.2 reconhece o teste da própria janela e tenta focar a janela selecionada antes de enviar as teclas. Se o Windows bloquear a mudança de foco, o teste aguarda até três segundos pela janela correta. Eventos normais da live não mudam o foco.
