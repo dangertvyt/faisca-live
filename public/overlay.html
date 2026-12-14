@@ -289,6 +289,7 @@
 const q = new URLSearchParams(location.search);
 const KEY = q.get('k') || '';
 const W = q.get('w') || 'alertas';
+const ALERT_SCREEN = /^(?:[1-9][0-9]?|100)$/.test(q.get('screen') || '') ? Number(q.get('screen')) : 1;
 const PREVIEW = q.has('preview');
 const PLAY_AUDIO = (W === 'audio' || q.get('audio') === '1') && !PREVIEW;
 const GOAL_ID = q.get('g');
@@ -427,7 +428,7 @@ async function pumpAlerts() {
   alertBusy = false;
 }
 function levelUp(d) {
-  if (W !== 'alertas') return;
+  if (W !== 'alertas' || ALERT_SCREEN !== 1) return;
   const el = document.createElement('div'); el.className = 'lvl';
   el.innerHTML = `${avatarHTML(d.user, isTop(d.user))}<span>⬆ ${esc(d.user.nickname)} subiu para o nível ${esc(d.level)}!</span>`;
   document.body.append(el);
@@ -726,7 +727,7 @@ function renderPoints(list) {
 
 // ---------- Conexão ----------
 if (!KEY) document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Link de overlay inválido. Copie de novo no painel do Faísca Live.</div>';
-const socket = io({ auth: { overlay: KEY, widget: W } });
+const socket = io({ auth: { overlay: KEY, widget: W, screen: ALERT_SCREEN } });
 if (W === 'edits') setupEditBoard(socket, $('edits'), PREVIEW);
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
@@ -735,7 +736,7 @@ socket.on('config', c => { cfg = c; applyVisual(); FaiscaAudio.setTts(c.tts); re
 socket.on('stats', s => { if (PREVIEW && W === 'ultimoapoio' && !s.ranks?.coins?.last) return; if (PREVIEW && demoStats) { const B = BOARDS[W]; if ((B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) || (W === 'ultimoapoio' && s.ranks?.coins?.last)) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); renderSupport(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: PREVIEW && !t.remaining ? 4530000 : t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);
-socket.on('alert', a => { if (a.show !== false || a.video) showAlert(a); if (PLAY_AUDIO) FaiscaAudio.alert(a, { skipVideo: W === 'alertas' }); });
+socket.on('alert', a => { if (W === 'alertas' && (a.screen ?? 1) !== ALERT_SCREEN) return; if (a.show !== false || a.video) showAlert(a); if (PLAY_AUDIO) FaiscaAudio.alert(a, { skipVideo: W === 'alertas' }); });
 socket.on('speak', s => { if (PLAY_AUDIO) FaiscaAudio.say(s.text); });
 socket.on('chat', addChat);
 socket.on('emojis', e => rain(e.emojis));

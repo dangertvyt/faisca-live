@@ -254,7 +254,7 @@ $('#video-uploads').addEventListener('click', async e => {
 });
 function manualMediaAlert() {
   const file = $('#manual-video').value;
-  api('/api/alert', { text:$('#manual-alert').value, sound:$('#manual-sound').value, video:file ? {file,volume:1,maxSeconds:60} : null }).then(() => toast('Alerta enviado ✓')).catch(() => {});
+  api('/api/alert', { screen:Number($('#manual-screen').value), text:$('#manual-alert').value, sound:$('#manual-sound').value, video:file ? {file,volume:1,maxSeconds:60} : null }).then(() => toast('Alerta enviado ✓')).catch(() => {});
 }
 
 // ---------- Vozes ----------
@@ -283,7 +283,7 @@ function ruleSpeechChanged() {
 }
 function renderRules() {
   $('#rules').innerHTML = cfg.rules.map(r => {
-    const chips = [];
+    const chips = [screenLabel(screenNumber(r.overlay?.screen))];
     if (r.sound?.src) chips.push('🔊 ' + soundName(r.sound.src));
     if (r.video?.file) chips.push('🎬 ' + r.video.file);
     if (r.overlay?.show) chips.push('🖼 alerta');
@@ -398,6 +398,8 @@ function editRule(id) {
   R('video-max').value = r.video?.maxSeconds ?? 60;
   videoFieldsChanged();
   const o = r.overlay || {};
+  R('screen').value = String(screenNumber(o.screen));
+  updateRuleScreenLink();
   R('video-behind').checked = !!R('video').value && o.videoBehind === true;
   R('list-edit').checked = o.listEdit !== false;
   R('show-photo').checked = o.showPhoto !== false && ['both','avatar'].includes(o.image || 'avatar');
@@ -449,7 +451,7 @@ function saveRule(test) {
     trigger: { type, giftName: R('gift').value.trim(), minDiamonds: Number(R('mindiamonds').value) || 0, likesEvery: Number(R('likes').value) || 100, command: R('command').value.trim(), keyword: R('keyword').value.trim() },
     cooldown: Number(R('cooldown').value) || 0, minPoints: Number(R('minpoints').value) || 0, stop: R('stop').checked,
     sound: { src: R('sound').value, volume: Number(R('volume').value) },
-    overlay: { show: R('show').checked, showPhoto:R('show-photo').checked, showName:R('show-name').checked, videoBehind:!!R('video').value && R('video-behind').checked, listEdit:R('list-edit').checked, text: R('text').value, image: R('image').value === 'custom' ? R('image-url').value.trim() : R('image').value, duration: Number(R('duration').value) || 5, color: R('color').value, animation: R('anim').value },
+    overlay: { screen:screenNumber(R('screen').value), show: R('show').checked, showPhoto:R('show-photo').checked, showName:R('show-name').checked, videoBehind:!!R('video').value && R('video-behind').checked, listEdit:R('list-edit').checked, text: R('text').value, image: R('image').value === 'custom' ? R('image-url').value.trim() : R('image').value, duration: Number(R('duration').value) || 5, color: R('color').value, animation: R('anim').value },
     tts: R('tts').value, ttsEnabled: R('tts-enabled').checked, wheel: R('wheel').checked, timerAdd: Number(R('timer').value) || 0,
     obsScene: R('obsscene').value.trim(), obsSource: R('obssource').value.trim(), webhook: R('webhook').value.trim()
   });
@@ -553,7 +555,6 @@ function overlayUrl(w, extra = {}) {
   return `${location.origin}/${/^arena/.test(w) ? 'arena' : 'overlay'}?${q}`;
 }
 const WIDGETS = [
-  ['alertas', '🔔 Alertas', 'Mostra os alertas das suas regras.'],
   ['edits', '🎬 Presentes com edit', 'Mostra os presentes das regras ativas com vídeo. Copie este link como uma segunda fonte. A lista muda ao salvar as regras.'],
   ['chat', '💬 Chat', 'As mensagens do chat na tela.'],
   ['metas', '🎯 Todas as metas', 'Barras de progresso das metas ligadas.'],
@@ -570,10 +571,72 @@ const WIDGETS = [
   ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
   ['audio', '🔊 Só áudio', 'Toca sons e a voz sem mostrar nada (para o LIVE Studio capturar o áudio).']
 ];
+function screenNumber(v) { return /^(?:[1-9][0-9]?|100)$/.test(String(v)) ? Number(v) : 1; }
+function screenLabel(n) {
+  const name=cfg?.alertScreens?.[n-1];
+  return 'Tela '+n+(name?' · '+name:'');
+}
+function screenExample(n){
+  editRule();
+  R('screen').value=String(n);updateRuleScreenLink();
+  R('type').value=n===1?'follow':'gift';ruleTypeChanged();
+  R('name').value=n===1?'Novo seguidor':'Edit de presente';
+  R('text').value=n===1?'{nome} começou a seguir!':'{nome} enviou {presente}!';
+  R('image').value=n===1?'avatar':'both';imageChanged();
+  if(n===2){
+    R('sound').value='';R('gift').value='Rosa';R('gift-img').innerHTML=gthumb('Rosa');
+    if(videos.length===1)R('video').value=videos[0];
+    videoFieldsChanged();R('video-behind').checked=true;
+    toast('Confira o presente e escolha o vídeo do edit.');
+  }
+}
+let screenEditId=null, pickNewScreen=false;
+function openScreenEditor(pick,id=null) {
+  const names=cfg.alertScreens||Array(5).fill('');
+  if(!id && names.length>=100){toast('Limite de 100 telas atingido.');return;}
+  screenEditId=id;pickNewScreen=pick;
+  $('#screen-title').textContent=id?'Renomear Tela '+id:'Adicionar Tela '+(names.length+1);
+  $('#screen-name').value=id?names[id-1]:'';
+  $('#screen-feedback').textContent=id?'O link continuará o mesmo.':'A tela terá um link próprio. A regra só muda ao salvar.';
+  $('#screen-editor').showModal();
+}
+$('#screen-form').addEventListener('submit',async e=>{
+  e.preventDefault(); const submit=$('#screen-submit');if(submit.disabled)return;
+  submit.disabled=true;
+  try{
+    const result=await api('/api/screens',{id:screenEditId,name:$('#screen-name').value});
+    cfg.alertScreens=result.names;renderScreenLinks();renderRules();
+    if(pickNewScreen){R('screen').value=String(result.id);updateRuleScreenLink();}
+    $('#screen-editor').close();toast(screenLabel(result.id)+' salva');
+  }catch(err){$('#screen-feedback').textContent=err.message;}
+  finally{submit.disabled=false;}
+});
+function screenUrl(n) {
+  const extra = n === 1 ? {} : {screen:n};
+  if ($('#ov-audio').checked) extra.audio=1;
+  return overlayUrl('alertas',extra);
+}
+function updateRuleScreenLink() {
+  R('screen-url').value = screenUrl(screenNumber(R('screen').value));
+}
+R('screen').addEventListener('change',updateRuleScreenLink);
+function renderScreenLinks() {
+  const screens=Array.from({length:cfg?.alertScreens?.length||5},(_,i)=>i+1);
+  const options=screens.map(n=>`<option value="${n}">${esc(screenLabel(n))}</option>`).join('');
+  for (const select of [R('screen'),$('#manual-screen')]){
+    const current=screenNumber(select.value);select.innerHTML=options;
+    select.value=String(screens.includes(current)?current:1);
+  }
+  $('#screen-links').innerHTML=screens.map(n=>{
+    const url=esc(screenUrl(n));
+    return `<div class="overlay-link" style="flex-wrap:wrap"><b style="flex:1 1 135px;overflow-wrap:anywhere">${esc(screenLabel(n))}</b><button type="button" class="btn sm ghost" onclick="openScreenEditor(false,${n})" aria-label="Renomear Tela ${n}">Renomear</button><input aria-label="Link da Tela ${n}" type="text" readonly value="${url}" style="min-width:0;flex:1 1 135px"><button class="btn sm" type="button" data-copy aria-label="Copiar link da Tela ${n}">Copiar</button><a class="btn sm" href="${url}" target="_blank" rel="noopener" aria-label="Abrir Tela ${n}">Abrir</a></div>`;
+  }).join('');
+  updateRuleScreenLink();
+}
 function renderOverlays() {
-  const audio = $('#ov-audio').checked;
+  renderScreenLinks();
   $('#overlay-list').innerHTML = WIDGETS.map(([w, title, desc]) => {
-    const url = overlayUrl(w, audio && w === 'alertas' ? { audio: 1 } : {});
+    const url = overlayUrl(w);
     return `<div class="card"><h3>${w === 'topmoedas' ? '<i class="coin-icon" aria-hidden="true"></i> ' : ''}${title}</h3><p class="muted" style="font-size:.9rem">${desc}</p>
       <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly value="${esc(url)}"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a></div>
       ${w !== 'audio' ? `<div class="wpreview"><iframe loading="lazy" data-preview="${w}" title="Prévia ${esc(title)}"></iframe></div>` : ''}</div>`;
@@ -582,11 +645,12 @@ function renderOverlays() {
 }
 $('#ov-audio').addEventListener('change', renderOverlays);
 document.addEventListener('click', e => {
-  if (e.target.matches('[data-copy]')) {
-    markOnb('copy');
-    const input = e.target.parentElement.querySelector('input');
-    navigator.clipboard?.writeText(input.value).then(() => toast('Link copiado ✓'), () => { input.select(); document.execCommand('copy'); toast('Link copiado ✓'); });
-  }
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  const input=b.dataset.copy?document.getElementById(b.dataset.copy):b.parentElement.querySelector('input');
+  if(!input)return;
+  const done=()=>{markOnb('copy');toast('Link copiado ✓');};
+  const fallback=()=>{input.select();try{if(document.execCommand('copy'))return done();}catch{}toast('Link selecionado. Pressione Ctrl+C.');};
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(input.value).then(done,fallback);else fallback();
 });
 function refreshPreviews() {
   $$('.tab:not(.active) iframe[data-preview][src]').forEach(f => { f.removeAttribute('src'); delete f.dataset.src; });
@@ -672,6 +736,7 @@ async function resetOverlayKey() {
 // ---------- Socket ----------
 const socket = io({ auth: { token: TOKEN } });
 socket.on('authError', logoutLocal);
+socket.on('screens',names=>{if(cfg && Array.isArray(names)){cfg.alertScreens=names;renderScreenLinks();renderRules();}});
 socket.on('conn', renderConn);
 socket.on('stats', renderStats);
 socket.on('event', addFeed);
@@ -988,11 +1053,6 @@ $('#af-join-btn').addEventListener('click', async () => {
   toast('Agora você é afiliado ✓'); loadAffiliate();
 });
 $('#af-pix-save').addEventListener('click', async () => { await api('/api/affiliate/pix', { pix: $('#af-pix2').value }); toast('Chave Pix salva ✓'); });
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-copy]'); if (!b) return;
-  const el = document.getElementById(b.dataset.copy);
-  navigator.clipboard.writeText(el.value).then(() => toast('Copiado ✓'), () => { el.select(); document.execCommand('copy'); toast('Copiado ✓'); });
-});
 socket.on('affiliate', () => { if ($('#tab-afiliados').classList.contains('active')) loadAffiliate(); });
 function renderPremium() {
   document.querySelectorAll('[data-premium-lock]').forEach(b => b.hidden = !!premium.active);

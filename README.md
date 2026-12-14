@@ -1,3 +1,13 @@
+# Faísca Live V6.11 — Telas de alerta
+
+Publique o site mantendo o domínio, o volume e as variáveis do Railway. No Windows V1.4, use Atualizar painel. Recarregue as fontes do OBS.
+
+1. Em Overlays → Alertas por tela, use + Adicionar tela. Há cinco iniciais e até 100 por conta. Renomear não altera o link.
+2. Em Ações e eventos → Editar regra → Tela do alerta, escolha ou crie uma tela e salve. Regras antigas e o link anterior de Alertas usam a Tela 1. Os exemplos são rascunhos.
+3. Exemplo: mantenha seguidores na Tela 1 e mova as regras de presentes com edit para a Tela 2. Na aba Overlays, copie cada link para uma fonte de navegador diferente. A lista Presentes com edit continua independente.
+4. Para áudio por tela, marque Incluir áudio antes de copiar os links. Desative Áudio nesta aba e não use Só áudio junto. Teste as regras separadamente antes da live.
+5. Em Sons e vídeos, escolha a tela para o alerta manual. Não divulgue os links privados.
+
 # Faísca Live V6.10 — Edits de alertas
 
 Atualize o site, mantendo o mesmo volume de dados, as variáveis do Railway e o domínio. Não é necessário reinstalar o aplicativo Windows V1.4.

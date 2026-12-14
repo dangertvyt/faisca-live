@@ -110,6 +110,10 @@
         <div style="flex:3"><h2>Ações e eventos</h2><p class="muted" style="margin:0">Cada regra diz: <b>quando</b> algo acontecer na live, <b>faça</b> isto (som, alerta na tela, fala, roleta, timer, OBS, webhook).</p></div>
         <div style="flex:0 0 auto"><button class="btn primary" onclick="editRule()">+ Nova regra</button></div>
       </div>
+      <details class="card"><summary style="cursor:pointer;font-weight:700">Exemplos de regras por tela</summary>
+        <p class="hint">Abra um modelo, ajuste e salve. Se a regra já existe, edite a tela dela para evitar alertas duplicados.</p>
+        <div class="row tight"><button class="btn sm" type="button" onclick="screenExample(1)">Seguidor · Tela 1</button><button class="btn sm" type="button" onclick="screenExample(2)">Presente com edit · Tela 2</button></div>
+      </details>
       <div class="rules" id="rules"></div>
       <div class="card" id="key-action-preview" hidden style="margin-top:12px"><h3>Prévia de teclas</h3><div id="key-action-result" class="rule-key-status" role="status"></div><div class="hint">Prévia do site. A execução em jogos será feita pelo aplicativo Windows.</div></div>
       <div class="card" style="margin-top:18px">
@@ -152,6 +156,7 @@
         <div class="row">
           <div><label>Mostrar alerta com o texto</label><input type="text" id="manual-alert" placeholder="Valeu galera!"></div>
           <div><label>Som</label><select id="manual-sound" class="sound-select"></select></div>
+          <div><label for="manual-screen">Tela do alerta</label><select id="manual-screen"><option value="1">Tela 1</option><option value="2">Tela 2</option><option value="3">Tela 3</option><option value="4">Tela 4</option><option value="5">Tela 5</option></select></div>
           <div><label>Vídeo</label><select id="manual-video" class="video-select"></select></div>
           <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="manualMediaAlert()">Mostrar</button></div>
         </div>
@@ -608,7 +613,7 @@
       <div class="banner info">
         <div><b>Como usar:</b> copie um link e adicione como fonte. No <b>TikTok LIVE Studio</b>: Adicionar fonte → Link. No <b>OBS</b>: Fonte → Navegador, largura 1280 e altura 720. Os links são só seus, não compartilhe.</div>
       </div>
-      <div class="field"><label class="switch"><input type="checkbox" id="ov-audio"> Tocar áudio dentro do overlay de alertas (use se a aba do painel não ficar aberta)</label></div>
+      <div class="field"><label class="switch"><input type="checkbox" id="ov-audio"> Incluir áudio nos links das telas de alerta (desative o áudio do painel para evitar eco)</label></div>
       <div class="card" style="margin-bottom:16px">
         <h3>Identidade visual</h3>
         <p class="muted">Aplique um estilo aos seus overlays. As cores personalizadas de metas, alertas e presentes são preservadas.</p>
@@ -618,6 +623,12 @@
         </div>
         <p class="muted" style="font-size:.85rem;margin-bottom:0">As preferências são salvas na sua conta. Os links antigos continuam funcionando.</p>
       </div>
+      <div class="card">
+        <div class="row tight" style="align-items:center;justify-content:space-between"><h3 style="margin:0">Alertas por tela</h3><button type="button" class="btn primary sm" onclick="openScreenEditor(false)">+ Adicionar tela</button></div>
+        <p class="muted">O link antigo de Alertas é a Tela 1. Em Ações e eventos, escolha a tela de cada regra e salve. Adicione cada link usado como uma fonte separada.</p>
+        <div id="screen-links" style="display:grid;gap:12px"></div>
+      </div>
+      <details class="card" id="screen-demo"><summary style="cursor:pointer">Prévia de exemplo · Tela 1</summary><div class="wpreview"><iframe loading="lazy" title="Exemplo de alerta da Tela 1" data-preview="alertas"></iframe></div></details>
       <div class="grid2" id="overlay-list"></div>
 
       <div class="card" style="margin-top:16px">
@@ -792,6 +803,12 @@
     </div>
 
     <div class="section-title">Fazer</div>
+    <div class="field">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px"><label for="r-screen" style="margin:0">Tela do alerta</label><button class="btn sm" type="button" onclick="openScreenEditor(true)">+ Adicionar tela</button></div>
+      <select id="r-screen"><option value="1">Tela 1</option><option value="2">Tela 2</option><option value="3">Tela 3</option><option value="4">Tela 4</option><option value="5">Tela 5</option></select>
+      <div class="hint">Escolha onde o alerta vai aparecer. Use uma fonte de navegador por tela no OBS ou LIVE Studio.</div>
+      <div class="overlay-link" style="margin-top:8px"><input id="r-screen-url" aria-label="Link privado da tela selecionada" type="text" readonly style="min-width:0"><button type="button" class="btn sm" data-copy>Copiar link da tela</button></div>
+    </div>
     <div class="row">
       <div class="field"><label>Som</label><select id="r-sound" class="sound-select"></select></div>
       <div class="field" style="flex:0 0 160px"><label>Volume</label><input type="range" id="r-volume" min="0" max="1" step="0.05"></div>
@@ -860,12 +877,21 @@
   </div>
 </div>
 
+<dialog id="screen-editor" style="width:min(92vw,420px);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;color:var(--text)">
+  <form id="screen-form">
+    <h3 id="screen-title"></h3>
+    <label for="screen-name">Nome opcional</label>
+    <input id="screen-name" type="text" maxlength="40" placeholder="Ex.: Edits de presentes" autofocus>
+    <p class="hint" id="screen-feedback" role="status"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancelar</button><button class="btn primary" id="screen-submit" type="submit">Salvar</button></div>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
 <script src="/js/audio.js?v=6.6"></script>
-<script src="/js/painel.js?v=6.10"></script>
+<script src="/js/painel.js?v=6.11"></script>
 <script src="/js/desktop-controls.js?v=1.3"></script>
 </body>
 </html>

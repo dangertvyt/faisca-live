@@ -61,6 +61,7 @@ const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').
 function defaultConfig() {
   return {
     v: 6,
+    alertScreens: Array(5).fill(''),
     visual: { theme: 'cinema', motion: 'normal' },
     username: '',
     signApiKey: '',
@@ -579,6 +580,12 @@ class Channel {
       data = { ...data, tts: '' };
       if (!data.show && !data.sound && !data.video) return;
     }
+    if (ev === 'alert') {
+      const screen = Number.isInteger(data.screen) && data.screen >= 1 && data.screen <= 100 ? data.screen : 1;
+      // Socket.IO performs a union: the panel and the global audio source receive each event once.
+      io.to([this.room + ':screen:' + screen, this.adminRoom, this.room + ':audio']).emit(ev, {...data, screen});
+      return;
+    }
     if (ev === 'config') this.refreshEdits();
     io.to(this.room).emit(ev, data);
   }
@@ -889,6 +896,7 @@ class Channel {
     }
     const template = o.showName === false ? String(o.text || '').replace(/\{(?:nome|usuario)\}/g,'').replace(/\s+/g,' ').trim() : o.text;
     const alert = {
+      screen: Number.isInteger(o.screen) && o.screen >= 1 && o.screen <= 100 ? o.screen : 1,
       videoBehind: o.videoBehind === true,
       id: uid(), rule: r.name, show: !!o.show, text: this.fill(template, ev), image: image || '',
       imageKind, avatar, giftImage, gift: ev.gift ? { name: ev.gift.name, count: ev.gift.count, total: ev.gift.total } : null,
@@ -1305,12 +1313,24 @@ app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
   res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
 });
+app.post('/api/screens', auth, (req,res)=>{
+  const ch=req.ch, names=ch.config.alertScreens;
+  const id=req.body?.id ?? names.length+1;
+  if(!Number.isInteger(id) || id<1 || id>names.length+1 || id>100)
+    return res.status(400).json({error:'Tela inválida ou limite de 100 telas atingido.'});
+  names[id-1]=String(req.body?.name || '').trim().slice(0,40);
+  ch.save();
+  ch.emitAdmin('screens',names);
+  res.json({id,names});
+});
 app.post('/api/config', auth, (req, res) => {
   const ch = req.ch, prevUser = ch.config.username;
   const body = JSON.stringify(req.body || {});
   if (body.length > 300000) return res.status(413).json({ error: 'Configuração grande demais.' });
   const next = deepMerge(defaultConfig(), req.body || {});
   next.v = 6;
+  // The separate screens endpoint owns the list; stale panel tabs cannot erase a new screen.
+  next.alertScreens = ch.config.alertScreens;
   next.tts.voice = TTS_VOICE;
   next.tts.pitch = 1;
   next.rules = (next.rules || []).slice(0, 100);
@@ -1326,6 +1346,10 @@ app.post('/api/config', auth, (req, res) => {
     r.tts = typeof r.tts === 'string' ? r.tts : '';
     r.ttsEnabled = ruleSpeechEnabled(r);
     if (r.ttsEnabled && !r.tts.trim()) return res.status(400).json({error:'Escreva o texto de fala ou desative a voz da regra.'});
+    if (r.overlay && typeof r.overlay === 'object') {
+      const screen = r.overlay.screen ?? previous?.overlay?.screen;
+      r.overlay.screen = Number.isInteger(screen) && screen >= 1 && screen <= next.alertScreens.length ? screen : 1;
+    }
     r.video = normalizeVideoAction(r.video, videos);
   }
   ch.config = next;
@@ -1353,7 +1377,7 @@ app.post('/api/alert', auth, (req, res) => {
   const b = req.body || {};
   const video = normalizeVideoAction(b.video, req.ch.listVideos());
   if (b.video && !video) return res.status(400).json({ error: 'Vídeo não encontrado.' });
-  req.ch.emit('alert', { id: uid(), video, show: true, text: String(b.text || '').slice(0, 200), image: '', duration: 5, color: b.color || '#ff4d6d', animation: 'pop', sound: b.sound ? { src: b.sound, volume: 1 } : null, tts: '' });
+  req.ch.emit('alert', { id: uid(), screen: b.screen, video, show: true, text: String(b.text || '').slice(0, 200), image: '', duration: 5, color: b.color || '#ff4d6d', animation: 'pop', sound: b.sound ? { src: b.sound, volume: 1 } : null, tts: '' });
   res.json({ ok: true });
 });
 app.get('/api/points', auth, (req, res) => res.json(req.ch.topPoints(300)));
@@ -1766,6 +1790,14 @@ io.on('connection', socket => {
     socket.join(ch.room + ':edits');
     socket.emit('editGifts', ch.editList());
     return;
+  }
+  if (!socket.data.admin) {
+    const {widget, screen} = socket.handshake.auth;
+    if (widget === 'audio') socket.join(ch.room + ':audio');
+    else if (!widget || widget === 'alertas') {
+      const n = Number.isInteger(screen) && screen >= 1 && screen <= 100 ? screen : 1;
+      socket.join(ch.room + ':screen:' + n);
+    }
   }
   socket.join(ch.room);
   ch.lastActivity = Date.now();
