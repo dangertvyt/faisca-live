@@ -1,3 +1,7 @@
+# Atualização V6.9.1 — Instalador EXE e Windows 1.4
+
+O instalador EXE é o download principal do aplicativo; o ZIP da mesma versão está disponível como alternativa. A V1.4 é compatível com o site V6.9 e restaura/tenta focar a janela do jogo ao clicar em Testar última (3s). A V6.9.1 atualiza o download e as instruções do site. O EXE é um instalador x64 sem assinatura digital; compila o aplicativo localmente e baixa a dependência oficial WebView2. Não foi executado em Windows neste ambiente.
+
 # Atualização V6.9 — Aplicativo Windows 1.3
 
 Publique esta versão no Railway antes de instalar a V1.3. O menu Aplicativo Windows e a página inicial oferecem o ZIP, e a aba Simular teclas é integrada à janela Windows. No navegador e no aplicativo V1.2, os controles nativos da aba permanecem desativados; as regras do site continuam disponíveis. O ZIP V1.2 original permanece como opção de retorno na aba Aplicativo Windows. Feche a versão anterior e execute Instalar.cmd após extrair o novo pacote.

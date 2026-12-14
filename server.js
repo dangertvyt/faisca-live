@@ -236,7 +236,7 @@ for (const page of ['termos', 'privacidade']) {
   });
 }
 // Pacotes Windows versionados, servidos como anexos (nenhum instalador é executado no servidor).
-for (const name of ['Faisca-Live-Windows-V1.3.zip', 'Faisca-Live-Windows-V1.2-Teste-Direto.zip']) {
+for (const name of ['Faisca-Live-Setup-V1.4.exe', 'Faisca-Live-Windows-V1.4.zip', 'Faisca-Live-Windows-V1.3.zip', 'Faisca-Live-Windows-V1.2-Teste-Direto.zip']) {
   app.get('/downloads/' + name, (_req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.download(path.join(__dirname, 'downloads', name), name);

@@ -48,7 +48,7 @@ assert.equal(app.get('test').disabled,true);assert.equal(app.get('arm').disabled
 const server = read('server.js'), start=server.indexOf('// Pacotes Windows versionados'), end=server.indexOf('app.use(express.static',start);
 const routes = new Map();
 vm.runInNewContext(server.slice(start,end),{app:{get:(url,fn)=>routes.set(url,fn)},path:{join:(...parts)=>parts.join('/')},__dirname:'/app'});
-for(const name of ['Faisca-Live-Windows-V1.3.zip','Faisca-Live-Windows-V1.2-Teste-Direto.zip']){
+for(const name of ['Faisca-Live-Setup-V1.4.exe','Faisca-Live-Windows-V1.4.zip','Faisca-Live-Windows-V1.3.zip','Faisca-Live-Windows-V1.2-Teste-Direto.zip']){
   const url='/downloads/'+name;
   assert.ok(panel.includes(url));
   assert.ok(fs.statSync(new URL('../downloads/'+name,import.meta.url)).size>1000);
@@ -56,5 +56,5 @@ for(const name of ['Faisca-Live-Windows-V1.3.zip','Faisca-Live-Windows-V1.2-Test
   routes.get(url)({}, {setHeader:(k,v)=>assert.equal(v,'nosniff'),download:(path,filename)=>download={path,filename}});
   assert.deepEqual(download,{path:'/app/downloads/'+name,filename:name});
 }
-assert.ok(read('public/index.html').includes('/downloads/Faisca-Live-Windows-V1.3.zip'));
+assert.ok(read('public/index.html').includes('/downloads/Faisca-Live-Setup-V1.4.exe'));
 console.log('OK: abas, navegador e V1.2 desativados, estado V1.3, controles locais, download versionado e anexos.');
