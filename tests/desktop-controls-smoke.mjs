@@ -58,3 +58,8 @@ for(const name of ['Faisca-Live-Setup-V1.4.exe','Faisca-Live-Windows-V1.4.zip','
 }
 assert.ok(read('public/index.html').includes('/downloads/Faisca-Live-Setup-V1.4.exe'));
 console.log('OK: abas, navegador e V1.2 desativados, estado V1.3, controles locais, download versionado e anexos.');
+
+assert.match(panel,/id="desktop-permission-note"/);
+assert.match(panel,/Prefira usar ambos normalmente/);
+assert.match(panel,/Executar como administrador<\/b> somente se necessário/);
+console.log('OK: orientação de permissões somente quando necessária.');

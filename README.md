@@ -1,3 +1,7 @@
+# Atualização V6.9.2 — Orientação de permissões do Windows
+
+Aba Simular teclas e Aplicativo Windows explicam o uso do mesmo nível de permissões do jogo. A preferência é executar ambos normalmente; use privilégios de administrador apenas quando necessário para um emulador já elevado. A documentação do Windows explica a restrição de entrada por nível de integridade: https://learn.microsoft.com/pt-br/windows/win32/api/winuser/nf-winuser-sendinput. O instalador V1.4 com ícone original e todas as regras permanecem sem alterações.
+
 # Atualização V6.9.1 — Instalador EXE e Windows 1.4
 
 O instalador EXE é o download principal do aplicativo; o ZIP da mesma versão está disponível como alternativa. A V1.4 é compatível com o site V6.9 e restaura/tenta focar a janela do jogo ao clicar em Testar última (3s). A V6.9.1 atualiza o download e as instruções do site. O EXE é um instalador x64 sem assinatura digital; compila o aplicativo localmente e baixa a dependência oficial WebView2. Não foi executado em Windows neste ambiente.
