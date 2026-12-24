@@ -239,6 +239,40 @@
   .pm-lock b { display: block; font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; color: #FFD23F; margin-bottom: 4px; }
   .offline { position: absolute; left: 10px; top: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; z-index: 99; }
 
+  /* ---------- Kakashi sensei ---------- */
+  #kakashi { overflow: hidden; }
+  .kk-vila { position: absolute; inset: 0; display: none; }
+  .kk-vila svg { width: 100%; height: 100%; display: block; }
+  #kakashi.vila .kk-vila { display: block; }
+  .kk-stage { position: absolute; bottom: 0; right: 2vw; height: 92vh; aspect-ratio: 300 / 460; transform-origin: bottom center; }
+  #kakashi.pos-esquerda .kk-stage { right: auto; left: 2vw; }
+  #kakashi.pos-centro .kk-stage { right: auto; left: 50%; translate: -50% 0; }
+  .kk-char { width: 100%; height: 100%; filter: drop-shadow(0 10px 24px rgba(0,0,0,.45)); animation: kk-breathe 3.6s ease-in-out infinite; transform-origin: bottom center; }
+  @keyframes kk-breathe { 50% { transform: translateY(-6px); } }
+  .kk-head { transform-origin: 150px 150px; }
+  #kakashi.talking .kk-mask { animation: kk-talk .28s ease-in-out infinite alternate; }
+  @keyframes kk-talk { from { transform: translateY(0); } to { transform: translateY(2.5px); } }
+  .kk-arm-r { transform-origin: 196px 218px; }
+  #kakashi.fx-wave .kk-arm-r { animation: kk-wave 1s ease-in-out 3; }
+  @keyframes kk-wave { 0%,100% { transform: rotate(0); } 30% { transform: rotate(-128deg); } 55% { transform: rotate(-104deg); } 80% { transform: rotate(-128deg); } }
+  #kakashi.fx-celebrate .kk-char { animation: kk-hop .55s ease-in-out 4; }
+  @keyframes kk-hop { 50% { transform: translateY(-26px); } }
+  .kk-sparkles { opacity: 0; }
+  #kakashi.fx-celebrate .kk-sparkles { opacity: 1; animation: sparkle .8s ease-in-out infinite; }
+  .kk-lightning, .kk-chidori-core { opacity: 0; }
+  #kakashi.fx-chidori .kk-lightning { opacity: 1; animation: kk-zap .12s steps(2) infinite; }
+  #kakashi.fx-chidori .kk-chidori-core { opacity: .9; animation: kk-core .3s ease-in-out infinite alternate; }
+  #kakashi.fx-chidori .kk-char { animation: kk-shake .09s linear infinite; }
+  @keyframes kk-zap { 50% { transform: translate(3px,-3px) rotate(2deg); } }
+  @keyframes kk-core { from { r: 15; } to { r: 24; } }
+  @keyframes kk-shake { 25% { transform: translate(2px,0); } 75% { transform: translate(-2px,1px); } }
+  .kk-bubble { position: absolute; top: 4vh; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; max-width: min(760px, 92vw); background: rgba(15,12,21,.88); border: 2px solid rgba(255,255,255,.22); border-radius: 20px; padding: 12px 20px 12px 12px; animation: pop .45s var(--spring) both; z-index: 5; }
+  .kk-bubble[hidden] { display: none; }
+  .kk-bubble img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #2a2235; flex: none; }
+  .kk-bubble b { display: block; color: var(--gold); font-size: 19px; }
+  .kk-bubble span { font-size: 21px; line-height: 1.3; word-break: break-word; }
+  .kk-caption { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); max-width: min(880px, 94vw); background: rgba(15,12,21,.88); border: 3px solid #5b7d50; border-radius: 20px; padding: 14px 28px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: clamp(22px, 3.4vw, 38px); line-height: 1.2; text-align: center; animation: pop .45s var(--spring) both; z-index: 5; }
+  .kk-caption[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { .rays, .ring, .t-box::before { animation: none !important; } }
 </style>
 <link rel="stylesheet" href="/css/overlay-pro.css">
@@ -281,6 +315,84 @@
 <div class="w" id="contador"><div class="counters" id="counters"></div></div>
 <div class="w" id="ultimoapoio"><div id="support-content"></div></div>
 <div class="w" id="audio"></div>
+<div class="w" id="kakashi">
+  <div class="kk-vila" aria-hidden="true">
+    <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMax slice">
+      <rect width="1280" height="720" fill="#f7c873"/>
+      <rect width="1280" height="430" fill="#f9d976"/>
+      <circle cx="1080" cy="120" r="64" fill="#fff3c4"/>
+      <path d="M0 470 L180 380 L360 470 L540 360 L720 470 L900 380 L1080 470 L1280 390 L1280 720 L0 720Z" fill="#c96f4a"/>
+      <path d="M0 560 L240 470 L480 560 L720 460 L960 560 L1280 480 L1280 720 L0 720Z" fill="#8a4b38"/>
+      <g fill="#6e3a2c"><rect x="120" y="430" width="150" height="120"/><rect x="520" y="410" width="170" height="140"/><rect x="920" y="430" width="150" height="120"/></g>
+      <g fill="#54301f"><path d="M100 435 L195 380 L290 435Z"/><path d="M500 415 L605 355 L710 415Z"/><path d="M900 435 L995 380 L1090 435Z"/></g>
+      <g fill="#ffe9a8"><rect x="160" y="470" width="26" height="34"/><rect x="215" y="470" width="26" height="34"/><rect x="575" y="455" width="28" height="38"/><rect x="640" y="455" width="28" height="38"/><rect x="965" y="470" width="26" height="34"/></g>
+      <rect y="640" width="1280" height="80" fill="#5d4037"/>
+    </svg>
+  </div>
+  <div class="kk-bubble" id="kk-bubble" hidden><img id="kk-bubble-av" alt="" referrerpolicy="no-referrer"><div><b id="kk-bubble-name"></b><span id="kk-bubble-text"></span></div></div>
+  <div class="kk-stage" id="kk-stage">
+    <svg class="kk-char" id="kk-char" viewBox="0 0 300 460" role="img" aria-label="Kakashi sensei">
+      <ellipse cx="150" cy="440" rx="86" ry="14" fill="rgba(0,0,0,.35)"/>
+      <!-- pernas e sandálias -->
+      <path d="M118 330 L112 428 L140 428 L146 345Z" fill="#2e3440"/>
+      <path d="M182 330 L188 428 L160 428 L154 345Z" fill="#262c36"/>
+      <path d="M104 428 h44 v12 h-44zM152 428 h44 v12 h-44z" fill="#1c2733"/>
+      <!-- bolsa de armas -->
+      <rect x="196" y="318" width="34" height="42" rx="7" fill="#7a5c3e"/>
+      <!-- tronco: colete de jounin -->
+      <path d="M96 205 Q150 188 204 205 L196 338 Q150 352 104 338Z" fill="#4a6741"/>
+      <path d="M96 205 Q150 188 204 205 L200 250 Q150 236 100 250Z" fill="#5b7d50"/>
+      <path d="M104 285 h92 M102 312 h96" stroke="#3c5434" stroke-width="7"/>
+      <rect x="122" y="258" width="24" height="20" rx="4" fill="#6b8f5e"/>
+      <rect x="156" y="258" width="24" height="20" rx="4" fill="#6b8f5e"/>
+      <path d="M138 198 h24 l-4 34 h-16Z" fill="#2e3440"/>
+      <!-- braço esquerdo -->
+      <g class="kk-arm-l">
+        <path d="M100 212 Q66 250 62 310 L88 318 Q96 268 112 232Z" fill="#2e3440"/>
+        <circle cx="74" cy="322" r="14" fill="#f2c9a4"/>
+      </g>
+      <!-- braço direito (acena / Chidori) -->
+      <g class="kk-arm-r">
+        <path d="M200 212 Q234 250 238 310 L212 318 Q204 268 188 232Z" fill="#2e3440"/>
+        <circle cx="226" cy="322" r="14" fill="#f2c9a4"/>
+        <g class="kk-lightning" stroke="#bfe9ff" stroke-width="5" fill="none" stroke-linecap="round">
+          <path d="M226 322 L196 286 L216 292 L192 258"/>
+          <path d="M226 322 L262 292 L240 290 L268 254"/>
+          <path d="M226 322 L228 272 L244 288 L238 246"/>
+          <path d="M226 322 L188 322 L206 306 L176 300"/>
+          <path d="M226 322 L266 330 L246 316 L278 312"/>
+        </g>
+        <circle class="kk-chidori-core" cx="226" cy="322" r="20" fill="#dff4ff"/>
+      </g>
+      <!-- cabeça -->
+      <g class="kk-head">
+        <path d="M104 92 Q100 168 128 196 Q150 208 172 196 Q200 168 196 92 Q150 70 104 92Z" fill="#f2c9a4"/>
+        <!-- máscara -->
+        <path class="kk-mask" d="M102 140 Q150 126 198 140 L192 192 Q150 212 108 192Z" fill="#232a35"/>
+        <path d="M104 146 Q150 134 196 146" stroke="#39434f" stroke-width="5" fill="none"/>
+        <!-- olho visível -->
+        <path class="kk-eye" d="M158 122 Q170 114 182 122" stroke="#1c2733" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <circle class="kk-pupil" cx="170" cy="124" r="5" fill="#1c2733"/>
+        <!-- bandana inclinada cobrindo o olho esquerdo -->
+        <g transform="rotate(14 150 96)">
+          <rect x="94" y="78" width="112" height="34" rx="8" fill="#2b3a55"/>
+          <rect x="126" y="84" width="48" height="23" rx="5" fill="#c7cedb"/>
+          <path d="M150 90 q10 6 0 12 q-10 -6 0 -12 M150 96 h.1" stroke="#5a6577" stroke-width="3" fill="none"/>
+        </g>
+        <!-- cabelo prateado espetado -->
+        <path d="M98 96 L84 40 L112 66 L112 18 L136 54 L150 6 L164 52 L190 14 L190 62 L218 34 L206 96 Q150 66 98 96Z" fill="#d7dde6"/>
+        <path d="M112 66 L112 18 L136 54 L150 6 L146 70 Q124 62 112 66Z" fill="#eef2f7"/>
+      </g>
+      <g class="kk-sparkles" fill="#ffd166">
+        <path d="M52 180 l5 14 14 5 -14 5 -5 14 -5 -14 -14 -5 14 -5Z"/>
+        <path d="M248 150 l4 11 11 4 -11 4 -4 11 -4 -11 -11 -4 11 -4Z"/>
+        <path d="M230 90 l3 9 9 3 -9 3 -3 9 -3 -9 -9 -3 9 -3Z"/>
+      </g>
+    </svg>
+  </div>
+  <div class="kk-caption" id="kk-caption" hidden></div>
+</div>
+
 
 <script src="/js/edit-board.js"></script>
 <script src="/socket.io/socket.io.js"></script>
@@ -739,7 +851,7 @@ if (W === 'edits') setupEditBoard(socket, $('edits'), PREVIEW);
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
-socket.on('config', c => { cfg = c; applyVisual(); FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
+socket.on('config', c => { cfg = c; applyVisual(); applyKakashi(); FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
 socket.on('stats', s => { if (PREVIEW && W === 'ultimoapoio' && !s.ranks?.coins?.last) return; if (PREVIEW && demoStats) { const B = BOARDS[W]; if ((B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) || (W === 'ultimoapoio' && s.ranks?.coins?.last)) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); renderSupport(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: PREVIEW && !t.remaining ? 4530000 : t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);
@@ -757,6 +869,68 @@ socket.on('pointsTop', l => { if (PREVIEW && demoStats) return; renderPoints(l);
 socket.on('levelup', levelUp);
 socket.on('battle', b => { if (PREVIEW && !(b.a || b.b) && !b.winner) b = { ...b, a: 210, b: 135, winsA: 2, winsB: 1 }; battle = b; renderBattle(); });
 socket.on('battleHit', battleHit);
+
+// ---------- Kakashi sensei ----------
+const kkQueue = []; let kkBusy = false;
+function applyKakashi() {
+  if (W !== 'kakashi') return;
+  const K = cfg?.kakashi || {};
+  const box = $('kakashi');
+  box.classList.toggle('vila', K.background === 'vila' || q.get('bg') === 'vila');
+  box.classList.remove('pos-esquerda', 'pos-centro', 'pos-direita');
+  box.classList.add('pos-' + (['esquerda', 'centro', 'direita'].includes(K.position) ? K.position : 'direita'));
+  const size = Math.max(40, Math.min(220, Number(K.size) || 100));
+  $('kk-stage').style.height = (92 * size / 100) + 'vh';
+}
+function kakashiSay(r) {
+  if (W !== 'kakashi' || !r) return;
+  if (r.ponte) {
+    // Fala da Muzi: suprime a fala fixa do mesmo tipo ainda na fila e entra
+    // na frente (a que já está tocando termina normalmente).
+    for (let i = kkQueue.length - 1; i >= 0; i--)
+      if (!kkQueue[i].ponte && kkQueue[i].kind === r.kind) kkQueue.splice(i, 1);
+    kkQueue.unshift(r);
+  } else {
+    if (kkQueue.length >= 12) kkQueue.shift();
+    kkQueue.push(r);
+  }
+  if (kkQueue.length > 12) kkQueue.length = 12;
+  pumpKakashi();
+}
+async function pumpKakashi() {
+  if (kkBusy) return; kkBusy = true;
+  const box = $('kakashi'), cap = $('kk-caption'), bub = $('kk-bubble');
+  while (kkQueue.length) {
+    const r = kkQueue.shift();
+    box.classList.remove('fx-wave', 'fx-celebrate', 'fx-chidori');
+    void box.offsetWidth;
+    if (r.effect && r.effect !== 'idle' && r.effect !== 'talk') box.classList.add('fx-' + r.effect);
+    if (r.bubble) {
+      $('kk-bubble-av').src = r.user?.avatar || AV;
+      $('kk-bubble-name').textContent = r.bubble.nickname || '';
+      $('kk-bubble-text').textContent = r.bubble.text || '';
+      bub.hidden = false;
+    } else bub.hidden = true;
+    cap.textContent = r.caption || '';
+    cap.hidden = !r.caption;
+    box.classList.add('talking');
+    const volume = Math.max(0, Math.min(1, Number(cfg?.kakashi?.volume ?? 1)));
+    let played = false;
+    const audioSrc = r.audioData || (r.audio ? '/audio/kakashi/' + encodeURIComponent(r.audio) + '.mp3' : null);
+    if (audioSrc && !PREVIEW && q.get('audio') !== '0') {
+      const t0 = Date.now();
+      await FaiscaAudio.playSound(audioSrc, volume);
+      played = Date.now() - t0 > 400;
+    }
+    if (!played) await sleep(Math.max(3200, Math.min(8000, (r.caption || '').length * 65)));
+    box.classList.remove('talking', 'fx-wave', 'fx-celebrate', 'fx-chidori');
+    cap.hidden = true; bub.hidden = true;
+    await sleep(350);
+  }
+  kkBusy = false;
+}
+socket.on('kakashi', kakashiSay);
+
 // ---------- Recurso Premium ----------
 function premiumLock(active, label) {
   let el = document.getElementById('pm-lock');
@@ -787,6 +961,7 @@ function demo() {
   if (W === 'ranking') renderRanking();
   if (BOARDS[W]) { const k = BOARDS[W].k; if (!(stats.ranks && stats.ranks[k] && stats.ranks[k].total)) { const R = { ...(stats.ranks || {}) }; R[k] = { total: k === 'coins' ? 2140 : 18450, top: [{ uniqueId: 'ana', nickname: 'Ana', value: k === 'coins' ? 1200 : 9800 }, { uniqueId: 'lucas', nickname: 'Lucas', value: k === 'coins' ? 640 : 5200 }, { uniqueId: 'bia', nickname: 'Bia', value: k === 'coins' ? 300 : 3450 }], last: { uniqueId: 'lucas', nickname: 'Lucas', value: k === 'coins' ? 30 : 15, t: 1 } }; stats = { ...stats, ranks: R }; demoStats = true; } renderBoard(); }
   if (W === 'ultimoapoio') { stats.ranks = { ...(stats.ranks || {}), coins: { ...(stats.ranks?.coins || {}), last: stats.ranks?.coins?.last || { nickname: 'Ana', avatar: AV, value: 25, t: 1 } } }; renderSupport(); }
+  if (W === 'kakashi') kakashiSay({ kind: 'chat', effect: 'wave', audio: null, caption: 'Oi, shinobi. Eu sou o Kakashi sensei. Manda um oi no chat.', bubble: { nickname: 'Ana', text: 'Oi, Kakashi sensei!' }, user: u('Ana') });
   if (W === 'pontos') renderPoints([{ uniqueId: 'ana', nickname: 'Ana', points: 2400, level: 25 }, { uniqueId: 'pedro', nickname: 'Pedro', points: 860, level: 9 }, { uniqueId: 'duda', nickname: 'Duda', points: 310, level: 4 }]);
 }
 </script>

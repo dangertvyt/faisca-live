@@ -15,6 +15,7 @@ import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
 import { parseDesktopGoogle, desktopRedirect, DesktopGoogleCodes } from './desktop-google.js';
 import { normalizeKeyAction } from './key-actions.js';
 import { editGifts } from './edits.js';
+import { kakashiDefaults, normalizeKakashi, kakashiReaction, kakashiIdle, ponteReacao, ponteEvento, validMp3 } from './kakashi.js';
 import { TTS_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
@@ -31,6 +32,18 @@ const MAX_SOUND_MB = Number(process.env.MAX_SOUND_MB || 5);
 const MAX_SOUNDS = Number(process.env.MAX_SOUNDS || 40);
 const MAX_VIDEO_MB = Math.max(1, Math.min(100, Number(process.env.MAX_VIDEO_MB) || 25));
 const MAX_VIDEOS = Math.max(1, Math.min(50, Math.floor(Number(process.env.MAX_VIDEOS) || 12)));
+// Ponte Muzi ("Conectar a Muzi"): o caminho normal é gerar o código de conexão
+// na aba Kakashi do painel (token guardado só como hash na conta). Como
+// alternativa, KAKASHI_BRIDGE_TOKEN + KAKASHI_BRIDGE_USER (login da conta no
+// Faísca) ligam a ponte direto pelo ambiente. Sem código e sem env: desligada.
+const BRIDGE_ENV_TOKEN = process.env.KAKASHI_BRIDGE_TOKEN || '';
+const BRIDGE_ENV_USER = String(process.env.KAKASHI_BRIDGE_USER || '').trim().toLowerCase();
+// Com a Muzi conectada, a fala fixa espera esse tempo pela fala dela (com o
+// nome na voz) antes de tocar; 0 desliga a espera.
+const BRIDGE_HOLD_MS = Math.max(0, Math.min(30000, Number(process.env.KAKASHI_BRIDGE_HOLD_MS ?? 6000) || 0));
+const BRIDGE_ONLINE_MS = 90000; // último sinal da Muzi até 90s = "Conectada"
+const bridgeState = new Map(); // id da conta -> { lastSeenAt, lastFala } (memória)
+const bridgeHash = token => crypto.createHash('sha256').update(String(token)).digest('hex');
 
 // ---------------------------------------------------------------------------
 // Premium (Mercado Pago Checkout Pro)
@@ -109,6 +122,7 @@ function defaultConfig() {
       coins: { title: 'Top moedas', topN: 5, color: '#FFD23F', showTotal: true, showLast: true }
     },
     chat: { maxMessages: 8, showAvatars: true, hideAfterSeconds: 0, showEvents: true, showLevels: true },
+    kakashi: kakashiDefaults(),
     emojis: { enabled: true, likesHearts: true, maxPerMessage: 6 },
     obs: { enabled: false, url: 'ws://127.0.0.1:4455', password: '' }
   };
@@ -144,7 +158,7 @@ function saveJson(file, obj) { const tmp = file + '.' + process.pid + '.tmp'; fs
 // Contas
 // ---------------------------------------------------------------------------
 // Índice em memória: login -> id, token -> id, overlayKey -> id
-const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map(), byAffiliate: new Map() };
+const index = { byLogin: new Map(), byToken: new Map(), byOverlay: new Map(), byGoogle: new Map(), byAffiliate: new Map(), byBridge: new Map() };
 for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   const acc = loadJson(path.join(CHANNELS_DIR, f), null);
   if (!acc?.id) continue;
@@ -153,6 +167,7 @@ for (const f of fs.readdirSync(CHANNELS_DIR).filter(f => f.endsWith('.json'))) {
   index.byOverlay.set(acc.overlayKey, acc.id);
   if (acc.google?.sub) index.byGoogle.set(acc.google.sub, acc.id);
   if (acc.affiliate?.code) index.byAffiliate.set(acc.affiliate.code, acc.id);
+  if (acc.kakashiBridge?.hash) index.byBridge.set(acc.kakashiBridge.hash, acc.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -219,6 +234,14 @@ const app = express();
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 const io = new Server(server);
+
+// Ponte Muzi: autentica pelo código de conexão antes de aceitar o corpo
+// (o áudio vai em base64). Funções declaradas mais abaixo são içadas.
+app.post('/api/kakashi/ponte/fala', bridgeAuth, express.json({ limit: '4mb' }), ponteFala,
+  (err, req, res, next) => err?.type === 'entity.too.large'
+    ? res.status(413).json({ error: 'Áudio grande demais (máx. 2 MB).' }) : next(err));
+app.post('/api/kakashi/ponte/ping', bridgeAuth, (req, res) => res.json(pontePing(req.ch)));
+app.get('/api/kakashi/ponte/eventos', bridgeAuth, ponteEventos);
 
 // Autentique antes de aceitar o corpo binário; não aumente o limite das outras APIs.
 app.post('/api/videos', auth, express.raw({ type: 'application/octet-stream', limit: Math.floor(MAX_VIDEO_MB * 1024 * 1024) }), uploadVideo, (err, req, res, next) => {
@@ -405,6 +428,9 @@ class Channel {
     this.log = [];
     this.stats = this.emptyStats();
     this.likeCounters = new Map();
+    this.kakashiState = { last: {}, chatByUser: new Map() };
+    this.bridgeEvents = []; this.bridgeSeq = 0; this.bridgePending = []; // eventos p/ Muzi ler + falas fixas esperando a dela
+    this.kakashiIdleIdx = 0; this.kakashiLastAt = 0; this.kakashiEventAt = Date.now();
     this.ruleCooldowns = new Map();
     this.ttsCooldowns = new Map();
     this.timer = { running: false, endsAt: 0, remaining: this.config.timer.startMinutes * 60000 };
@@ -751,6 +777,12 @@ class Channel {
   // ---------------- Eventos ----------------
   handleEvent(ev) {
     ev.t = Date.now();
+    const pev = ponteEvento(ev, this.bridgeSeq + 1);
+    if (pev) {
+      this.bridgeSeq = pev.id; ev.bridgeSeq = pev.id;
+      this.bridgeEvents.push(pev);
+      if (this.bridgeEvents.length > 200) this.bridgeEvents.splice(0, this.bridgeEvents.length - 200);
+    }
     const u = ev.user, P = this.config.points, T = this.config.timer, S = this.stats;
     this.lastActivity = Date.now();
 
@@ -803,6 +835,7 @@ class Channel {
 
     this.emit('stats', this.publicStats()); // antes das regras, para o alerta já saber quem é o top 1
     this.runRules(ev);
+    this.kakashiReact(ev);
   }
 
   chatCommands(ev) {
@@ -942,7 +975,63 @@ class Channel {
     if (a === 'add') this.timerAdd(seconds, 'manual');
     this.timerEmit();
   }
+  // Kakashi sensei: reage aos eventos e puxa conversa com o chat parado
+  kakashiReact(ev) {
+    if (['chat', 'gift', 'follow', 'join'].includes(ev.type)) this.kakashiEventAt = Date.now();
+    const r = kakashiReaction(this.config.kakashi, ev, this.kakashiState);
+    if (!r) return;
+    this.kakashiLastAt = Date.now();
+    // Com a Muzi conectada, a fala fixa espera um pouco pela fala dela (voz
+    // neural falando o nome). Se ela mandar, a fixa é suprimida; se não
+    // mandar a tempo, a fixa toca como sempre.
+    if (BRIDGE_HOLD_MS > 0 && bridgeOnline(this.id) && ['join', 'follow', 'gift', 'chat'].includes(r.kind)) {
+      if (this.bridgePending.length >= 20) { const old = this.bridgePending.shift(); clearTimeout(old.timer); this.emit('kakashi', old.reaction); }
+      const item = { kind: r.kind, nome: (r.user?.nickname || '').toLowerCase(), seq: ev.bridgeSeq || 0, reaction: r, timer: null };
+      item.timer = setTimeout(() => {
+        this.bridgePending = this.bridgePending.filter(x => x !== item);
+        this.emit('kakashi', r);
+      }, BRIDGE_HOLD_MS);
+      item.timer.unref?.();
+      this.bridgePending.push(item);
+      return;
+    }
+    this.emit('kakashi', r);
+  }
+  // Fala vinda da Muzi: prioridade na fila e suprime a fixa correspondente
+  // se ela ainda estiver esperando/na fila.
+  kakashiPonte(reaction, eventoId = 0) {
+    let suprimiu = false;
+    const nome = (reaction.user?.nickname || '').toLowerCase();
+    this.bridgePending = this.bridgePending.filter(item => {
+      const match = (eventoId && item.seq === eventoId) ||
+        (item.kind === reaction.kind && (!nome || !item.nome || item.nome === nome));
+      if (match) { clearTimeout(item.timer); suprimiu = true; return false; }
+      return true;
+    });
+    this.kakashiLastAt = Date.now();
+    this.kakashiEventAt = Date.now();
+    this.emit('kakashi', reaction);
+    return suprimiu;
+  }
+  kakashiTest(kind) {
+    const user = fakeUser('Shinobi Teste');
+    const ev = { join: { type: 'join', user }, follow: { type: 'follow', user },
+      gift: { type: 'gift', user, gift: { name: 'Rosa', count: 1, total: 1 } },
+      chat: { type: 'chat', user, comment: 'Kakashi sensei, conta uma piada?' } }[kind];
+    const r = kind === 'idle' ? kakashiIdle(this.kakashiIdleIdx++)
+      : ev && kakashiReaction({ ...this.config.kakashi, enabled: true }, ev, { last: {}, chatByUser: new Map() });
+    if (r) { this.kakashiLastAt = Date.now(); this.emit('kakashi', r); }
+    return !!r;
+  }
   tick() {
+    const K = normalizeKakashi(this.config.kakashi);
+    if (K.enabled && K.idleEnabled && this.conn.status === 'conectado') {
+      const quiet = Date.now() - Math.max(this.kakashiEventAt, this.kakashiLastAt);
+      if (quiet > K.idleSeconds * 1000) {
+        this.kakashiLastAt = Date.now();
+        this.emit('kakashi', kakashiIdle(this.kakashiIdleIdx++));
+      }
+    }
     if (this.timer.running && Date.now() >= this.timer.endsAt) {
       this.timer.running = false; this.timer.remaining = 0; this.timerEmit();
       this.addLog('timer', 'O timer chegou a zero!');
@@ -1253,6 +1342,119 @@ app.post('/api/google/unlink', auth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------------------------------------------------------------------------
+// Ponte Muzi ("Conectar a Muzi")
+// A Muzi acompanha a live de fora: lê os eventos recentes, gera a voz neural
+// falando o nome da pessoa e manda a fala pronta pro Kakashi tocar.
+// Autenticação: código de conexão gerado no painel (guardado só como hash
+// SHA-256 na conta) ou, como alternativa, KAKASHI_BRIDGE_TOKEN do ambiente
+// vinculado à conta de KAKASHI_BRIDGE_USER. Sem nenhum dos dois, os
+// endpoints da ponte respondem 404 (ponte desligada, nada vaza).
+// ---------------------------------------------------------------------------
+const bridgeRate = new Map(); // chave -> timestamps (janela de 1 min)
+function bridgeLimited(key, max) {
+  const now = Date.now();
+  const hits = (bridgeRate.get(key) || []).filter(t => now - t < 60000);
+  hits.push(now); bridgeRate.set(key, hits);
+  if (bridgeRate.size > 5000) bridgeRate.clear();
+  return hits.length > max;
+}
+function bridgeOnline(id) {
+  const st = bridgeState.get(id);
+  return !!st && Date.now() - st.lastSeenAt < BRIDGE_ONLINE_MS;
+}
+function bridgeTouch(ch) {
+  const was = bridgeOnline(ch.id);
+  const st = bridgeState.get(ch.id) || {};
+  st.lastSeenAt = Date.now();
+  bridgeState.set(ch.id, st);
+  if (!was) ch.emitAdmin('kakashiBridge', bridgeStatus(ch)); // virou "Conectada"
+  return st;
+}
+function bridgeStatus(ch) {
+  const st = bridgeState.get(ch.id) || {};
+  const viaPainel = !!ch.acc.kakashiBridge?.hash;
+  const viaEnv = !!BRIDGE_ENV_TOKEN && BRIDGE_ENV_USER === String(ch.acc.login).toLowerCase();
+  return {
+    configurada: viaPainel || viaEnv,
+    origem: viaPainel ? 'painel' : viaEnv ? 'ambiente' : null,
+    conectada: bridgeOnline(ch.id),
+    codigoGeradoEm: ch.acc.kakashiBridge?.createdAt || null,
+    ultimaVez: st.lastSeenAt || null,
+    ultimaFala: st.lastFala || ch.acc.kakashiBridge?.lastFala || null
+  };
+}
+function bridgeAuth(req, res, next) {
+  if (!BRIDGE_ENV_TOKEN && !index.byBridge.size) return res.status(404).json({ error: 'Ponte desligada.' });
+  const falhas = (bridgeRate.get('falha:' + req.ip) || []).filter(t => Date.now() - t < 600000);
+  if (falhas.length >= 30) return res.status(429).json({ error: 'Muitas tentativas. Espere alguns minutos.' });
+  const header = req.get('x-ponte-token') || (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const token = String(header || '').trim();
+  let ch = null;
+  if (token) {
+    const id = index.byBridge.get(bridgeHash(token));
+    if (id) ch = getChannel(id);
+    else if (BRIDGE_ENV_TOKEN && BRIDGE_ENV_USER) {
+      const a = Buffer.from(bridgeHash(token), 'hex'), b = Buffer.from(bridgeHash(BRIDGE_ENV_TOKEN), 'hex');
+      if (crypto.timingSafeEqual(a, b)) {
+        const envId = index.byLogin.get(BRIDGE_ENV_USER);
+        if (envId) ch = getChannel(envId);
+      }
+    }
+  }
+  if (!ch) {
+    bridgeRate.set('falha:' + req.ip, [...falhas, Date.now()]);
+    return res.status(401).json({ error: 'Código de conexão inválido.' });
+  }
+  req.ch = ch;
+  next();
+}
+function pontePing(ch) {
+  bridgeTouch(ch);
+  return { ok: true, usuario: ch.acc.login, kakashiLigado: normalizeKakashi(ch.config.kakashi).enabled, live: ch.conn.status };
+}
+function ponteEventos(req, res) {
+  const ch = req.ch;
+  if (bridgeLimited('eventos:' + ch.id, 240)) return res.status(429).json({ error: 'Polling rápido demais.' });
+  bridgeTouch(ch);
+  const desde = Math.max(0, Math.floor(Number(req.query.desde) || 0));
+  const eventos = ch.bridgeEvents.filter(e => e.id > desde);
+  res.json({ eventos, cursor: ch.bridgeSeq, agora: Date.now(), live: ch.conn.status, kakashiLigado: normalizeKakashi(ch.config.kakashi).enabled });
+}
+function ponteFala(req, res) {
+  const ch = req.ch, b = req.body || {};
+  if (bridgeLimited('fala:' + ch.id, 40)) return res.status(429).json({ error: 'Muitas falas em pouco tempo.' });
+  const texto = String(b.texto || '').trim().slice(0, 300);
+  if (!texto) return res.status(400).json({ error: 'Falta o texto da fala.' });
+  const nome = String(b.nome || '').trim().slice(0, 60);
+  const pergunta = String(b.pergunta || '').trim().slice(0, 200);
+  const avatar = /^https:\/\//i.test(String(b.avatar || '')) ? String(b.avatar).slice(0, 500) : '';
+  const r = ponteReacao(b.reacao || 'generico');
+  if (!r) return res.status(400).json({ error: 'Reação inválida (entrou, seguiu, presente, pergunta, espera ou generico).' });
+  let audioData = null;
+  if (b.audioBase64) {
+    const b64 = String(b.audioBase64).replace(/^data:audio\/[a-z0-9.+-]+;base64,/i, '');
+    if (b64.length > 2_900_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64))
+      return res.status(400).json({ error: 'Áudio inválido ou grande demais (máx. 2 MB).' });
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length > 2 * 1024 * 1024) return res.status(413).json({ error: 'Áudio grande demais (máx. 2 MB).' });
+    if (!validMp3(buf)) return res.status(400).json({ error: 'O áudio precisa ser MP3.' });
+    audioData = 'data:audio/mpeg;base64,' + buf.toString('base64');
+  }
+  const reaction = {
+    kind: r.kind, effect: r.effect, audio: null, audioData,
+    caption: texto, ponte: true,
+    user: nome ? { nickname: nome, uniqueId: '', avatar } : null,
+    bubble: pergunta ? { nickname: nome || 'shinobi', text: pergunta } : null
+  };
+  const suprimiuFixa = ch.kakashiPonte(reaction, Math.floor(Number(b.eventoId) || 0));
+  const st = bridgeTouch(ch);
+  st.lastFala = { texto, nome, reacao: String(b.reacao || 'generico'), em: Date.now() };
+  if (ch.acc.kakashiBridge) { ch.acc.kakashiBridge.lastFala = st.lastFala; ch.save(); }
+  ch.emitAdmin('kakashiBridge', bridgeStatus(ch));
+  res.json({ ok: true, suprimiuFixa });
+}
+
 // Autenticação das rotas do painel (o painel de administração fica mais abaixo)
 function auth(req, res, next) {
   const token = req.get('x-token') || '';
@@ -1311,7 +1513,7 @@ app.get('/api/presentes', (req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
+  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), kakashiBridge: bridgeStatus(ch), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/screens', auth, (req,res)=>{
   const ch=req.ch, names=ch.config.alertScreens;
@@ -1368,6 +1570,30 @@ app.post('/api/config', auth, (req, res) => {
 app.post('/api/connect', auth, (req, res) => { req.ch.connectLive(); res.json({ ok: true }); });
 app.post('/api/disconnect', auth, async (req, res) => { await req.ch.disconnectLive(); res.json({ ok: true }); });
 app.post('/api/simulate', auth, (req, res) => { req.ch.simulate(req.body); res.json({ ok: true }); });
+app.post('/api/kakashi/test', auth, (req, res) => res.json({ ok: req.ch.kakashiTest(String(req.body?.kind || '')) }));
+// "Conectar a Muzi": gera o código de conexão (mostrado uma única vez; no
+// servidor fica só o hash), mostra o status e desconecta (revoga o código).
+app.get('/api/kakashi/ponte/status', auth, (req, res) => res.json(bridgeStatus(req.ch)));
+app.post('/api/kakashi/ponte/conectar', auth, (req, res) => {
+  const ch = req.ch;
+  if (ch.acc.kakashiBridge?.hash) index.byBridge.delete(ch.acc.kakashiBridge.hash);
+  const codigo = 'muzi_' + crypto.randomBytes(32).toString('base64url');
+  ch.acc.kakashiBridge = { hash: bridgeHash(codigo), createdAt: Date.now() };
+  index.byBridge.set(ch.acc.kakashiBridge.hash, ch.id);
+  bridgeState.delete(ch.id);
+  ch.save();
+  ch.emitAdmin('kakashiBridge', bridgeStatus(ch));
+  res.json({ codigo, status: bridgeStatus(ch) });
+});
+app.post('/api/kakashi/ponte/desconectar', auth, (req, res) => {
+  const ch = req.ch;
+  if (ch.acc.kakashiBridge?.hash) index.byBridge.delete(ch.acc.kakashiBridge.hash);
+  delete ch.acc.kakashiBridge;
+  bridgeState.delete(ch.id);
+  ch.save();
+  ch.emitAdmin('kakashiBridge', bridgeStatus(ch));
+  res.json({ ok: true, status: bridgeStatus(ch) });
+});
 app.post('/api/rule/test', auth, (req, res) => {
   const testId = typeof req.body?.testId === 'string' && /^[a-f0-9]{32}$/.test(req.body.testId) ? req.body.testId : null;
   res.json({ ok: req.ch.testRule(req.body?.id, testId) });

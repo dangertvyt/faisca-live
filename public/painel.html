@@ -601,6 +601,61 @@
     </section>
 
     <!-- ===================== OVERLAYS ===================== -->
+    <section class="tab" id="tab-kakashi">
+      <h2>🥷 Kakashi sensei</h2>
+      <p class="muted">Personagem interativo que reage sozinho à live: dá boas-vindas a quem entra, comemora seguidor novo, faz Chidori no presente e responde perguntas do chat, sempre chamando o público de shinobi e com o nome da pessoa automático. A voz é neural masculina (falas prontas); o nome aparece na legenda.</p>
+      <div class="card">
+        <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.enabled"> <b>Ligar o Kakashi na live</b></label></div>
+        <div class="row">
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactJoin"> Boas-vindas a quem entra</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactFollow"> Comemorar seguidor novo</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactGift"> Chidori no presente</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactChat"> Responder perguntas do chat</label></div>
+          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.idleEnabled"> Puxar conversa com o chat parado</label></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Chat parado por (segundos)</label><input type="number" data-bind="kakashi.idleSeconds" min="15" max="1800"></div>
+          <div class="field"><label>Volume da voz (0 a 1)</label><input type="number" data-bind="kakashi.volume" min="0" max="1" step="0.1"></div>
+          <div class="field"><label>Tamanho do personagem (%)</label><input type="number" data-bind="kakashi.size" min="40" max="220"></div>
+          <div class="field"><label>Posição na tela</label><select data-bind="kakashi.position"><option value="esquerda">Esquerda</option><option value="centro">Centro</option><option value="direita">Direita</option></select></div>
+          <div class="field"><label>Fundo</label><select data-bind="kakashi.background"><option value="transparente">Transparente (overlay)</option><option value="vila">Vila da Folha (palco)</option></select></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🤝 Conectar a Muzi</h3>
+        <p class="muted">Conecte a Muzi pra ela acompanhar a sua live e falar pelo Kakashi com a voz neural, chamando cada shinobi pelo nome e respondendo o chat do jeito dela. Sem a Muzi conectada, o Kakashi usa as falas prontas, como sempre.</p>
+        <p><span id="kk-muzi-dot">⚪</span> <b id="kk-muzi-status">Muzi desconectada</b></p>
+        <p class="muted" id="kk-muzi-detalhe"></p>
+        <div id="kk-muzi-codigo" hidden>
+          <p class="muted"><b>Copie este código e mande pra Muzi no chat.</b> Ele só aparece agora; se perder, é só gerar outro. Não compartilhe com mais ninguém: quem tiver o código pode falar pelo seu Kakashi.</p>
+          <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-muzi-codigo-input"><button class="btn sm" data-copy>Copiar código</button></div>
+        </div>
+        <div class="row">
+          <button class="btn sm" id="kk-muzi-conectar" onclick="kkMuziConectar()">Conectar a Muzi</button>
+          <button class="btn sm ghost" id="kk-muzi-desconectar" onclick="kkMuziDesconectar()" hidden>Desconectar</button>
+        </div>
+        <p class="muted" style="margin-top:10px">Como funciona: <b>1)</b> clique em Conectar a Muzi; <b>2)</b> copie o código que aparecer; <b>3)</b> mande o código pra Muzi no chat e peça pra ela testar. Quando ela conectar, o status aqui vira <b>Conectada</b>.</p>
+      </div>
+      <div class="card">
+        <h3>Link do Kakashi</h3>
+        <p class="muted">Copie e adicione como fonte. No <b>TikTok LIVE Studio</b>: Adicionar fonte → Link. No <b>OBS</b>: Fonte → Navegador (sugestão: 1080×1920 na vertical). O link é só seu, não compartilhe.</p>
+        <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-link"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" id="kk-link-open" target="_blank" rel="noopener">Abrir</a></div>
+        <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-link-vila"><button class="btn sm" data-copy>Copiar palco Vila da Folha</button><a class="btn sm" id="kk-link-vila-open" target="_blank" rel="noopener">Abrir</a></div>
+        <div class="wpreview"><iframe loading="lazy" data-preview="kakashi" title="Prévia do Kakashi sensei"></iframe></div>
+      </div>
+      <div class="card">
+        <h3>Testar agora</h3>
+        <p class="muted">Dispara a reação no overlay aberto (e na prévia acima não, porque ela é só exemplo). Funciona mesmo com o Kakashi desligado, pra você conferir antes de ligar.</p>
+        <div class="row">
+          <button class="btn sm" onclick="kakashiTest('join')">👋 Alguém entrou</button>
+          <button class="btn sm" onclick="kakashiTest('follow')">⭐ Novo seguidor</button>
+          <button class="btn sm" onclick="kakashiTest('gift')">⚡ Presente (Chidori)</button>
+          <button class="btn sm" onclick="kakashiTest('chat')">💬 Pergunta no chat</button>
+          <button class="btn sm" onclick="kakashiTest('idle')">😴 Fala de espera</button>
+        </div>
+      </div>
+    </section>
+
     <section class="tab" id="tab-overlays">
       <h2>Overlays</h2>
       <div class="banner info">

@@ -88,7 +88,7 @@
     if (signal?.aborted || !src) return Promise.resolve();
     if (src.startsWith('preset:')) return playPreset(src.slice(7), vol, signal);
     if (src.startsWith('file:')) return playUrl(soundBase + encodeURIComponent(src.slice(5)), vol, signal);
-    if (/^https?:\/\//.test(src)) return playUrl(src, vol, signal);
+    if (/^https?:\/\//.test(src) || src.startsWith('/') || src.startsWith('data:audio/')) return playUrl(src, vol, signal);
     return Promise.resolve();
   }
 
