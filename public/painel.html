@@ -603,9 +603,35 @@
     <!-- ===================== OVERLAYS ===================== -->
     <section class="tab" id="tab-kakashi">
       <h2>🥷 Kakashi sensei</h2>
-      <p class="muted">Personagem interativo que reage sozinho à live: dá boas-vindas a quem entra, comemora seguidor novo, faz Chidori no presente e responde perguntas do chat, sempre chamando o público de shinobi e com o nome da pessoa automático. A voz é neural masculina (falas prontas); o nome aparece na legenda.</p>
       <div class="card">
-        <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.enabled"> <b>Ligar o Kakashi na live</b></label></div>
+        <h3>⭐ Kakashi Interativo (painel da Muzi)</h3>
+        <p class="muted">Este é o painel que já existe no Muse, do jeitinho que ele é, só que junto aqui no Faísca. Cole o <b>link público do painel</b> (o link de compartilhar do Espaço "Kakashi Interativo da Live") e copie o link daqui pro <b>TikTok LIVE Studio</b> ou <b>OBS</b>. Se você mudou o painel, sincronize pelo compartilhar no Muse e cole o link atual. Não espalhe esse link: quem tiver ele pode mexer no palco.</p>
+        <div class="field"><label>Link público do painel Kakashi Interativo</label>
+          <input type="url" id="kk-painel-url" placeholder="https://muse.ai/s/..." autocomplete="off" spellcheck="false">
+        </div>
+        <p class="muted" id="kk-painel-status"></p>
+        <div class="row">
+          <button class="btn sm" onclick="kkPainelSalvar()">Salvar link do painel</button>
+          <button class="btn sm ghost" onclick="kkPainelExemplo()">Preencher com o link conhecido</button>
+        </div>
+        <h4 style="margin:16px 0 6px">Link pra colocar na live (pelo Faísca)</h4>
+        <p class="muted">No <b>TikTok LIVE Studio</b>: Adicionar fonte → Link. No <b>OBS</b>: Fonte → Navegador, 1080×1920 na vertical. O <b>overlay</b> é transparente, pra ficar por cima da sua tela; o <b>palco</b> é tela cheia com a Vila da Folha.</p>
+        <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-painel-link-overlay"><button class="btn sm" data-copy>Copiar overlay</button><a class="btn sm" id="kk-painel-link-overlay-open" target="_blank" rel="noopener">Abrir</a></div>
+        <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-painel-link-palco"><button class="btn sm" data-copy>Copiar palco</button><a class="btn sm" id="kk-painel-link-palco-open" target="_blank" rel="noopener">Abrir</a></div>
+        <h4 style="margin:16px 0 6px">Prévia do painel</h4>
+        <p class="muted" id="kk-painel-previa-aviso">Salve o link pra ver o painel aqui dentro.</p>
+        <div style="display:flex;justify-content:center"><iframe id="kk-painel-previa" title="Prévia do Kakashi Interativo" allow="autoplay" referrerpolicy="no-referrer" style="width:min(300px,86vw);aspect-ratio:9/16;border:2px solid rgba(255,255,255,.18);border-radius:16px;background:transparent" hidden></iframe></div>
+        <details style="margin-top:14px">
+          <summary style="cursor:pointer"><b>Se a prévia ficar em branco: link direto do painel</b></summary>
+          <p class="muted" style="margin-top:8px">Algumas páginas não deixam ser mostradas dentro de outra. Se acontecer, copie o link direto abaixo e coloque ele mesmo como fonte no OBS/LIVE Studio — é o mesmo painel, só sem passar pelo Faísca.</p>
+          <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-painel-direto-overlay"><button class="btn sm" data-copy>Copiar direto overlay</button></div>
+          <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-painel-direto-palco"><button class="btn sm" data-copy>Copiar direto palco</button></div>
+        </details>
+      </div>
+      <h3 style="margin-top:22px">Alternativa: Kakashi do Faísca (sem o painel da Muzi)</h3>
+      <p class="muted">Se um dia você não quiser usar o painel, o Faísca tem um Kakashi próprio, mais simples: reage sozinho à live, dá boas-vindas a quem entra, comemora seguidor novo, faz Chidori no presente e responde perguntas do chat, chamando o público de shinobi e com o nome da pessoa automático na legenda. A voz é neural masculina, com falas prontas.</p>
+      <div class="card">
+        <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.enabled"> <b>Ligar o Kakashi do Faísca na live</b></label></div>
         <div class="row">
           <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactJoin"> Boas-vindas a quem entra</label></div>
           <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactFollow"> Comemorar seguidor novo</label></div>
@@ -637,7 +663,7 @@
         <p class="muted" style="margin-top:10px">Como funciona: <b>1)</b> clique em Conectar a Muzi; <b>2)</b> copie o código que aparecer; <b>3)</b> mande o código pra Muzi no chat e peça pra ela testar. Quando ela conectar, o status aqui vira <b>Conectada</b>.</p>
       </div>
       <div class="card">
-        <h3>Link do Kakashi</h3>
+        <h3>Link do Kakashi do Faísca (alternativa)</h3>
         <p class="muted">Copie e adicione como fonte. No <b>TikTok LIVE Studio</b>: Adicionar fonte → Link. No <b>OBS</b>: Fonte → Navegador (sugestão: 1080×1920 na vertical). O link é só seu, não compartilhe.</p>
         <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-link"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" id="kk-link-open" target="_blank" rel="noopener">Abrir</a></div>
         <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-link-vila"><button class="btn sm" data-copy>Copiar palco Vila da Folha</button><a class="btn sm" id="kk-link-vila-open" target="_blank" rel="noopener">Abrir</a></div>

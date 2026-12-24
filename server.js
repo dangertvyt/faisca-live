@@ -15,7 +15,7 @@ import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
 import { parseDesktopGoogle, desktopRedirect, DesktopGoogleCodes } from './desktop-google.js';
 import { normalizeKeyAction } from './key-actions.js';
 import { editGifts } from './edits.js';
-import { kakashiDefaults, normalizeKakashi, kakashiReaction, kakashiIdle, ponteReacao, ponteEvento, validMp3 } from './kakashi.js';
+import { kakashiDefaults, normalizeKakashi, kakashiReaction, kakashiIdle, ponteReacao, ponteEvento, validMp3, validPanelUrl, panelEmbedUrl, frameBlockReason } from './kakashi.js';
 import { TTS_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 
@@ -1536,6 +1536,7 @@ app.post('/api/config', auth, (req, res) => {
   next.alertScreens = ch.config.alertScreens;
   next.tts.voice = TTS_VOICE;
   next.tts.pitch = 1;
+  next.kakashi = normalizeKakashi(next.kakashi); // inclui validar o link do painel da Muzi (só https)
   if(!Array.isArray(next.rules)||next.rules.length>100)return res.status(400).json({error:'Use até 100 regras.'});
   if(!ch.isPremium() && next.rules.length>7){
     const old=new Set(ch.config.rules.map(r=>r.id));
@@ -1571,6 +1572,39 @@ app.post('/api/connect', auth, (req, res) => { req.ch.connectLive(); res.json({ 
 app.post('/api/disconnect', auth, async (req, res) => { await req.ch.disconnectLive(); res.json({ ok: true }); });
 app.post('/api/simulate', auth, (req, res) => { req.ch.simulate(req.body); res.json({ ok: true }); });
 app.post('/api/kakashi/test', auth, (req, res) => res.json({ ok: req.ch.kakashiTest(String(req.body?.kind || '')) }));
+// Opção PRINCIPAL do Kakashi: o painel "Kakashi Interativo da Live" que já
+// existe no Muse, incorporado ao Faísca pelo link público (compartilhar).
+// O painel não é refeito aqui; o Faísca só mostra ele dentro do overlay.
+app.post('/api/kakashi/painel', auth, (req, res) => {
+  const ch = req.ch;
+  const bruto = String(req.body?.url || '').trim();
+  const url = bruto ? validPanelUrl(bruto) : '';
+  if (bruto && !url) return res.status(400).json({ error: 'Link inválido. Cole o link público do painel, começando com https://' });
+  ch.config.kakashi = { ...normalizeKakashi(ch.config.kakashi), panelUrl: url };
+  ch.save();
+  ch.emit('config', ch.overlayConfig());
+  ch.emitAdmin('config', ch.config);
+  res.json({ ok: true, panelUrl: url, overlay: panelEmbedUrl(url, 'overlay'), palco: panelEmbedUrl(url, 'palco') });
+});
+// Confere se a página do painel aceita ser incorporada (iframe). Só consulta
+// o domínio do Muse, pra não virar buscador de URL qualquer no servidor.
+app.post('/api/kakashi/painel/verificar', auth, async (req, res) => {
+  const url = validPanelUrl(req.body?.url || req.ch.config.kakashi?.panelUrl || '');
+  if (!url) return res.json({ verificado: false, incorporavel: null, motivo: 'Nenhum link válido pra conferir.' });
+  const host = new URL(url).hostname.toLowerCase();
+  if (host !== 'muse.ai' && !host.endsWith('.muse.ai'))
+    return res.json({ verificado: false, incorporavel: null, motivo: 'Link fora do muse.ai: não deu pra conferir automaticamente. Veja a prévia abaixo.' });
+  try {
+    const r = await fetch(panelEmbedUrl(url, 'palco'), { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'FaiscaLive/6.13 (checagem de incorporacao)' } });
+    const bloqueio = frameBlockReason(r.headers);
+    try { await r.body?.cancel(); } catch {}
+    if (!r.ok) return res.json({ verificado: true, incorporavel: false, motivo: `O link respondeu ${r.status}. Confira se ele é o link atual do compartilhar e se o painel foi sincronizado.` });
+    if (bloqueio) return res.json({ verificado: true, incorporavel: false, motivo: `A página bloqueia incorporação (${bloqueio}). Use o link direto do palco como fonte de navegador no OBS/LIVE Studio.` });
+    res.json({ verificado: true, incorporavel: true, motivo: 'A página aceita incorporação. Se a prévia ficar em branco, use o link direto do palco.' });
+  } catch {
+    res.json({ verificado: false, incorporavel: null, motivo: 'Não deu pra conferir o link agora. Veja a prévia abaixo; se ficar em branco, use o link direto do palco.' });
+  }
+});
 // "Conectar a Muzi": gera o código de conexão (mostrado uma única vez; no
 // servidor fica só o hash), mostra o status e desconecta (revoga o código).
 app.get('/api/kakashi/ponte/status', auth, (req, res) => res.json(bridgeStatus(req.ch)));

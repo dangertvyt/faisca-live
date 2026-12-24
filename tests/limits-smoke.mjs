@@ -5,7 +5,7 @@ const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const server=read('server.js');
 const routes={};
 vm.runInNewContext(server.slice(server.indexOf("app.post('/api/screens'"),server.indexOf("app.post('/api/connect'")),{
- app:{post:(url,auth,fn)=>routes[url]=fn},auth(){},defaultConfig:()=>({}),deepMerge:(_,body)=>body,TTS_VOICE:'',normalizeKeyAction:()=>null,ruleSpeechEnabled:()=>false,normalizeVideoAction:()=>null
+ app:{post:(url,auth,fn)=>routes[url]=fn},auth(){},defaultConfig:()=>({}),deepMerge:(_,body)=>body,TTS_VOICE:'',normalizeKeyAction:()=>null,ruleSpeechEnabled:()=>false,normalizeVideoAction:()=>null,normalizeKakashi:x=>x||{},validPanelUrl:()=>'',panelEmbedUrl:()=>'',frameBlockReason:()=>''
 });
 const rules=n=>Array.from({length:n},(_,id)=>({id:'r'+id,overlay:{screen:1}}));
 let premium=false;

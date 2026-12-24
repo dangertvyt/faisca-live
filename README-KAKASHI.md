@@ -1,8 +1,46 @@
 # Kakashi sensei no Faísca Live
 
-Personagem interativo que reage sozinho aos eventos que o Faísca já lê da
-live do TikTok, chamando o público de shinobi, com o nome da pessoa
-automático (nada de digitar na mão).
+## Opção principal: Kakashi Interativo (painel da Muzi)
+
+O painel **"Kakashi Interativo da Live"** que já existe no Muse (Espaço
+`naruto-interativo-da-live`) **não é refeito aqui**: ele é incorporado ao
+Faísca pelo link público, do jeitinho que ele é, junto ao site.
+
+Na aba **Kakashi sensei** do painel, a primeira seção é
+**"⭐ Kakashi Interativo (painel da Muzi)"**: cole o link público do painel
+(link de compartilhar do Espaço; se o painel mudou, sincronize pelo
+compartilhar no Muse e cole o link atual) e clique em **Salvar link do
+painel**. Há um botão pra preencher com o link conhecido, como sugestão
+editável. O link fica salvo na configuração da conta (`kakashi.panelUrl`,
+só `https` é aceito).
+
+Links gerados a partir dele, pra fonte no TikTok LIVE Studio / OBS:
+
+- **Overlay transparente**: `/overlay?k=<chave>&w=kakashi-painel` — incorpora
+  o painel repassando `?overlay=1`.
+- **Palco tela cheia**: `/overlay?k=<chave>&w=kakashi-painel&modo=palco` —
+  repassa `?palco=1` (Vila da Folha).
+
+A aba mostra uma **prévia incorporada** do palco pra conferir funcionando.
+Ao salvar, o servidor confere (só no domínio `muse.ai`) se a página aceita
+incorporação (`X-Frame-Options` / CSP `frame-ancestors`) e avisa no painel.
+Se a página bloquear incorporação, a alternativa é usar o **link direto do
+painel** (`<link>?overlay=1` ou `<link>?palco=1`, botões na mesma seção)
+como fonte de navegador — é o mesmo painel, só sem passar pelo Faísca.
+Sem link salvo, o overlay fica vazio/transparente (não quebra a live) e o
+aviso aparece só na prévia do painel.
+
+Endpoints: `POST /api/kakashi/painel` `{ url }` (autenticado; 400 se o link
+não for https válido; vazio remove) e `POST /api/kakashi/painel/verificar`
+checagem de incorporação. Não espalhe o link do painel: quem tiver ele pode
+mexer no palco.
+
+## Alternativa: Kakashi do Faísca (sem o painel)
+
+Personagem interativo próprio do Faísca, que reage sozinho aos eventos que
+o Faísca já lê da live do TikTok, chamando o público de shinobi, com o nome
+da pessoa automático (nada de digitar na mão). Fica como alternativa
+secundária, abaixo da opção do painel na mesma aba.
 
 ## O que ele faz
 
@@ -103,6 +141,8 @@ estão documentadas no `.env.example`.
   `node tests/kakashi-smoke.mjs`).
 - `tests/ponte-smoke.mjs` — teste da ponte Muzi (reações, eventos, MP3 e
   integração no servidor/painel/overlay).
+- `tests/kakashi-painel-smoke.mjs` — teste do painel incorporado (validação
+  do link, overlay/palco, bloqueio de iframe e ordem das opções na aba).
 
 ## Limitações honestas
 

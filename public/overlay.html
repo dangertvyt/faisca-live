@@ -239,7 +239,13 @@
   .pm-lock b { display: block; font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; color: #FFD23F; margin-bottom: 4px; }
   .offline { position: absolute; left: 10px; top: 10px; font-size: 13px; background: rgba(255, 77, 109, .85); padding: 4px 10px; border-radius: 8px; display: none; z-index: 99; }
 
-  /* ---------- Kakashi sensei ---------- */
+  /* ---------- Kakashi Interativo (painel da Muzi incorporado) ---------- */
+  #kakashi-painel { overflow: hidden; background: transparent; }
+  #kakashi-painel iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; display: block; }
+  #kk-painel-aviso { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(15,12,21,.9); border: 2px solid #5b7d50; border-radius: 18px; padding: 18px 24px; text-align: center; font-size: 20px; font-weight: 700; max-width: 84vw; }
+  #kk-painel-aviso[hidden] { display: none; }
+
+  /* ---------- Kakashi sensei (alternativa do Faísca) ---------- */
   #kakashi { overflow: hidden; }
   .kk-vila { position: absolute; inset: 0; display: none; }
   .kk-vila svg { width: 100%; height: 100%; display: block; }
@@ -315,6 +321,10 @@
 <div class="w" id="contador"><div class="counters" id="counters"></div></div>
 <div class="w" id="ultimoapoio"><div id="support-content"></div></div>
 <div class="w" id="audio"></div>
+<div class="w" id="kakashi-painel">
+  <iframe id="kk-painel-frame" title="Kakashi Interativo da Live" allow="autoplay" referrerpolicy="no-referrer"></iframe>
+  <div id="kk-painel-aviso" hidden>🥷 Cole o link do painel Kakashi Interativo na aba Kakashi sensei do Faísca Live pra ele aparecer aqui.</div>
+</div>
 <div class="w" id="kakashi">
   <div class="kk-vila" aria-hidden="true">
     <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMax slice">
@@ -851,7 +861,7 @@ if (W === 'edits') setupEditBoard(socket, $('edits'), PREVIEW);
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
-socket.on('config', c => { cfg = c; applyVisual(); applyKakashi(); FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
+socket.on('config', c => { cfg = c; applyVisual(); applyKakashi(); applyKakashiPainel(); FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
 socket.on('stats', s => { if (PREVIEW && W === 'ultimoapoio' && !s.ranks?.coins?.last) return; if (PREVIEW && demoStats) { const B = BOARDS[W]; if ((B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) || (W === 'ultimoapoio' && s.ranks?.coins?.last)) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); renderSupport(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: PREVIEW && !t.remaining ? 4530000 : t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);
@@ -870,7 +880,30 @@ socket.on('levelup', levelUp);
 socket.on('battle', b => { if (PREVIEW && !(b.a || b.b) && !b.winner) b = { ...b, a: 210, b: 135, winsA: 2, winsB: 1 }; battle = b; renderBattle(); });
 socket.on('battleHit', battleHit);
 
-// ---------- Kakashi sensei ----------
+// ---------- Kakashi Interativo (painel da Muzi incorporado) ----------
+// O painel é o que já existe no Muse; aqui ele só é mostrado em tela cheia.
+// modo=palco repassa ?palco=1 (Vila da Folha); sem modo, ?overlay=1 (transparente).
+let kkPainelSrc = '';
+function applyKakashiPainel() {
+  if (W !== 'kakashi-painel') return;
+  const frame = $('kk-painel-frame'), aviso = $('kk-painel-aviso');
+  let src = '';
+  try {
+    const u = new URL(String(cfg?.kakashi?.panelUrl || ''));
+    if (u.protocol === 'https:') {
+      u.searchParams.delete('overlay'); u.searchParams.delete('palco');
+      u.searchParams.set(q.get('modo') === 'palco' ? 'palco' : 'overlay', '1');
+      src = u.toString();
+    }
+  } catch {}
+  if (src !== kkPainelSrc) { kkPainelSrc = src; if (src) frame.src = src; else frame.removeAttribute('src'); }
+  frame.style.display = src ? 'block' : 'none';
+  // Sem link: na live fica vazio/transparente (não quebra nada);
+  // o aviso só aparece na prévia do painel do Faísca.
+  aviso.hidden = !!src || !PREVIEW;
+}
+
+// ---------- Kakashi sensei (alternativa do Faísca) ----------
 const kkQueue = []; let kkBusy = false;
 function applyKakashi() {
   if (W !== 'kakashi') return;

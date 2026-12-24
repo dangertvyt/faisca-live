@@ -17,8 +17,55 @@ export function kakashiDefaults() {
     volume: 1,
     size: 100,            // tamanho do personagem (%)
     position: 'direita',  // esquerda | centro | direita
-    background: 'transparente' // transparente (overlay) | vila (palco)
+    background: 'transparente', // transparente (overlay) | vila (palco)
+    // Opção PRINCIPAL: link público do painel "Kakashi Interativo da Live"
+    // (Espaço do Muse), incorporado no Faísca via iframe — o painel não é
+    // refeito aqui, é o mesmo painel, junto ao site.
+    panelUrl: ''
   };
+}
+
+// Link do painel da Muzi: só https, sem usuário/senha embutidos.
+export function validPanelUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.length > 500) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:' || u.username || u.password || !u.hostname.includes('.')) return '';
+    return u.toString();
+  } catch { return ''; }
+}
+
+// Link do painel no modo pedido: 'overlay' (transparente, ?overlay=1) ou
+// 'palco' (tela cheia com a Vila da Folha, ?palco=1). '' se não há link válido.
+export function panelEmbedUrl(raw, modo) {
+  const valid = validPanelUrl(raw);
+  if (!valid) return '';
+  const u = new URL(valid);
+  u.searchParams.delete('overlay');
+  u.searchParams.delete('palco');
+  u.searchParams.set(modo === 'palco' ? 'palco' : 'overlay', '1');
+  return u.toString();
+}
+
+// Os cabeçalhos da página do painel permitem incorporação em iframe?
+// Retorna '' se libera, ou o motivo do bloqueio (X-Frame-Options / CSP).
+export function frameBlockReason(headers) {
+  const get = name => {
+    if (!headers) return '';
+    if (typeof headers.get === 'function') return headers.get(name) || '';
+    return headers[name] || headers[name.toLowerCase()] || '';
+  };
+  const xfo = String(get('x-frame-options')).trim().toLowerCase();
+  if (xfo === 'deny' || xfo === 'sameorigin') return `X-Frame-Options: ${xfo}`;
+  const csp = String(get('content-security-policy')).toLowerCase();
+  const m = csp.match(/frame-ancestors\s+([^;]+)/);
+  if (m) {
+    const fontes = m[1].trim().split(/\s+/);
+    if (fontes.includes("'none'") || (fontes.length === 1 && fontes[0] === "'self'"))
+      return `Content-Security-Policy: frame-ancestors ${m[1].trim()}`;
+  }
+  return '';
 }
 
 const num = (v, min, max, fb) => {
@@ -39,7 +86,8 @@ export function normalizeKakashi(raw) {
     volume: num(c.volume, 0, 1, d.volume),
     size: num(c.size, 40, 220, d.size),
     position: ['esquerda', 'centro', 'direita'].includes(c.position) ? c.position : d.position,
-    background: c.background === 'vila' ? 'vila' : 'transparente'
+    background: c.background === 'vila' ? 'vila' : 'transparente',
+    panelUrl: validPanelUrl(c.panelUrl)
   };
 }
 
