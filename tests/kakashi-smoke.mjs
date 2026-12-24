@@ -49,9 +49,9 @@ for (const a of ['entrou', 'seguiu', 'presente', 'saiu', 'oi', 'espera1', 'esper
   assert.ok(fs.existsSync(new URL(`../public/audio/kakashi/${a}.mp3`, import.meta.url)), a);
 assert.match(read('server.js'), /kakashiReact\(ev\)/);
 assert.match(read('server.js'), /\/api\/kakashi\/test/);
-assert.match(read('public/overlay.html'), /id="kakashi"/);
-assert.match(read('public/overlay.html'), /socket\.on\('kakashi'/);
-assert.match(read('public/painel.html'), /data-bind="kakashi\.enabled"/);
+// interface é só o painel incorporado; backend/reações continuam existindo
+assert.doesNotMatch(read('public/overlay.html'), /id="kakashi"/);
+assert.doesNotMatch(read('public/painel.html'), /data-bind="kakashi\.enabled"/);
 assert.match(read('public/js/painel.js'), /\['kakashi', 'Kakashi sensei'\]/);
 
 console.log('OK: Kakashi reage a entrou/seguiu/presente/chat/espera, com cooldowns e voz fixa.');

@@ -44,7 +44,6 @@ assert.match(server, /KAKASHI_BRIDGE_TOKEN/);
 assert.match(server, /bridgeHash\(codigo\)/); // só o hash fica guardado
 assert.match(read('public/painel.html'), /Conectar a Muzi/);
 assert.match(read('public/js/painel.js'), /kkMuziConectar/);
-assert.match(read('public/overlay.html'), /r\.ponte/); // prioridade/supressão na fila
 assert.match(read('public/js/audio.js'), /data:audio\//);
 
-console.log('OK: ponte Muzi mapeia reações/eventos, valida MP3 e está ligada no servidor, painel e overlay.');
+console.log('OK: ponte Muzi mapeia reações/eventos, valida MP3 e está ligada no servidor e no painel.');

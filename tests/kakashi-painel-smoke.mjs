@@ -47,21 +47,35 @@ const overlay = read('public/overlay.html');
 assert.match(overlay, /id="kakashi-painel"/);
 assert.match(overlay, /kk-painel-frame/);
 assert.match(overlay, /applyKakashiPainel/);
-assert.match(overlay, /modo'\) === 'palco' \? 'palco' : 'overlay'/);
+assert.match(overlay, /modo'\) === 'palco' \|\| q\.get\('bg'\) === 'vila' \? 'palco' : 'overlay'/);
+// link antigo w=kakashi (com ou sem bg=vila) incorpora o painel, sem boneco
+assert.match(overlay, /W_BRUTO === 'kakashi' \? 'kakashi-painel' : W_BRUTO/);
+assert.doesNotMatch(overlay, /id="kakashi"/);
+assert.doesNotMatch(overlay, /kk-char|kk-caption|kakashiSay/);
 const painel = read('public/painel.html');
 assert.match(painel, /Kakashi Interativo \(painel da Muzi\)/);
 assert.match(painel, /kk-painel-url/);
 assert.match(painel, /kk-painel-previa/);
-assert.match(painel, /Alternativa: Kakashi do Faísca/);
-// a opção do painel vem antes da alternativa
-assert.ok(painel.indexOf('Kakashi Interativo (painel da Muzi)') < painel.indexOf('Alternativa: Kakashi do Faísca'));
+// SÓ o painel: nada da alternativa nativa na interface
+assert.doesNotMatch(painel, /Alternativa/);
+assert.doesNotMatch(painel, /kk-link|data-preview="kakashi"|kakashiTest|Testar agora/);
+assert.doesNotMatch(painel, /data-bind="kakashi\.(enabled|reactJoin|reactFollow|reactGift|reactChat|idleEnabled|volume|size|position|background)"/);
+assert.match(painel, /Conectar a Muzi/);
+assert.match(painel, /É por aqui que a voz da Muzi entra no Faísca/);
+assert.match(painel, /não dá pra ligar direto nas vozes do Muse/);
+// link conhecido pré-preenchido e passos simples no topo
+assert.match(painel, new RegExp('id="kk-painel-url" value="' + LINK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"'));
+assert.match(painel, /Salvar link do painel/);
 const painelJs = read('public/js/painel.js');
 assert.match(painelJs, /kkPainelSalvar/);
 assert.match(painelJs, /kakashi-painel/);
 assert.match(painelJs, /KK_PAINEL_LINK_CONHECIDO/);
+assert.doesNotMatch(painelJs, /overlayUrl\('kakashi'\)|overlayUrl\('kakashi',|kakashiTest|kk-link/);
+assert.doesNotMatch(painelJs, /\['kakashi', '🥷/); // fora da lista da aba Overlays (a aba Kakashi sensei continua)
+assert.match(painelJs, /salvo \|\| KK_PAINEL_LINK_CONHECIDO/); // pré-preenche
 
 // o JS do overlay monta o src do iframe certo em cada modo
-const trecho = overlay.slice(overlay.indexOf('let kkPainelSrc'), overlay.indexOf('// ---------- Kakashi sensei (alternativa'));
+const trecho = overlay.slice(overlay.indexOf('let kkPainelSrc'), overlay.indexOf('// ---------- Recurso Premium'));
 function rodaOverlay(panelUrl, query, preview = false) {
   const frame = { style: {}, removeAttribute() { delete this.src; } };
   const aviso = { hidden: true };
@@ -73,10 +87,11 @@ function rodaOverlay(panelUrl, query, preview = false) {
 }
 assert.equal(rodaOverlay(LINK, '').frame.src, LINK + '?overlay=1');
 assert.equal(rodaOverlay(LINK, 'modo=palco').frame.src, LINK + '?palco=1');
+assert.equal(rodaOverlay(LINK, 'bg=vila').frame.src, LINK + '?palco=1'); // variante antiga
 const semLink = rodaOverlay('', '');
 assert.equal(semLink.frame.src, undefined);
 assert.equal(semLink.frame.style.display, 'none');
 assert.equal(semLink.aviso.hidden, true); // na live fica vazio, sem aviso
 assert.equal(rodaOverlay('', '', true).aviso.hidden, false); // aviso só na prévia
 
-console.log('OK: painel Kakashi Interativo valida link, monta overlay/palco, detecta bloqueio e é a opção principal.');
+console.log('OK: só o painel Kakashi Interativo na interface; link antigo w=kakashi incorpora o painel.');

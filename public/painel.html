@@ -605,9 +605,10 @@
       <h2>🥷 Kakashi sensei</h2>
       <div class="card">
         <h3>⭐ Kakashi Interativo (painel da Muzi)</h3>
-        <p class="muted">Este é o painel que já existe no Muse, do jeitinho que ele é, só que junto aqui no Faísca. Cole o <b>link público do painel</b> (o link de compartilhar do Espaço "Kakashi Interativo da Live") e copie o link daqui pro <b>TikTok LIVE Studio</b> ou <b>OBS</b>. Se você mudou o painel, sincronize pelo compartilhar no Muse e cole o link atual. Não espalhe esse link: quem tiver ele pode mexer no palco.</p>
+        <p class="muted">Este é o painel que já existe no Muse, do jeitinho que ele é, só que junto aqui no Faísca. É <b>só ele</b>: não tem outro Kakashi aqui.</p>
+        <p class="muted"><b>1)</b> Confira o link do painel aqui embaixo (já vem preenchido; se você mudou o painel, sincronize pelo compartilhar no Muse e cole o link atual). <b>2)</b> Clique em <b>Salvar link do painel</b> e confira a prévia. <b>3)</b> Copie o link de <b>overlay</b> ou de <b>palco</b> e cole no <b>TikTok LIVE Studio</b> ou no <b>OBS</b>. Não espalhe o link do painel: quem tiver ele pode mexer no palco.</p>
         <div class="field"><label>Link público do painel Kakashi Interativo</label>
-          <input type="url" id="kk-painel-url" placeholder="https://muse.ai/s/..." autocomplete="off" spellcheck="false">
+          <input type="url" id="kk-painel-url" value="https://muse.ai/s/naruto-interativo-da-live-gp77xsxlxfxdxed4/HSHUvhDEK4A7YdHcEIpLZzayJXgeVJWN6oWFwj87_mA" placeholder="https://muse.ai/s/..." autocomplete="off" spellcheck="false">
         </div>
         <p class="muted" id="kk-painel-status"></p>
         <div class="row">
@@ -628,28 +629,9 @@
           <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-painel-direto-palco"><button class="btn sm" data-copy>Copiar direto palco</button></div>
         </details>
       </div>
-      <h3 style="margin-top:22px">Alternativa: Kakashi do Faísca (sem o painel da Muzi)</h3>
-      <p class="muted">Se um dia você não quiser usar o painel, o Faísca tem um Kakashi próprio, mais simples: reage sozinho à live, dá boas-vindas a quem entra, comemora seguidor novo, faz Chidori no presente e responde perguntas do chat, chamando o público de shinobi e com o nome da pessoa automático na legenda. A voz é neural masculina, com falas prontas.</p>
-      <div class="card">
-        <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.enabled"> <b>Ligar o Kakashi do Faísca na live</b></label></div>
-        <div class="row">
-          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactJoin"> Boas-vindas a quem entra</label></div>
-          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactFollow"> Comemorar seguidor novo</label></div>
-          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactGift"> Chidori no presente</label></div>
-          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.reactChat"> Responder perguntas do chat</label></div>
-          <div class="field"><label class="switch"><input type="checkbox" data-bind="kakashi.idleEnabled"> Puxar conversa com o chat parado</label></div>
-        </div>
-        <div class="row">
-          <div class="field"><label>Chat parado por (segundos)</label><input type="number" data-bind="kakashi.idleSeconds" min="15" max="1800"></div>
-          <div class="field"><label>Volume da voz (0 a 1)</label><input type="number" data-bind="kakashi.volume" min="0" max="1" step="0.1"></div>
-          <div class="field"><label>Tamanho do personagem (%)</label><input type="number" data-bind="kakashi.size" min="40" max="220"></div>
-          <div class="field"><label>Posição na tela</label><select data-bind="kakashi.position"><option value="esquerda">Esquerda</option><option value="centro">Centro</option><option value="direita">Direita</option></select></div>
-          <div class="field"><label>Fundo</label><select data-bind="kakashi.background"><option value="transparente">Transparente (overlay)</option><option value="vila">Vila da Folha (palco)</option></select></div>
-        </div>
-      </div>
       <div class="card">
         <h3>🤝 Conectar a Muzi</h3>
-        <p class="muted">Conecte a Muzi pra ela acompanhar a sua live e falar pelo Kakashi com a voz neural, chamando cada shinobi pelo nome e respondendo o chat do jeito dela. Sem a Muzi conectada, o Kakashi usa as falas prontas, como sempre.</p>
+        <p class="muted"><b>É por aqui que a voz da Muzi entra no Faísca.</b> As vozes de texto-para-fala do Faísca não dá pra ligar direto nas vozes do Muse — o Muse não libera isso pra site de fora. Então funciona assim: com a Muzi conectada aqui, ela acompanha a sua live, <b>gera o áudio lá no Muse com a voz neural</b> (chamando cada shinobi pelo nome e respondendo o chat do jeito dela) e <b>manda a fala pronta</b> pro painel do Kakashi tocar. Nada de voz robotizada do aparelho.</p>
         <p><span id="kk-muzi-dot">⚪</span> <b id="kk-muzi-status">Muzi desconectada</b></p>
         <p class="muted" id="kk-muzi-detalhe"></p>
         <div id="kk-muzi-codigo" hidden>
@@ -661,24 +643,6 @@
           <button class="btn sm ghost" id="kk-muzi-desconectar" onclick="kkMuziDesconectar()" hidden>Desconectar</button>
         </div>
         <p class="muted" style="margin-top:10px">Como funciona: <b>1)</b> clique em Conectar a Muzi; <b>2)</b> copie o código que aparecer; <b>3)</b> mande o código pra Muzi no chat e peça pra ela testar. Quando ela conectar, o status aqui vira <b>Conectada</b>.</p>
-      </div>
-      <div class="card">
-        <h3>Link do Kakashi do Faísca (alternativa)</h3>
-        <p class="muted">Copie e adicione como fonte. No <b>TikTok LIVE Studio</b>: Adicionar fonte → Link. No <b>OBS</b>: Fonte → Navegador (sugestão: 1080×1920 na vertical). O link é só seu, não compartilhe.</p>
-        <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-link"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" id="kk-link-open" target="_blank" rel="noopener">Abrir</a></div>
-        <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly id="kk-link-vila"><button class="btn sm" data-copy>Copiar palco Vila da Folha</button><a class="btn sm" id="kk-link-vila-open" target="_blank" rel="noopener">Abrir</a></div>
-        <div class="wpreview"><iframe loading="lazy" data-preview="kakashi" title="Prévia do Kakashi sensei"></iframe></div>
-      </div>
-      <div class="card">
-        <h3>Testar agora</h3>
-        <p class="muted">Dispara a reação no overlay aberto (e na prévia acima não, porque ela é só exemplo). Funciona mesmo com o Kakashi desligado, pra você conferir antes de ligar.</p>
-        <div class="row">
-          <button class="btn sm" onclick="kakashiTest('join')">👋 Alguém entrou</button>
-          <button class="btn sm" onclick="kakashiTest('follow')">⭐ Novo seguidor</button>
-          <button class="btn sm" onclick="kakashiTest('gift')">⚡ Presente (Chidori)</button>
-          <button class="btn sm" onclick="kakashiTest('chat')">💬 Pergunta no chat</button>
-          <button class="btn sm" onclick="kakashiTest('idle')">😴 Fala de espera</button>
-        </div>
       </div>
     </section>
 

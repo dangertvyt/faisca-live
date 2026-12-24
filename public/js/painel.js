@@ -595,7 +595,6 @@ const WIDGETS = [
   ['ultimoapoio', '🎁 Último apoiador', 'Destaque quem enviou o presente mais recente e seu valor em moedas.'],
   ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
   ['kakashi-painel', '⭐ Kakashi Interativo (painel da Muzi)', 'O painel Kakashi Interativo do Muse, incorporado aqui. Cole o link dele na aba Kakashi sensei.'],
-  ['kakashi', '🥷 Kakashi do Faísca (alternativa)', 'Personagem próprio do Faísca que reage à live e responde o chat. Configure na aba Kakashi sensei.'],
   ['audio', '🔊 Só áudio', 'Alternativa global com fila. Não use junto com telas que já têm áudio.']
 ];
 function screenNumber(v) { return /^(?:[1-9][0-9]?|100)$/.test(String(v)) ? Number(v) : 1; }
@@ -661,15 +660,7 @@ function renderScreenLinks() {
   }).join('');
   updateRuleScreenLink();
 }
-function renderKakashiLinks() {
-  const link = $('#kk-link'); if (!link) return;
-  link.value = overlayUrl('kakashi');
-  $('#kk-link-open').href = link.value;
-  const vila = $('#kk-link-vila');
-  vila.value = overlayUrl('kakashi', { bg: 'vila' });
-  $('#kk-link-vila-open').href = vila.value;
-  renderKakashiPainel();
-}
+function renderKakashiLinks() { renderKakashiPainel(); }
 // ---------- Kakashi Interativo (painel da Muzi incorporado) ----------
 // Link conhecido do painel, só como sugestão editável: ele pode precisar
 // sincronizar pelo compartilhar no Muse e colar o link atual.
@@ -687,7 +678,7 @@ let kkPainelPreviaSrc = '';
 function renderKakashiPainel() {
   const input = $('#kk-painel-url'); if (!input) return;
   const salvo = cfg?.kakashi?.panelUrl || '';
-  if (document.activeElement !== input) input.value = salvo;
+  if (document.activeElement !== input) input.value = salvo || KK_PAINEL_LINK_CONHECIDO;
   const overlay = overlayUrl('kakashi-painel');
   const palco = overlayUrl('kakashi-painel', { modo: 'palco' });
   $('#kk-painel-link-overlay').value = overlay;
@@ -709,7 +700,7 @@ function renderKakashiPainel() {
   const st = $('#kk-painel-status');
   if (st && !st.dataset.tocado) st.textContent = salvo
     ? '✅ Link do painel salvo. O overlay e o palco acima já mostram esse painel.'
-    : 'Ainda sem link salvo. Você pode colar o link atual do compartilhar ou preencher com o link conhecido e conferir.';
+    : 'O link conhecido já está preenchido aqui em cima: é só clicar em Salvar link do painel (ou colar o link atual do compartilhar, se você mudou o painel).';
 }
 function kkPainelExemplo() {
   const input = $('#kk-painel-url'); if (!input) return;
@@ -739,11 +730,6 @@ async function kkPainelSalvar() {
     toast(r.panelUrl ? 'Link do painel salvo ✓' : 'Link do painel removido');
     if (r.panelUrl) kkPainelVerificar(r.panelUrl);
   } catch (e) { toast(e.message); }
-}
-async function kakashiTest(kind) {
-  FaiscaAudio.unlock();
-  try { await api('/api/kakashi/test', { kind }); toast('Reação do Kakashi disparada 🥷'); }
-  catch (e) { toast(e.message); }
 }
 // ---------- Conectar a Muzi ----------
 let kkMuzi = null;
@@ -775,7 +761,7 @@ async function kkMuziConectar() {
   } catch (e) { toast(e.message); }
 }
 async function kkMuziDesconectar() {
-  if (!confirm('Desconectar a Muzi? O código atual para de funcionar na hora e o Kakashi volta pras falas prontas.')) return;
+  if (!confirm('Desconectar a Muzi? O código atual para de funcionar na hora.')) return;
   try {
     const r = await api('/api/kakashi/ponte/desconectar', {});
     $('#kk-muzi-codigo').hidden = true;
