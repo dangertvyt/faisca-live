@@ -49,11 +49,10 @@ const ICONS = {
   batalha: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>',
   moedas: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/>',
   pontos: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/>',
-  kakashi: '<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/>',
   overlays: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['teclas', 'Simular teclas'], ['sons', 'Sons e vídeos'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['afiliados', 'Afiliados'], ['kakashi', 'Kakashi sensei'], ['overlays', 'Overlays'], ['aplicativo', 'Aplicativo Windows'], ['config', 'Configurações']];
+const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['teclas', 'Simular teclas'], ['sons', 'Sons e vídeos'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['afiliados', 'Afiliados'], ['overlays', 'Overlays'], ['aplicativo', 'Aplicativo Windows'], ['config', 'Configurações']];
 $('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
@@ -594,7 +593,6 @@ const WIDGETS = [
   ['arena', '🥊 Arena (jogo de boxe)', 'O ringue com a luta. Configure na aba Jogos.'],
   ['ultimoapoio', '🎁 Último apoiador', 'Destaque quem enviou o presente mais recente e seu valor em moedas.'],
   ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
-  ['kakashi-painel', '⭐ Kakashi Interativo (painel da Muzi)', 'O painel Kakashi Interativo do Muse, incorporado aqui. Cole o link dele na aba Kakashi sensei.'],
   ['audio', '🔊 Só áudio', 'Alternativa global com fila. Não use junto com telas que já têm áudio.']
 ];
 function screenNumber(v) { return /^(?:[1-9][0-9]?|100)$/.test(String(v)) ? Number(v) : 1; }
@@ -660,119 +658,7 @@ function renderScreenLinks() {
   }).join('');
   updateRuleScreenLink();
 }
-function renderKakashiLinks() { renderKakashiPainel(); }
-// ---------- Kakashi Interativo (painel da Muzi incorporado) ----------
-// Link conhecido do painel, só como sugestão editável: ele pode precisar
-// sincronizar pelo compartilhar no Muse e colar o link atual.
-const KK_PAINEL_LINK_CONHECIDO = 'https://muse.ai/s/naruto-interativo-da-live-gp77xsxlxfxdxed4/HSHUvhDEK4A7YdHcEIpLZzayJXgeVJWN6oWFwj87_mA';
-function kkPainelDireto(url, modo) {
-  try {
-    const u = new URL(String(url || '').trim());
-    if (u.protocol !== 'https:') return '';
-    u.searchParams.delete('overlay'); u.searchParams.delete('palco');
-    u.searchParams.set(modo === 'palco' ? 'palco' : 'overlay', '1');
-    return u.toString();
-  } catch { return ''; }
-}
-let kkPainelPreviaSrc = '';
-function renderKakashiPainel() {
-  const input = $('#kk-painel-url'); if (!input) return;
-  const salvo = cfg?.kakashi?.panelUrl || '';
-  if (document.activeElement !== input) input.value = salvo || KK_PAINEL_LINK_CONHECIDO;
-  const overlay = overlayUrl('kakashi-painel');
-  const palco = overlayUrl('kakashi-painel', { modo: 'palco' });
-  $('#kk-painel-link-overlay').value = overlay;
-  $('#kk-painel-link-overlay-open').href = overlay;
-  $('#kk-painel-link-palco').value = palco;
-  $('#kk-painel-link-palco-open').href = palco;
-  $('#kk-painel-direto-overlay').value = kkPainelDireto(salvo, 'overlay');
-  $('#kk-painel-direto-palco').value = kkPainelDireto(salvo, 'palco');
-  const previa = $('#kk-painel-previa'), aviso = $('#kk-painel-previa-aviso');
-  const src = kkPainelDireto(salvo, 'palco');
-  if (src) {
-    if (kkPainelPreviaSrc !== src) { kkPainelPreviaSrc = src; previa.src = src; }
-    previa.hidden = false;
-    aviso.textContent = 'Se o Kakashi aparecer aqui embaixo, está tudo certo: copie o link de overlay ou de palco pra live. Se ficar em branco, abra o link direto (logo abaixo) como fonte no OBS/LIVE Studio.';
-  } else {
-    kkPainelPreviaSrc = ''; previa.removeAttribute('src'); previa.hidden = true;
-    aviso.textContent = '⚠️ Nenhum link salvo ainda: cole o link público do painel aqui em cima e clique em Salvar. Sem ele, o overlay do Kakashi Interativo fica vazio na live.';
-  }
-  const st = $('#kk-painel-status');
-  if (st && !st.dataset.tocado) st.textContent = salvo
-    ? '✅ Link do painel salvo. O overlay e o palco acima já mostram esse painel.'
-    : 'O link conhecido já está preenchido aqui em cima: é só clicar em Salvar link do painel (ou colar o link atual do compartilhar, se você mudou o painel).';
-}
-function kkPainelExemplo() {
-  const input = $('#kk-painel-url'); if (!input) return;
-  input.value = KK_PAINEL_LINK_CONHECIDO;
-  const st = $('#kk-painel-status');
-  st.dataset.tocado = '1';
-  st.textContent = 'Link conhecido preenchido como exemplo. Confira se ele é o link atual (sincronize pelo compartilhar no Muse se mudou o painel) e clique em Salvar link do painel.';
-  input.focus();
-}
-async function kkPainelVerificar(url) {
-  const st = $('#kk-painel-status'); if (!st || !url) return;
-  try {
-    const r = await api('/api/kakashi/painel/verificar', { url });
-    st.dataset.tocado = '1';
-    st.textContent = (r.incorporavel === true ? '✅ ' : r.incorporavel === false ? '⚠️ ' : 'ℹ️ ') + r.motivo;
-  } catch {}
-}
-async function kkPainelSalvar() {
-  const input = $('#kk-painel-url'); if (!input) return;
-  const url = input.value.trim();
-  if (url && !kkPainelDireto(url, 'palco')) { toast('Link inválido: cole o link público do painel, começando com https://'); input.focus(); return; }
-  try {
-    const r = await api('/api/kakashi/painel', { url });
-    cfg.kakashi = { ...(cfg.kakashi || {}), panelUrl: r.panelUrl };
-    const st = $('#kk-painel-status'); if (st) delete st.dataset.tocado;
-    renderKakashiPainel();
-    toast(r.panelUrl ? 'Link do painel salvo ✓' : 'Link do painel removido');
-    if (r.panelUrl) kkPainelVerificar(r.panelUrl);
-  } catch (e) { toast(e.message); }
-}
-// ---------- Conectar a Muzi ----------
-let kkMuzi = null;
-function kkMuziHora(t) { return t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''; }
-function renderKkMuzi(st) {
-  if (st) kkMuzi = st;
-  const box = $('#kk-muzi-status'); if (!box || !kkMuzi) return;
-  const st2 = kkMuzi;
-  $('#kk-muzi-dot').textContent = st2.conectada ? '🟢' : st2.configurada ? '🟡' : '⚪';
-  box.textContent = st2.conectada ? 'Muzi conectada'
-    : st2.configurada ? 'Código gerado — aguardando a Muzi conectar' : 'Muzi desconectada';
-  const det = [];
-  if (st2.ultimaVez) det.push('Último sinal da Muzi às ' + kkMuziHora(st2.ultimaVez) + '.');
-  if (st2.ultimaFala) det.push('Última fala dela às ' + kkMuziHora(st2.ultimaFala.em) + ': “' + st2.ultimaFala.texto + '”');
-  $('#kk-muzi-detalhe').textContent = det.join(' ');
-  $('#kk-muzi-conectar').textContent = st2.configurada ? 'Gerar novo código' : 'Conectar a Muzi';
-  $('#kk-muzi-desconectar').hidden = !st2.configurada || st2.origem === 'ambiente';
-}
-async function kkMuziStatus() {
-  try { renderKkMuzi(await api('/api/kakashi/ponte/status')); } catch {}
-}
-async function kkMuziConectar() {
-  try {
-    const r = await api('/api/kakashi/ponte/conectar', {});
-    $('#kk-muzi-codigo-input').value = r.codigo;
-    $('#kk-muzi-codigo').hidden = false;
-    renderKkMuzi(r.status);
-    toast('Código gerado! Copie e mande pra Muzi no chat 🤝');
-  } catch (e) { toast(e.message); }
-}
-async function kkMuziDesconectar() {
-  if (!confirm('Desconectar a Muzi? O código atual para de funcionar na hora.')) return;
-  try {
-    const r = await api('/api/kakashi/ponte/desconectar', {});
-    $('#kk-muzi-codigo').hidden = true;
-    $('#kk-muzi-codigo-input').value = '';
-    renderKkMuzi(r.status);
-    toast('Muzi desconectada');
-  } catch (e) { toast(e.message); }
-}
-setInterval(() => { if ($('#tab-kakashi')?.classList.contains('active')) kkMuziStatus(); }, 5000);
 function renderOverlays() {
-  renderKakashiLinks();
   renderScreenLinks();
   $('#overlay-list').innerHTML = WIDGETS.map(([w, title, desc]) => {
     const url = overlayUrl(w);
@@ -962,7 +848,7 @@ window.rSound = R('sound'); window.rVolume = R('volume');
   renderConn(me.conn); renderStats(me.stats); renderSimGifts();
   timerLocal = { running: me.timer.running, remaining: me.timer.remaining, at: Date.now() };
   me.log.forEach(addLog);
-  renderAll(); renderKkMuzi(me.kakashiBridge);
+  renderAll();
   battleState = me.battle; renderBattleLive();
   premium = me.premium; PLANS = me.plans || {}; paymentsReady = !!me.paymentsReady; renderPremium(); handlePaymentReturn(); renderAccount();
   if (premium.admin) loadAdminUi();
@@ -1240,5 +1126,4 @@ async function handlePaymentReturn() {
   msg.innerHTML = 'Seu pagamento está <b>em análise</b>, o que acontece às vezes com Pix ou boleto. Assim que for aprovado, o Premium é liberado sozinho, sem você fazer nada.';
 }
 socket.on('premium', p => { premium = p; renderPremium(); });
-socket.on('kakashiBridge', st => renderKkMuzi(st));
 // Quem não tem Premium vê o aviso ao tentar usar os testes do Arena e da Batalha
