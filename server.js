@@ -14,6 +14,7 @@ import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEul
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
 import { parseDesktopGoogle, desktopRedirect, DesktopGoogleCodes } from './desktop-google.js';
 import { normalizeKeyAction } from './key-actions.js';
+import { ChestTracker, normalizeChest } from './chests.js';
 import { editGifts } from './edits.js';
 import { TTS_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
@@ -390,6 +391,8 @@ class Channel {
     this.points = acc.points || {};
     this.liveSession = acc.liveSession || null;
     this.livePoints = acc.livePoints || {};
+    this.chests = new ChestTracker(acc.liveChests);
+    this.lastChestState = "";
     // Rankings salvos: quem mais curtiu e quem mais mandou moedas (em presentes)
     this.ranks = acc.ranks && typeof acc.ranks === 'object' ? acc.ranks : {};
     for (const k of ['likes', 'coins']) this.ranks[k] ||= { total: 0, people: {}, last: null, since: Date.now() };
@@ -600,6 +603,7 @@ class Channel {
     this.acc.liveSession = this.liveSession;
     this.acc.liveStats = this.stats;
     this.acc.livePoints = this.livePoints;
+    this.acc.liveChests = this.chests.save();
     this.acc.battle = this.battle;
     this.acc.arena = this.arena.save();
     saveJson(accFile(this.id), this.acc);
@@ -647,6 +651,7 @@ class Channel {
     this.stats = this.emptyStats();
     for (const k of ['likes','coins']) this.ranks[k] = {total:0, people:{}, last:null, since:this.liveSession.since};
     this.livePoints = {};
+    this.chests?.clear(); this.emitChests?.();
     this.likeCounters.clear();
     this.ruleCooldowns.clear();
     this.ttsCooldowns.clear();
@@ -660,6 +665,7 @@ class Channel {
   endLiveSession() {
     if (!this.liveSession || this.liveSession.ended) return;
     this.liveSession.ended = true;
+    this.chests?.clear(); this.emitChests?.();
     this.stats.viewers = 0;
     this.save();
     this.emit('stats', this.publicStats());
@@ -720,6 +726,24 @@ class Channel {
     this.setConn('desconectado', message);
   }
 
+  emitChests() {
+    const state=this.chests.snapshot();
+    const serialized=JSON.stringify(state);
+    if(serialized!==this.lastChestState){
+      this.lastChestState=serialized;
+      this.emit('chests',state);
+    }
+  }
+
+  receiveChest(item) {
+    if(!item)return;
+    const fresh=this.chests.add(item);
+    this.dirty=true;
+    this.emitChests();
+    if(!fresh)return;
+    this.handleEvent({type:'chest',user:{nickname:item.name,uniqueId:'',avatar:''}});
+  }
+
   bindLiveEvents(conn) {
     const on = (ev, fn, liveData = true) => conn.on(ev, d => {
       if (this.connection !== conn) return;
@@ -757,6 +781,7 @@ class Channel {
         }
       });
     });
+    on(WebcastEvent.ENVELOPE || "envelope", d => this.receiveChest(normalizeChest(d)));
     on(WebcastEvent.FOLLOW, d => this.handleEvent({ type: 'follow', user: normUser(d.user) }));
     on(WebcastEvent.SHARE, d => this.handleEvent({ type: 'share', user: normUser(d.user) }));
     on(WebcastEvent.MEMBER, d => this.handleEvent({ type: 'join', user: normUser(d.user) }));
@@ -907,7 +932,7 @@ class Channel {
         if (tr.giftName && !giftMatches(ev.gift, tr.giftName)) return false;
         return ev.gift.total >= (Number(tr.minDiamonds) || 0);
       }
-      case 'follow': case 'share': case 'subscribe': case 'join': case 'chat': return ev.type === tr.type;
+      case 'chest': case 'follow': case 'share': case 'subscribe': case 'join': case 'chat': return ev.type === tr.type;
       case 'command': {
         if (ev.type !== 'chat') return false;
         const c = (tr.command || '').trim().toLowerCase();
@@ -1002,6 +1027,7 @@ class Channel {
     this.timerEmit();
   }
   tick() {
+    this.emitChests();
     if (this.timer.running && Date.now() >= this.timer.endsAt) {
       this.timer.running = false; this.timer.remaining = 0; this.timerEmit();
       this.addLog('timer', 'O timer chegou a zero!');
@@ -1037,6 +1063,7 @@ class Channel {
   simulate(body = {}) {
     const user = fakeUser(body.name);
     switch (body.type) {
+      case 'chest': return this.receiveChest({id:'test-'+uid(),name:user.nickname,opensAt:Date.now()+20000,test:true});
       case 'chat': return this.handleEvent({ type: 'chat', user, comment: String(body.comment || 'Oi, tudo bem? 😄🔥').slice(0, 300) });
       case 'gift': {
         const all = this.giftList();
@@ -1867,6 +1894,7 @@ io.on('connection', socket => {
   ch.lastActivity = Date.now();
   socket.emit('config', socket.data.admin ? ch.config : ch.overlayConfig());
   socket.emit('stats', ch.publicStats());
+  socket.emit('chests', ch.chests.snapshot());
   socket.emit('timer', ch.timerState());
   socket.emit('pointsTop', ch.topPoints(10, true));
   socket.emit('battle', ch.battleState());

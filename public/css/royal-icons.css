@@ -47,3 +47,39 @@ body[data-motion=light] :is(.royal-alert .ring,.royal-alert .rays,.royal-event-i
 }
 #alertas.on:has(.royal-alert .crown){padding-top:max(5vh,54px)}
 .table img.royal-medal{width:34px;height:38px;border-radius:0;background:none}
+
+/* V6.16 — decoração silenciosa; o vídeo da regra e seu áudio continuam independentes. */
+.royal-event-video{display:none;width:clamp(38px,10vmin,78px);height:clamp(38px,10vmin,78px);object-fit:contain;flex:none}
+.royal-event-video.ready{display:block}
+.royal-event-icon.animated{display:none}
+#baus.on{display:grid;place-items:center;padding:12px;box-sizing:border-box}
+.chest-widget{display:flex;align-items:center;gap:clamp(8px,3vw,24px);padding:clamp(12px,3vw,26px);width:min(550px,94vw);box-sizing:border-box;border:1px solid #dca94d;border-bottom:3px solid #f4cf76;border-radius:18px;background:linear-gradient(130deg,#130c20ee,#322019ee);box-shadow:0 10px 30px #0007,0 0 22px #dca94d33;color:#fff}
+.chest-art{width:clamp(66px,27vw,155px);aspect-ratio:1;position:relative;flex:none}
+.chest-art img,.chest-art video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 8px #0008)}
+.chest-art video{display:none}
+.chest-art video.ready{display:block}
+.chest-art:has(video.ready) img{visibility:hidden}
+.chest-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+.chest-title{font-size:clamp(16px,4vw,25px);font-weight:800;color:#ffdd93}
+#chest-count{font-size:clamp(34px,9vw,65px);line-height:1.04;font-variant-numeric:tabular-nums;text-shadow:0 2px 10px #c7883c66}
+#chest-senders{font-size:clamp(12px,3vw,18px);font-weight:600;overflow-wrap:anywhere}
+#chest-note{font-size:clamp(10px,2.5vw,13px);color:#e1cfbd}
+.coin-icon,.coin-value::after,.rank .v.coin-value::after{background:url('/img/premium-icons/moedas-ouro.png') center/contain no-repeat;border:0;border-radius:0;box-shadow:none}
+body[data-motion=light] .royal-event-icon.animated{display:block}
+body[data-motion=light] .royal-event-video,body[data-motion=light] .chest-art video{display:none}
+body[data-motion=light] .chest-art img{visibility:visible}
+@media(prefers-reduced-motion:reduce){.royal-event-icon.animated{display:block}.royal-event-video.ready,.chest-art video.ready{display:none}.chest-art img{visibility:visible!important}}
+.avw .crown-animation{display:none;width:calc(var(--cs,22px)*1.55);height:auto;object-fit:contain;top:calc(var(--cs,22px)*-1.2);border:0;background:none;filter:drop-shadow(0 3px 4px #000a)}
+.avw .crown-animation.ready{display:block}
+.avw img.crown.animated{visibility:hidden}
+.rank .r .avw .crown-animation{top:-21px}
+.rank .r.first .avw .crown-animation{top:-27px}
+.alert .pic .avw .crown-animation{top:-57px;z-index:4}
+.msg .avw .crown-animation{top:-22px}
+body[data-motion=light] .avw img.crown.animated{visibility:visible}
+body[data-motion=light] .avw .crown-animation.ready{display:none}
+@media(prefers-reduced-motion:reduce){.avw img.crown.animated{visibility:visible}.avw .crown-animation.ready{display:none}}
+.nav button .voice-nav-animation{display:none;width:26px;height:26px;object-fit:contain;margin-left:-4px;margin-right:-4px;flex:none}
+.nav button .voice-nav-animation.ready{display:block}
+.nav button .royal-icon.animated{display:none}
+@media(prefers-reduced-motion:reduce){.nav button .voice-nav-animation.ready{display:none}.nav button .royal-icon.animated{display:inline-block}}

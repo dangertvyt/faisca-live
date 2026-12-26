@@ -1,3 +1,12 @@
+# Faísca Live V6.16 — Baús e animações
+
+- Nova overlay independente: Overlays → Baús para abrir. Copie o link para uma fonte de navegador no OBS. Mostra o número de baús detectados aguardando o horário de abertura e o remetente; não exibe cronômetro. Recebimento, deduplicação, atualização do contador e restauração na mesma live ficam no servidor.
+- O conector usa WebcastEvent.ENVELOPE e envelopeInfo (envelopeId, sendUserName, unpackAt). Sem data absoluta válida, o baú é marcado como indeterminado (+ ?), sem inventar prazo. O contador não é uma consulta ao inventário pessoal do TikTok: depende dos eventos recebidos e representa baús que ainda não chegaram ao horário de abertura. Não detecta retroativamente baús anteriores à conexão nem confirma coleta individual. A disponibilidade desses eventos varia na live real; ainda precisa de validação.
+- Início → Simulador → Baú (teste 20s) gera um exemplo identificado, sem somar ao ranking nem salvar baú real. Também há gatilho Baú recebido em Nova regra, com a tela e as ações de sua preferência. A fonte de baús funciona sem criar regra.
+- Inclui todas as 15 artes e 15 WebMs do pacote. Coroa, seguidor, presente, curtida, baú, sino e voz do chat possuem animações silenciosas; medalhas, troféu, moedas, diamante, raio e foguete são usados como ícones estáticos para legibilidade. Presentes de 1000 moedas ou mais usam a arte de baú como efeito visual, mas nunca entram no contador de baús. Vídeos personalizados continuam sem decoração sobreposta. Voz do chat continua desativada.
+- Atualize o site no Railway preservando domínio, volume e variáveis. Não reinstale o Windows. Recarregue o painel e as overlays e crie a fonte dos baús no OBS.
+- Testes automatizados de lógica passaram. Não testado em uma live/OBS reais.
+
 # Faísca Live V6.15 — Visual dos rankings e alertas
 
 - Inclui as nove artes PNG do pacote enviado pelo criador, com coroa dourada no Top 1, medalhas de ouro/prata/bronze, troféu, ícones de curtida, presente, seguidor e voz do chat.

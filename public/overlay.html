@@ -244,11 +244,12 @@
 <link rel="stylesheet" href="/css/overlay-pro.css">
 <link rel="stylesheet" href="/css/coin.css?v=1">
 <link rel="stylesheet" href="/css/edits.css">
-<link rel="stylesheet" href="/css/glass.css?v=6.13"><link rel="stylesheet" href="/css/royal-icons.css?v=6.15"></head>
+<link rel="stylesheet" href="/css/glass.css?v=6.13"><link rel="stylesheet" href="/css/royal-icons.css?v=6.16"></head>
 <body data-theme="cinema" data-motion="normal">
 <div class="offline" id="offline">Faísca Live: sem conexão com o servidor</div>
 
 <div class="w" id="edits"></div>
+<div class="w" id="baus"><div class="chest-widget"><div class="chest-art"><img src="/img/premium-icons/bau-tesouro.png" alt=""><video data-src="/img/premium-icons/bau-tesouro-animado.webm" autoplay muted loop playsinline preload="none" onloadeddata="this.classList.add('ready')" onerror="this.remove()"></video></div><div class="chest-info"><div class="chest-title">Baús para abrir</div><strong id="chest-count">—</strong><div id="chest-senders">Aguardando eventos do TikTok</div><small id="chest-note"></small></div></div></div>
 <div class="w" id="alertas"></div>
 <div class="w" id="chat"><div class="chat-list" id="chat-list"></div></div>
 <div class="w" id="metas"><div class="goals" id="goals"></div></div>
@@ -264,7 +265,7 @@
   <div class="board-last" data-b="last"></div>
 </div></div></div>
 <div class="w" id="topmoedas"><div class="board" data-board="topmoedas"><div class="board-in">
-  <div class="board-head"><span class="ic coin coin-icon" aria-hidden="true"></span><h4 data-b="title">Top moedas</h4></div>
+  <div class="board-head"><img class="ic royal-icon" src="/img/premium-icons/diamante-moedas.png" alt=""><h4 data-b="title">Top moedas</h4></div>
   <div class="board-total" data-b="totalrow"><span class="n" data-b="n">0</span><small>moedas</small></div>
   <div class="rank"><div data-b="list"></div></div>
   <div class="board-last" data-b="last"></div>
@@ -300,6 +301,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const AV = '/img/avatar.svg';
 
 $(W)?.classList.add('on');
+if(W==='baus'){const v=$('baus').querySelector('video');v.src=v.dataset.src;}
 FaiscaAudio.setSoundBase(`/sons/${encodeURIComponent(KEY)}/`);
 FaiscaAudio.setVideoBase(`/videos/${encodeURIComponent(KEY)}/`);
 let cfg = null, stats = {};
@@ -332,7 +334,7 @@ function isTop(user) {
 // Foto de perfil (com coroa se for o top 1 de presentes)
 function avatarHTML(user, crowned) {
   const src = (user && user.avatar) || AV;
-  return `<span class="avw ${crowned ? 'top' : ''}"><img class="av" src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'">${crowned ? '<img class="crown" src="/img/premium-icons/coroa-top1.png" alt="Top 1">' : ''}</span>`;
+  return `<span class="avw ${crowned ? 'top' : ''}"><img class="av" src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'">${crowned ? `<img class="crown" src="/img/premium-icons/coroa-top1.png" alt="Top 1"><video class="crown crown-animation" src="/img/premium-icons/coroa-top1-animado.webm" autoplay muted loop playsinline onloadeddata="this.classList.add('ready');this.previousElementSibling.classList.add('animated')" onerror="this.previousElementSibling?.classList.remove('animated');this.remove()"></video>` : ''}</span>`;
 }
 
 // ---------- Confete ----------
@@ -410,9 +412,10 @@ async function showAlert(a) {
     const words = String(a.text || '').split(/(\s+)/).map((w, i) => /\s+/.test(w) ? w : `<span class="w1" style="animation-delay:${0.25 + i * 0.04}s">${esc(w)}</span>`).join('');
     const behind = !!a.video && a.videoBehind === true;
     const picture = a.show !== false && (!a.video || behind) ? alertPicture(a) : '';
-    const kind=a.eventType==='follow'?'follow':(a.eventType==='gift'||a.gift?'gift':'');
+    const kind=a.eventType==='follow'?'follow':(a.eventType==='gift'||a.gift?'gift':a.eventType==='chest'?'chest':['like','likes'].includes(a.eventType)?'like':a.eventType?'general':'');
     const styled=kind && a.show !== false && !a.video && !!(picture || a.text);
-    const emblem=styled?`<img class="royal-event-icon" src="/img/premium-icons/${kind==='follow'?'novo-seguidor':'presente'}.png" alt="">`:'';
+    const art=({follow:'novo-seguidor',gift:Number(a.gift?.total)>=1000?'bau-tesouro':'presente',chest:'bau-tesouro',like:'curtida-coracao',general:'sino-alerta'})[kind];
+    const emblem=styled?`<img class="royal-event-icon" src="/img/premium-icons/${art}.png" alt=""><video class="royal-event-video" src="/img/premium-icons/${art}-animado.webm" autoplay muted loop playsinline onloadeddata="this.classList.add('ready');this.previousElementSibling.classList.add('animated')" onerror="this.previousElementSibling?.classList.remove('animated');this.remove()"></video>`:'';
     const celebration=styled?`<div class="royal-rays" aria-hidden="true">${Array.from({length:kind==='gift'?14:8},(_,i)=>`<i style="--i:${i};--angle:${i*(kind==='gift'?360/14:45)}deg"></i>`).join('')}</div>`:'';
     box.innerHTML = `<div class="alert ${styled?'royal-alert royal-'+kind+' ':''}${behind ? 'edit-bg ' : ''}a-${esc(a.animation || 'pop')}" style="--c:${esc(a.color || '#ff7a59')}">
       ${a.video ? '<video class="alert-video" playsinline aria-label="Vídeo do alerta"></video>' : ''}${celebration}${picture}${a.show !== false && a.text ? `<div class="txt shadow">${styled?`${emblem}<span class="royal-words">${words}</span>`:words}</div>` : (styled?emblem:'')}</div>`;
@@ -476,7 +479,7 @@ function renderGoals() {
   if (box.dataset.ids !== ids) {
     box.dataset.ids = ids;
     box.innerHTML = goals.map((g, i) => `<div class="goal" data-id="${esc(g.id)}" style="animation-delay:${i * .12}s">
-      <div class="top shadow"><span class="tt"></span><span><span class="num">0</span> / <span class="tg"></span></span></div>
+      <div class="top shadow"><span><img class="royal-icon" src="/img/premium-icons/foguete.png" alt=""> <span class="tt"></span></span><span><span class="num">0</span> / <span class="tg"></span></span></div>
       <div class="bar"><div class="fill"></div><div class="pct"></div></div></div>`).join('');
   }
   goals.forEach(g => {
@@ -745,8 +748,16 @@ function renderPoints(list) {
 
 // ---------- Conexão ----------
 if (!KEY) document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Link de overlay inválido. Copie de novo no painel do Faísca Live.</div>';
+function renderChests(c) {
+  if(W!=='baus')return;
+  const testOnly=!c.pending&&!c.unknown&&c.test>0;
+  $('chest-count').textContent=testOnly?fmt(c.test):c.detected?fmt(c.pending)+(c.unknown?' + ?':''):'0';
+  $('chest-senders').textContent=c.senders?.length?'Enviado por '+c.senders.join(', '):c.last?'Último: '+c.last:'Nenhum baú detectado';
+  $('chest-note').textContent=testOnly?'SIMULAÇÃO':c.unknown?'Horário de abertura não informado pelo TikTok': 'Baús detectados nesta live';
+}
 const socket = io({ auth: { overlay: KEY, widget: W, screen: ALERT_SCREEN } });
 if (W === 'edits') setupEditBoard(socket, $('edits'), PREVIEW);
+socket.on('chests', c=>{if(!PREVIEW||c.pending||c.unknown||c.test)renderChests(c)});
 socket.on('connect', () => $('offline').style.display = 'none');
 socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
@@ -790,6 +801,7 @@ function demo() {
     let previewFollow=false; const loop = () => { previewFollow=!previewFollow; if(previewFollow){showAlert({eventType:'follow',text:'Lucas começou a seguir!',avatar:AV,image:AV,imageKind:'avatar',show:true,user:u('Lucas'),color:'#54d8ff',animation:'pop',duration:5});return;} showAlert({ eventType:'gift', text: 'Ana enviou 5x Rose!', avatar: AV, giftImage: roseImg, image: AV, imageKind: 'both', gift: { count: 5, total: 5 }, user: u('Ana'), color: '#ffb703', animation: 'pop', duration: 5 }); };
     loop(); setInterval(loop, 6000);
   }
+  if (W === 'baus') renderChests({pending:2,unknown:0,test:0,senders:['Ana','Lucas'],detected:2});
   if (W === 'chat') [['Ana', 'Boa noite, galera! 👋', 3], ['Lucas', 'Que live top 🔥', 1], ['Bia', 'enviou 1x Rose', 0, true], ['Pedro', 'Manda um salve pra mim!', 5]].forEach(([n, c, l, s], i) => setTimeout(() => addChat({ user: u(n), comment: c, level: l, system: s }), i * 350));
   if (W === 'roleta') { $('roleta').classList.add('show'); $('w-title').textContent = cfg.wheel.title; drawWheel(cfg.wheel.items, -Math.PI / 2 - Math.PI / Math.max(1, cfg.wheel.items.length)); }
   if (W === 'emojis') setInterval(() => rain(['🔥', '😂', '❤️', '😍', '🎉'].slice(0, 2 + Math.floor(Math.random() * 3))), 1500);

@@ -52,11 +52,11 @@ const ICONS = {
   overlays: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const royalArt={tts:'voz-do-chat',pontos:'trofeu-ranking',curtidas:'curtida-coracao'};
+const royalArt={tts:'voz-do-chat',pontos:'trofeu-ranking',curtidas:'curtida-coracao',moedas:'diamante-moedas',metas:'foguete',overlays:'sino-alerta',inicio:'raio-faisca'};
 function royalIcon(name,cls='royal-icon'){return `<img class="${cls}" src="/img/premium-icons/${name}.png" alt="">`;}
 function royalMedal(i){const names=['top1-medalha-ouro','top2-medalha-prata','top3-medalha-bronze'];return i<3?`<img class="royal-medal" src="/img/premium-icons/${names[i]}.png" alt="${i+1}º lugar">`:i+1;}
 const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['teclas', 'Simular teclas'], ['sons', 'Sons e vídeos'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['afiliados', 'Afiliados'], ['overlays', 'Overlays'], ['aplicativo', 'Aplicativo Windows'], ['config', 'Configurações']];
-$('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}">${royalArt[id]?royalIcon(royalArt[id]):`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>`}${label}</button>`).join('');
+$('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}">${royalArt[id]?(id==='tts'?royalIcon(royalArt[id])+`<video class="voice-nav-animation" src="/img/premium-icons/voz-do-chat-animado.webm" autoplay muted loop playsinline onloadeddata="this.classList.add('ready');this.previousElementSibling.classList.add('animated')" onerror="this.previousElementSibling?.classList.remove('animated');this.remove()"></video>`:royalIcon(royalArt[id])):`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>`}${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
   if (id === 'afiliados') loadAffiliate().catch(() => {});
@@ -154,7 +154,7 @@ function addFeed(ev) {
   let what = '';
   if (ev.type === 'chat') what = esc(ev.comment);
   else if (ev.type === 'gift') what = `enviou <b>${ev.gift.count}x ${esc(ev.gift.name)}</b> <span class="dim">(<span class="coin-value">${fmt(ev.gift.total)}</span>)</span>`;
-  else what = { follow: 'começou a seguir ❤️', share: 'compartilhou a live 🔁', subscribe: 'se inscreveu ⭐', join: 'entrou' }[ev.type] || ev.type;
+  else what = { chest:'enviou um baú', follow: 'começou a seguir ❤️', share: 'compartilhou a live 🔁', subscribe: 'se inscreveu ⭐', join: 'entrou' }[ev.type] || ev.type;
   const div = document.createElement('div');
   div.className = 'feed-item k-' + ev.type;
   div.innerHTML = `<img src="${esc(u.avatar || '/img/avatar.svg')}" alt="" onerror="this.src='/img/avatar.svg'">${ev.type === 'gift' && ev.gift.image ? `<img class="gift" src="${esc(ev.gift.image)}" alt="">` : ''}<div><span class="who">${esc(u.nickname)}</span> ${what}</div><span class="t">${timeStr(ev.t)}</span>`;
@@ -278,6 +278,7 @@ function speakLive() { toast('Narração temporariamente desativada.'); }
 // ---------- Regras ----------
 const TRIGGER_LABEL = {
   gift: t => `🎁 Presente${t.giftName ? ': ' + t.giftName : ''}${t.minDiamonds > 1 ? ` (${fmt(t.minDiamonds)}+ moedas)` : ''}`,
+  chest: () => 'Baú recebido',
   follow: () => '❤️ Novo seguidor', share: () => '🔁 Compartilhou', likes: t => `👍 A cada ${t.likesEvery || 100} curtidas`,
   command: t => `⌨️ Comando ${t.command || ''}`, keyword: t => `🔎 Palavra "${t.keyword || ''}"`, chat: () => '💬 Qualquer mensagem',
   subscribe: () => '⭐ Inscrição', join: () => '👋 Entrou na live'
@@ -320,7 +321,7 @@ function renderRules() {
     if (r.webhook) chips.push('🔗 webhook');
     if (r.cooldown) chips.push(`⏳ ${r.cooldown}s`);
     return `<div class="rule ${r.enabled ? '' : 'off'}">
-      <div class="ico" style="background:${esc(r.overlay?.color || '#262033')}22">${r.trigger.type==='follow'?royalIcon('novo-seguidor'):r.trigger.type==='gift'?royalIcon('presente'):r.trigger.type==='likes'?royalIcon('curtida-coracao'):TRIGGER_ICON[r.trigger.type] || '⚡'}</div>
+      <div class="ico" style="background:${esc(r.overlay?.color || '#262033')}22">${r.trigger.type==='follow'?royalIcon('novo-seguidor'):r.trigger.type==='gift'?royalIcon('presente'):r.trigger.type==='likes'?royalIcon('curtida-coracao'):r.trigger.type==='chest'?royalIcon('bau-tesouro'):TRIGGER_ICON[r.trigger.type] || '⚡'}</div>
       <div class="info"><b>${esc(r.name)}</b><small class="muted">${esc((TRIGGER_LABEL[r.trigger.type] || (() => r.trigger.type))(r.trigger))}</small><div class="chips">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div></div>
       <div class="acts">
         <label class="switch" title="Ligar/desligar"><input type="checkbox" ${r.enabled ? 'checked' : ''} data-toggle="${r.id}"></label>
@@ -582,6 +583,7 @@ function overlayUrl(w, extra = {}) {
   return `${location.origin}/${/^arena/.test(w) ? 'arena' : 'overlay'}?${q}`;
 }
 const WIDGETS = [
+  ['baus', 'Baús para abrir', 'Mostra quem enviou e quantos baús detectados aguardam abertura. Teste no simulador; copie o link para o OBS.'],
   ['edits', '🎬 Presentes com edit', 'Mostra os presentes das regras ativas com vídeo. Copie este link como uma segunda fonte. A lista muda ao salvar as regras.'],
   ['chat', '💬 Chat', 'As mensagens do chat na tela.'],
   ['metas', '🎯 Todas as metas', 'Barras de progresso das metas ligadas.'],
@@ -665,7 +667,7 @@ function renderOverlays() {
   renderScreenLinks();
   $('#overlay-list').innerHTML = WIDGETS.map(([w, title, desc]) => {
     const url = overlayUrl(w);
-    return `<div class="card"><h3>${w === 'topmoedas' ? '<i class="coin-icon" aria-hidden="true"></i> ' : ''}${title}</h3><p class="muted" style="font-size:.9rem">${desc}</p>
+    return `<div class="card"><h3>${w==='baus'?royalIcon('bau-tesouro'):w==='topmoedas'?royalIcon('diamante-moedas'):''} ${title}</h3><p class="muted" style="font-size:.9rem">${desc}</p>
       <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly value="${esc(url)}"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a></div>
       ${w !== 'audio' ? `<div class="wpreview"><iframe loading="lazy" data-preview="${w}" title="Prévia ${esc(title)}"></iframe></div>` : ''}</div>`;
   }).join('');
