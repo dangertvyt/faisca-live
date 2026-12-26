@@ -185,7 +185,9 @@
         <div>
           <div class="card">
             <h3>Voz Fish Audio</h3>
-            <div class="field"><label for="voice-select">Voz</label><select id="voice-select" data-bind="tts.fishVoice"><option value="">Voz padrão do Fish Audio</option></select><div class="hint" id="google-voice-status" role="status">Vozes liberadas pelo administrador.</div></div>
+            <div class="field"><label for="voice-select">Voz</label><select id="voice-select" data-bind="tts.fishVoice"><option value="">Voz padrão do Fish Audio</option></select><div class="hint" id="google-voice-status" role="status">Escolha uma voz para esta conta.</div></div>
+            <div class="field"><label for="fish-search">Biblioteca de vozes</label><div class="row"><div><input id="fish-search" type="search" maxlength="80" placeholder="Buscar por nome ou estilo"></div><div><select id="fish-language" aria-label="Idioma da voz"><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="">Todos</option></select></div><div style="flex:0 0 auto"><button class="btn sm" id="fish-search-btn" onclick="searchFishVoices(1)">Buscar</button></div></div>
+            <div class="row" style="margin-top:8px"><button class="btn sm" id="fish-prev" disabled onclick="searchFishVoices(fishPage-1)">Anterior</button><button class="btn sm" id="fish-next" disabled onclick="searchFishVoices(fishPage+1)">Próxima</button></div><div id="fish-catalog-status" class="hint" role="status">Busque vozes públicas e selecione acima. Use somente vozes que você tem autorização para usar.</div></div>
             <div class="field"><label>Velocidade</label><div class="hint">Padrão do modelo gratuito (1×).</div></div>
             <div class="field"><label>Volume da voz <span data-show="tts.volume"></span></label><input type="range" min="0" max="1" step="0.05" data-bind="tts.volume"></div>
             <div class="row"><div><input type="text" id="tts-test" maxlength="300" aria-label="Texto para falar" value="Olá! Essa é a voz da sua live."></div><div style="flex:0 0 auto"><button class="btn" onclick="testVoice()">▶ Testar</button></div></div>
@@ -892,7 +894,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
 <script src="/js/audio.js?v=6.17"></script>
-<script src="/js/painel.js?v=6.18"></script>
+<script src="/js/painel.js?v=6.19"></script>
 <script src="/js/desktop-controls.js?v=1.5"></script>
 </body>
 </html>

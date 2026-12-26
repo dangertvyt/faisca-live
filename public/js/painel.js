@@ -271,9 +271,33 @@ function manualMediaAlert() {
 }
 
 // ---------- Vozes ----------
+let fishCatalog=[], fishPage=1, fishSearching=false;
+async function searchFishVoices(page=1){
+  if(fishSearching)return;
+  fishSearching=true;
+  const button=$('#fish-search-btn'),status=$('#fish-catalog-status');
+  button.disabled=true;$('#fish-prev').disabled=true;$('#fish-next').disabled=true;
+  status.textContent='Buscando vozes…';
+  try{
+    const params=new URLSearchParams({q:$('#fish-search').value,language:$('#fish-language').value,page:String(page)});
+    const r=await api('/api/fish/voices?'+params);
+    fishCatalog=Array.isArray(r.voices)?r.voices:[];fishPage=r.page;
+    renderVoices();
+    status.textContent=fishCatalog.length?fishCatalog.length+' vozes encontradas nesta página. Selecione acima e clique em Testar.':'Nenhuma voz nesta página. Tente outro termo ou idioma.';
+    $('#fish-prev').disabled=fishPage<=1;$('#fish-next').disabled=!r.hasMore;
+  }catch{status.textContent='Não foi possível carregar a biblioteca. Tente novamente.';}
+  finally{fishSearching=false;button.disabled=false;}
+}
+$('#fish-search').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchFishVoices(1);}});
+$('#voice-select').addEventListener('change',e=>{
+  if(!cfg)return;
+  cfg.tts.fishVoiceName=e.target.value?e.target.selectedOptions[0]?.textContent||'':'';
+});
 function renderVoices() {
   if(!me||!cfg)return;
-  const select=$('#voice-select'),voices=me.fish?.voices||[{id:'',name:'Voz padrão do Fish Audio'}];
+  const select=$('#voice-select'),voices=[...(me.fish?.voices||[{id:'',name:'Voz padrão do Fish Audio'}])];
+  for(const v of fishCatalog)if(!voices.some(x=>x.id===v.id))voices.push(v);
+  if(cfg.tts.fishVoice&&!voices.some(v=>v.id===cfg.tts.fishVoice))voices.push({id:cfg.tts.fishVoice,name:cfg.tts.fishVoiceName||'Voz selecionada anteriormente'});
   select.innerHTML=voices.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.name)+'</option>').join('');
   select.value=cfg.tts.fishVoice||'';
   $('#fish-link').value=overlayUrl('fish-voice');

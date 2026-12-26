@@ -69,7 +69,7 @@ function defaultConfig() {
     username: '',
     signApiKey: '',
     tts: {
-      fishEnabled: false, fishVoice: '', enabled: true, mode: 'all', prefix: '!', template: '{nome} disse: {mensagem}',
+      fishEnabled: false, fishVoice: '', fishVoiceName: '', enabled: true, mode: 'all', prefix: '!', template: '{nome} disse: {mensagem}',
       voice: TTS_VOICE, rate: 1, pitch: 1, volume: 1, maxLength: 150, readName: true,
       skipLinks: true, skipCommands: true, minPoints: 0, cooldownPerUser: 0,
       blockedWords: [], blockedUsers: [], readEvents: true, onlyFollowers: false
@@ -1435,6 +1435,8 @@ app.post('/api/config', auth, (req, res) => {
   next.alertScreens = ch.config.alertScreens;
   next.tts.voice = TTS_VOICE;
   next.tts.pitch = 1;
+  next.tts.fishVoice=typeof next.tts.fishVoice==='string'&&/^[a-f0-9]{32}$/i.test(next.tts.fishVoice)?next.tts.fishVoice:'';
+  next.tts.fishVoiceName=typeof next.tts.fishVoiceName==='string'?next.tts.fishVoiceName.slice(0,100):'';
   if(!Array.isArray(next.rules)||next.rules.length>100)return res.status(400).json({error:'Use até 100 regras.'});
   if(!ch.isPremium() && next.rules.length>7){
     const old=new Set(ch.config.rules.map(r=>r.id));
@@ -1476,6 +1478,10 @@ app.post('/api/rule/test', auth, (req, res) => {
 app.post('/api/stats/reset', auth, (req, res) => { const ch = req.ch; ch.stats = ch.emptyStats(); ch.likeCounters.clear(); ch.emit('stats', ch.publicStats()); res.json({ ok: true }); });
 app.post('/api/timer/:action', auth, (req, res) => { req.ch.timerAction(req.params.action, Number(req.body?.seconds) || 0); res.json(req.ch.timerState()); });
 app.post('/api/wheel/spin', auth, (req, res) => { req.ch.spinWheel(null); res.json({ ok: true }); });
+app.get('/api/fish/voices',auth,async(req,res)=>{
+  try{res.set('Cache-Control','no-store');res.json(await fishSpeech.listVoices({q:req.query.q,language:req.query.language,page:req.query.page}));}
+  catch{res.status(503).json({error:'Biblioteca Fish Audio indisponível. Confira a chave e tente novamente em instantes.'});}
+});
 app.get('/api/fish/status',auth,(req,res)=>res.json(fishSpeech.status(req.ch.id)));
 app.post('/api/speak', auth, async (req, res) => {
   const text=req.body?.text;

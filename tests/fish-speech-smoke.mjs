@@ -26,7 +26,7 @@ try{
   await assert.rejects(f.synthesize('a','oi'),/Fila/);
   clock+=4000;
   await assert.rejects(f.synthesize('a','abcde'),/Limite/);
-  await f.synthesize('b','12345678',{fishVoice:'not-approved'});
+  await f.synthesize('b','12345678',{fishVoice:''});
   assert.equal(JSON.parse(requests[1][1].body).reference_id,undefined);
   assert.equal(f.status('b').remaining,0);
   await assert.rejects(f.synthesize('c','x'),/Limite/);
@@ -43,6 +43,40 @@ try{
   await assert.rejects(noCredit.synthesize('d','oi'),/Nenhum modelo pago/);
   assert.equal(rejected,2);
   assert.equal(failure.status('c').remaining,6); // reserva mesmo quando a cobrança é incerta
+  // Biblioteca pública: busca por idioma e nome, cache, seleção persistida por ID,
+  // validação após reinício e rejeição de voz privada ou removida.
+  const publicId='b'.repeat(32),privateId='c'.repeat(32),removedId='d'.repeat(32);
+  const publicVoice={_id:publicId,title:'Narradora PT',visibility:'public',type:'tts',state:'trained',languages:['pt']};
+  const privateVoice={...publicVoice,_id:privateId,visibility:'private'};
+  const removedVoice={...publicVoice,_id:removedId,dmca_taken_down:true};
+  const catalogCalls=[],catalogOpts={...opts,file:path.join(dir,'catalog-usage.json'),fetcher:async(url,opt)=>{
+    catalogCalls.push([url,opt]);
+    if(url.includes('/model?'))return Response.json({items:[publicVoice,privateVoice,removedVoice],has_more:true});
+    if(url.endsWith(publicId))return Response.json(publicVoice);
+    if(url.endsWith(privateId))return Response.json(privateVoice);
+    if(url.endsWith('/v1/tts'))return new Response(Uint8Array.of(73,68,51),{headers:{'content-type':'audio/mpeg'}});
+    return new Response('',{status:404});
+  }};
+  const catalog=new FishSpeech(catalogOpts);
+  const page=await catalog.listVoices({q:'narradora',language:'pt',page:1});
+  assert.deepEqual(page.voices,[{id:publicId,name:'Narradora PT',languages:['pt']}]);
+  assert(page.hasMore);
+  const searchUrl=new URL(catalogCalls[0][0]);
+  assert.equal(searchUrl.searchParams.get('language'),'pt');
+  assert.equal(searchUrl.searchParams.get('title'),'narradora');
+  assert.equal(searchUrl.searchParams.get('self'),null);
+  await catalog.listVoices({q:'narradora',language:'pt',page:1});assert.equal(catalogCalls.length,1);
+  await catalog.synthesize('a','oi',{fishVoice:publicId});
+  assert.equal(JSON.parse(catalogCalls.at(-1)[1].body).reference_id,publicId);
+  const restarted=new FishSpeech(catalogOpts);
+  clock+=4000;
+  await restarted.synthesize('a','oi',{fishVoice:publicId});
+  assert(catalogCalls.some(([url])=>url.endsWith('/model/'+publicId)));
+  assert.equal(JSON.parse(catalogCalls.at(-1)[1].body).reference_id,publicId);
+  clock+=4000;
+  await assert.rejects(restarted.synthesize('b','oi',{fishVoice:privateId}),/voz selecionada/);
+  assert(catalogCalls.at(-1)[0].endsWith('/model/'+privateId));
+  for(const [url,opt] of catalogCalls.filter(([url])=>url.endsWith('/v1/tts')))assert.equal(opt.headers.model,'s3-pro-free');
   // Trava no caso de arquivo contábil ilegível, não zera o orçamento.
   fs.writeFileSync(file,'{');
   assert(!new FishSpeech(opts).ready);

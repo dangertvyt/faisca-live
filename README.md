@@ -1,3 +1,6 @@
+# Faísca Live V6.19 — Biblioteca de vozes
+Em Texto-para-fala, busque vozes públicas do Fish Audio por nome/estilo e idioma, com paginação, selecione uma voz na lista e clique em Testar. Cada conta salva a sua seleção. A chave permanece no Railway. A busca usa GET /model e pode requerer permissão models:read; a síntese permanece exclusivamente s3-pro-free, sujeita a limites de teste. Use somente vozes autorizadas. Vozes cadastradas pelo administrador continuam disponíveis. A biblioteca não consulta vozes privadas da conta central; IDs públicos são verificados antes de síntese. A atualização não requer reinstalação do Windows.
+
 # Faísca Live V6.18 — Fish Audio (beta gratuita compartilhada)
 
 Todas as contas podem participar voluntariamente do teste, sem restrição de administrador e sem chave individual. O modelo solicitado é exclusivamente s3-pro-free; não há fallback pago. O provedor destina este modo gratuito a testes, prototipagem e desenvolvimento, sujeito a limites de uso; não é uma licença de produção comercial. Não há chave no painel, na fonte do OBS ou no código publicado.
