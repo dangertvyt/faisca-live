@@ -277,7 +277,7 @@ function renderVoices() {
   select.innerHTML=voices.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.name)+'</option>').join('');
   select.value=cfg.tts.fishVoice||'';
   $('#fish-link').value=overlayUrl('fish-voice');
-  $('#fish-status').textContent=me.fish?.ready?'Disponível · saldo de limite diário: '+fmt(me.fish.remaining)+' caracteres (não é saldo financeiro).':'Aguardando configuração do administrador.';
+  $('#fish-status').textContent=me.fish?.ready?'Beta gratuita disponível · limite diário restante: '+fmt(me.fish.remaining)+' caracteres (não é saldo financeiro).':'Aguardando configuração do administrador.';
 }
 let fishTesting=false;
 async function fishAction(preview){

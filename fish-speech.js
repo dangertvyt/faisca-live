@@ -1,5 +1,6 @@
 // Shared Fish Audio integration. Secrets and metering stay on the server.
 import fs from 'node:fs';
+const MODEL='s3-pro-free';
 const validLimit=v=>Number.isSafeInteger(Number(v))&&Number(v)>0?Number(v):0;
 const bounded=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):fallback;
 export class FishSpeech {
@@ -21,7 +22,7 @@ export class FishSpeech {
   get ready(){return !!(this.key&&this.daily&&this.perUser&&this.file&&!this.ledgerBroken);}
   day(){return new Date(this.now()).toISOString().slice(0,10);}
   current(){return !this.ledgerBroken&&this.ledger?.day===this.day()?this.ledger:{day:this.day(),total:0,users:{}};}
-  status(id){const l=this.current();return {ready:this.ready,voices:this.voices,remaining:Math.max(0,Math.min(this.daily-l.total,this.perUser-(Object.hasOwn(l.users,id)?l.users[id]:0))),dailyUserLimit:this.perUser};}
+  status(id){const l=this.current();return {ready:this.ready,model:MODEL,voices:this.voices,remaining:Math.max(0,Math.min(this.daily-l.total,this.perUser-(Object.hasOwn(l.users,id)?l.users[id]:0))),dailyUserLimit:this.perUser};}
   reserve(id,n){
     const prev=this.current(),used=Object.hasOwn(prev.users,id)?prev.users[id]:0;
     if(prev.total+n>this.daily||used+n>this.perUser)throw new Error('Limite diário de voz alcançado.');
@@ -36,16 +37,22 @@ export class FishSpeech {
     if(this.inFlight.has(id)||this.inFlight.size>=2||this.now()-(this.last.get(id)??-Infinity)<3000)throw new Error('Fila ocupada. Aguarde alguns segundos.');
     this.reserve(id,[...text].length); // reserva antes do envio; falhas não são repetidas automaticamente
     this.inFlight.add(id);this.last.set(id,this.now());
+    let providerStatus=0;
     try{
       const reference=this.voices.find(v=>v.id===settings.fishVoice)?.id;
-      const r=await this.fetcher('https://api.fish.audio/v1/tts',{method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+this.key,'Content-Type':'application/json',model:'s3-pro'},body:JSON.stringify({text,format:'mp3',mp3_bitrate:64,prosody:{speed:bounded(settings.rate,.8,1.25,1)},...(reference?{reference_id:reference}:{})})});
-      if(!r.ok)throw new Error('provedor');
+      const r=await this.fetcher('https://api.fish.audio/v1/tts',{method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+this.key,'Content-Type':'application/json',model:MODEL},body:JSON.stringify({text,format:'mp3',mp3_bitrate:64,...(reference?{reference_id:reference}:{})})});
+      if(!r.ok){providerStatus=r.status;throw new Error('provedor');}
       if(!/^audio\//i.test(r.headers.get('content-type')||'')&&!/^application\/octet-stream/i.test(r.headers.get('content-type')||''))throw new Error('formato');
       const reader=r.body.getReader(),chunks=[];let size=0;
       try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1024*1024)throw new Error('limite');chunks.push(Buffer.from(value));}}finally{await reader.cancel().catch(()=>{});}
       if(!size)throw new Error('vazio');
       return {audio:Buffer.concat(chunks).toString('base64'),volume:bounded(settings.volume,0,1,1)};
-    }catch{throw new Error('Não foi possível gerar a voz no Fish Audio. Verifique os créditos e a configuração.');}
+    }catch{
+      if(providerStatus===429)throw new Error('Limite do teste gratuito Fish Audio atingido. Aguarde e tente novamente.');
+      if(providerStatus===402)throw new Error('Fish Audio não liberou a geração gratuita para esta chave. Nenhum modelo pago foi solicitado.');
+      if(providerStatus===401||providerStatus===403)throw new Error('Chave Fish Audio inválida ou sem acesso ao teste gratuito.');
+      throw new Error('Não foi possível gerar a voz no teste gratuito Fish Audio.');
+    }
     finally{this.inFlight.delete(id);}
   }
 }

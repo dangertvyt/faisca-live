@@ -14,13 +14,15 @@ try{
   const opts={env,file,fetcher,now:()=>clock};
   const f=new FishSpeech(opts);
   assert(f.ready);
+  assert.equal(f.status('a').model,'s3-pro-free');
   assert(!JSON.stringify(f.status('a')).includes('fake-only'));
   assert.equal(f.status('a').voices.length,2);
   assert.equal((await f.synthesize('a','Olá!',{fishVoice:id,rate:1.2,volume:.5})).volume,.5);
   assert.equal(requests[0][0],'https://api.fish.audio/v1/tts');
   assert.equal(requests[0][1].headers.Authorization,'Bearer fake-only');
   assert.equal(JSON.parse(requests[0][1].body).reference_id,id);
-  assert.equal(JSON.parse(requests[0][1].body).prosody.speed,1.2);
+  assert.equal(requests[0][1].headers.model,'s3-pro-free');
+  assert.equal(JSON.parse(requests[0][1].body).prosody,undefined);
   await assert.rejects(f.synthesize('a','oi'),/Fila/);
   clock+=4000;
   await assert.rejects(f.synthesize('a','abcde'),/Limite/);
@@ -33,8 +35,13 @@ try{
   clock+=86400000;
   assert.equal(restored.status('a').remaining,8);
   assert(!new FishSpeech({...opts,env:{FISH_API_KEY:'fake-only'}}).ready);
-  const failure=new FishSpeech({...opts,fetcher:async()=>new Response('denied',{status:429})});
-  await assert.rejects(failure.synthesize('c','oi'),/Não foi possível/);
+  let rejected=0;
+  const failure=new FishSpeech({...opts,fetcher:async(url,opt)=>{rejected++;assert.equal(opt.headers.model,'s3-pro-free');return new Response('denied',{status:429})}});
+  await assert.rejects(failure.synthesize('c','oi'),/Limite do teste gratuito/);
+  assert.equal(rejected,1);
+  const noCredit=new FishSpeech({...opts,fetcher:async(url,opt)=>{rejected++;assert.equal(opt.headers.model,'s3-pro-free');return new Response('denied',{status:402})}});
+  await assert.rejects(noCredit.synthesize('d','oi'),/Nenhum modelo pago/);
+  assert.equal(rejected,2);
   assert.equal(failure.status('c').remaining,6); // reserva mesmo quando a cobrança é incerta
   // Trava no caso de arquivo contábil ilegível, não zera o orçamento.
   fs.writeFileSync(file,'{');
