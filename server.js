@@ -1611,8 +1611,14 @@ function uploadVideo(req, res) {
   const names = ch.listVideos();
   if (names.some(f => f.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'Já existe um vídeo com esse nome. Renomeie o arquivo.' });
   if (names.length >= MAX_VIDEOS) return res.status(400).json({ error: `Limite de ${MAX_VIDEOS} vídeos atingido.` });
-  fs.mkdirSync(ch.videosDir, { recursive: true });
-  fs.writeFileSync(path.join(ch.videosDir, name), req.body, { flag: 'wx' });
+  try {
+    fs.mkdirSync(ch.videosDir, { recursive: true });
+    fs.writeFileSync(path.join(ch.videosDir, name), req.body, { flag: 'wx' });
+  } catch(e) {
+    if(e.code==='EEXIST')return res.status(409).json({error:'Já existe um vídeo com esse nome.'});
+    if(e.code==='ENOSPC'||e.code==='EDQUOT')return res.status(507).json({error:'Sem espaço no servidor para salvar o vídeo.'});
+    return res.status(500).json({error:'Não foi possível salvar o vídeo. Confira o armazenamento do servidor.'});
+  }
   res.json({ ok: true, file: name, videos: ch.listVideos() });
 }
 app.delete('/api/videos/:name', auth, (req, res) => {

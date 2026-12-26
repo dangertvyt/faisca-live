@@ -139,10 +139,14 @@
       <div class="card">
         <div class="row" style="align-items:center;margin-bottom:10px">
           <h3 style="margin:0">Seus vídeos</h3>
-          <div style="flex:0 0 auto"><label class="btn primary sm" style="margin:0;color:#1a0f14">⬆ Enviar vídeo<input type="file" id="video-upload" accept=".mp4,.webm,video/mp4,video/webm" multiple hidden></label></div>
         </div>
-        <p class="hint" id="video-limits" style="margin-top:0">MP4 e WebM. Escolha um vídeo na Nova regra para exibi-lo no overlay de alertas.</p>
-        <div id="video-upload-status" class="hint" aria-live="polite"></div>
+        <div id="video-drop" style="padding:22px 14px;border:2px dashed var(--line);border-radius:14px;text-align:center;background:var(--card2)">
+          <label for="video-upload" style="color:inherit;font-size:1rem;cursor:pointer">Arraste seus vídeos aqui ou escolha no dispositivo</label>
+          <p class="hint" id="video-limits">MP4 ou WebM</p>
+          <input type="file" id="video-upload" accept=".mp4,.webm,video/mp4,video/webm" multiple aria-describedby="video-limits" style="display:block;max-width:100%;width:auto;margin:10px auto;cursor:pointer">
+          <progress id="video-progress" aria-label="Progresso do envio do vídeo" hidden style="width:100%;accent-color:var(--accent)"></progress>
+          <div id="video-upload-status" role="status" aria-live="polite" style="overflow-wrap:anywhere;margin-top:6px"></div>
+        </div>
         <div class="video-grid" id="video-uploads"></div>
       </div>
       <div class="card">
@@ -894,7 +898,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
 <script src="/js/audio.js?v=6.20"></script>
-<script src="/js/painel.js?v=6.19"></script>
+<script src="/js/painel.js?v=6.21"></script>
 <script src="/js/desktop-controls.js?v=1.5"></script>
 </body>
 </html>

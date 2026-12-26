@@ -225,28 +225,73 @@ function videoFieldsChanged() {
   if (!R('video').value) R('video-behind').checked = false;
 }
 $('#r-video').addEventListener('change', videoFieldsChanged);
-$('#video-upload').addEventListener('change', async e => {
-  const input = e.target, files = [...input.files], status = $('#video-upload-status');
-  input.disabled = true;
-  let uploaded = 0, failures = [];
-  try {
-    for (const file of files) {
-      if (!/\.(mp4|webm)$/i.test(file.name)) { failures.push(file.name + ': use MP4 ou WebM'); continue; }
-      if (file.size > (me?.videoMaxMb || 25) * 1024 * 1024) { failures.push(file.name + ': arquivo muito grande'); continue; }
-      status.textContent = 'Enviando ' + file.name + '…';
-      try {
-        const res = await fetch('/api/videos', { method:'POST', headers: { 'Content-Type':'application/octet-stream', 'x-token':TOKEN, 'x-file-name':encodeURIComponent(file.name) }, body:file });
-        if (res.status === 401) { logoutLocal(); return; }
-        const j = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(j.error || 'Falha no envio.');
-        videos = j.videos; uploaded++;
-      } catch (err) { failures.push(file.name + ': ' + err.message); }
+const videoInput=$('#video-upload'),videoDrop=$('#video-drop'),videoStatus=$('#video-upload-status'),videoProgress=$('#video-progress');
+let sendingVideos=false;
+function sendVideo(file,report){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST','/api/videos');
+    xhr.setRequestHeader('Content-Type','application/octet-stream');
+    xhr.setRequestHeader('x-token',TOKEN);
+    xhr.setRequestHeader('x-file-name',encodeURIComponent(file.name));
+    xhr.timeout=300000;
+    xhr.upload.onprogress=e=>report(Math.min(file.size,e.loaded));
+    xhr.upload.onload=()=>report(file.size);
+    xhr.onerror=()=>reject(new Error('Falha de conexão. Confira a internet e tente novamente.'));
+    xhr.ontimeout=()=>reject(new Error('Tempo de envio esgotado. Confira a lista antes de repetir.'));
+    xhr.onabort=()=>reject(new Error('Envio interrompido.'));
+    xhr.onload=()=>{
+      let data;try{data=JSON.parse(xhr.responseText);}catch{}
+      if(xhr.status===401)return reject(new Error('Sessão expirada. Entre novamente.'));
+      if(xhr.status<200||xhr.status>=300||!Array.isArray(data?.videos))
+        return reject(new Error(data?.error||(xhr.status===413?'Arquivo maior que o limite do servidor.':'Servidor não confirmou o envio (HTTP '+xhr.status+').')));
+      resolve(data.videos);
+    };
+    xhr.send(file);
+  });
+}
+async function uploadVideoFiles(selection){
+  if(sendingVideos){toast('Aguarde o envio atual terminar.');return;}
+  const files=Array.from(selection||[]);
+  if(!files.length){videoStatus.textContent='Selecione ou arraste um arquivo MP4 ou WebM.';return;}
+  sendingVideos=true;videoInput.disabled=true;videoDrop.setAttribute('aria-busy','true');
+  let uploaded=0,failures=[];
+  try{
+    for(const [index,file] of files.entries()){
+      const label=(index+1)+'/'+files.length+' · '+file.name;
+      videoProgress.hidden=true;
+      if(!/\.(mp4|webm)$/i.test(file.name)){failures.push(file.name+': use MP4 ou WebM.');continue;}
+      if(!file.size){failures.push(file.name+': arquivo vazio.');continue;}
+      if(file.size>(me?.videoMaxMb||25)*1048576){failures.push(file.name+': máximo de '+(me?.videoMaxMb||25)+' MB.');continue;}
+      videoProgress.hidden=false;videoProgress.max=file.size;
+      const report=bytes=>{
+        videoProgress.value=bytes;
+        videoStatus.textContent=label+' · '+(bytes>=file.size?'100% transferido. Aguardando confirmação…':Math.floor(100*bytes/file.size)+'% enviado');
+      };
+      report(0);
+      try{videos=await sendVideo(file,report);uploaded++;}
+      catch(err){failures.push(file.name+': '+err.message);}
     }
-  } finally {
-    input.value = ''; input.disabled = false;
-    renderVideos();
-    status.textContent = [uploaded ? uploaded + ' vídeo(s) enviado(s).' : '', ...failures].filter(Boolean).join(' · ');
-    if (uploaded) toast('Vídeo enviado ✓');
+  }finally{
+    sendingVideos=false;videoInput.value='';videoInput.disabled=false;videoDrop.removeAttribute('aria-busy');
+    videoProgress.hidden=true;
+    videoStatus.textContent=[uploaded+' de '+files.length+' vídeo(s) enviado(s).',...failures].join(' · ');
+    if(uploaded){renderVideos();toast(uploaded===1?'Vídeo enviado ✓':uploaded+' vídeos enviados ✓');}
+  }
+}
+videoInput.addEventListener('change',()=>uploadVideoFiles(videoInput.files));
+for(const type of ['dragenter','dragover'])videoDrop.addEventListener(type,e=>{
+  e.preventDefault();e.stopPropagation();videoDrop.style.borderColor='var(--accent)';
+  if(e.dataTransfer)e.dataTransfer.dropEffect=sendingVideos?'none':'copy';
+});
+videoDrop.addEventListener('dragleave',e=>{if(!videoDrop.contains(e.relatedTarget))videoDrop.style.borderColor='';});
+videoDrop.addEventListener('drop',e=>{
+  e.preventDefault();e.stopPropagation();videoDrop.style.borderColor='';
+  uploadVideoFiles(e.dataTransfer?.files);
+});
+for(const type of ['dragover','drop'])window.addEventListener(type,e=>{
+  if(Array.from(e.dataTransfer?.types||[]).includes('Files')&&$('#tab-sons').classList.contains('active')){
+    e.preventDefault();if(type==='drop')toast('Solte o vídeo na área “Seus vídeos”.');
   }
 });
 $('#video-uploads').addEventListener('click', async e => {
