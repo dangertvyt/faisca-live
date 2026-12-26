@@ -23,7 +23,7 @@
 .rule-keyboard-row button.key-preview{outline:2px solid #06d6a0;outline-offset:1px;transform:translateY(1px)}
 .rule-key-status{font-size:.86rem;color:var(--accent);font-weight:650;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="/css/glass.css?v=6.13"></head>
+<link rel="stylesheet" href="/css/glass.css?v=6.13"><link rel="stylesheet" href="/css/royal-icons.css?v=6.15"></head>
 <body>
 <div class="app">
   <aside class="side">
@@ -73,7 +73,7 @@
             <h3>Simulador</h3>
             <p class="muted" style="font-size:.9rem">Teste seus alertas sem estar ao vivo.</p>
             <div class="row tight" style="margin-bottom:10px">
-              <button class="btn sm" onclick="sim('follow')">❤️ Seguidor</button>
+              <button class="btn sm" onclick="sim('follow')"><img class="royal-icon" src="/img/premium-icons/novo-seguidor.png" alt=""> Seguidor</button>
               <button class="btn sm" onclick="sim('share')">🔁 Compartilhar</button>
               <button class="btn sm" onclick="sim('like',{count:50})">👍 50 curtidas</button>
               <button class="btn sm" onclick="sim('subscribe')">⭐ Inscrito</button>
@@ -82,7 +82,7 @@
             <div class="row" style="margin-bottom:10px">
               <div><label>Presente</label><div class="with-thumb"><span id="sim-gift-img"></span><select id="sim-gift"></select></div></div>
               <div style="flex:0 0 90px"><label>Qtd.</label><input type="number" id="sim-count" value="1" min="1"></div>
-              <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="sim('gift',{giftName:simGift.value,count:simCount.value})">🎁 Enviar</button></div>
+              <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="sim('gift',{giftName:simGift.value,count:simCount.value})"><img class="royal-icon" src="/img/premium-icons/presente.png" alt=""> Enviar</button></div>
             </div>
             <div class="row">
               <div style="flex:3"><label>Mensagem no chat</label><input type="text" id="sim-chat" value="Que live boa! 🔥🔥"></div>
@@ -890,7 +890,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/obs-ws.js"></script>
 <script src="/js/audio.js?v=6.12"></script>
-<script src="/js/painel.js?v=6.13"></script>
+<script src="/js/painel.js?v=6.15"></script>
 <script src="/js/desktop-controls.js?v=1.5"></script>
 </body>
 </html>

@@ -1,0 +1,49 @@
+/* Faísca Live · arte original enviada pelo criador, sem alterar as imagens. */
+.royal-icon,.royal-medal{display:inline-block;object-fit:contain;vertical-align:middle;width:1.5em;height:1.5em;flex:none;filter:drop-shadow(0 2px 3px #0005)}
+.nav button .royal-icon{width:26px;height:26px;margin-left:-4px;margin-right:-4px}
+.rule .ico .royal-icon{width:32px;height:32px}
+.stat .royal-icon{width:20px;height:20px;margin-right:3px}
+.btn .royal-icon{width:21px;height:21px;margin-right:3px}
+table img.royal-medal{width:34px;height:38px;object-fit:contain;border-radius:0;background:none}
+.rank h4 .royal-icon,.board-head .royal-icon{width:36px;height:36px;object-fit:contain}
+.rank .pos{width:36px;flex:none;display:grid;place-items:center}
+.rank .royal-medal{width:31px;height:37px}
+.rank .r.first .royal-medal{width:38px;height:44px}
+.rank .r.first{margin-top:16px;border:1px solid #e5af535e;background-color:#bc84361b;box-shadow:inset 0 1px 0 #ffe3a52c,0 2px 10px #0002}
+.rank .r .nm{min-width:0}
+.rank .r .v{flex:none;white-space:nowrap}
+.avw img.crown{width:calc(var(--cs,22px)*1.55);height:auto;object-fit:contain;transform:translate(-50%,0) rotate(-7deg);top:calc(var(--cs,22px)*-1.2);border:0;border-radius:0;background:none;filter:drop-shadow(0 3px 4px #000a)}
+.rank .r .avw img.crown{top:-21px}
+.rank .r.first .avw img.crown{top:-27px}
+.alert .pic .avw img.crown{top:-57px;z-index:4}
+.msg .avw img.crown{top:-22px}
+.bt-side img.crown{width:67px;height:auto;object-fit:contain}
+.chat-crown{width:1.4em;height:1.4em}
+.royal-alert{--shine:#ffe7ad;--fx:var(--c);isolation:isolate;gap:14px;padding:8px}
+.royal-alert.royal-follow{--shine:#e9fbff}
+.royal-alert .stage{width:clamp(120px,31vmin,190px);height:clamp(120px,31vmin,190px)}
+.royal-alert .stage .pic,.royal-alert .stage .avw,.royal-alert .stage img.giftbig{width:clamp(85px,24vmin,150px);height:clamp(85px,24vmin,150px)}
+body .royal-alert .ring{inset:4px;animation:royal-turn 4s linear infinite;background:conic-gradient(from 35deg,#251716,var(--c) 16%,var(--shine) 29%,#f1b858 35%,#3f2421 42%,var(--c) 58%,#fff8da 71%,#b47a25 80%,#251716)}
+body .royal-alert .ring:after{inset:5px;box-shadow:inset 0 0 16px #000b;background:#100c18}
+.royal-alert .stage:before{content:"";position:absolute;inset:-12%;border:1px solid color-mix(in srgb,var(--c) 65%,transparent);border-radius:50%;box-shadow:0 0 25px color-mix(in srgb,var(--c) 25%,transparent);animation:royal-halo 2.4s ease-out infinite}
+.royal-alert .rays{opacity:.24;animation:royal-turn 16s linear infinite}
+.royal-alert .txt{display:flex;align-items:center;gap:12px;justify-content:center;max-width:100%;min-width:0;overflow:hidden}
+body .royal-alert .txt{border:1px solid color-mix(in srgb,var(--c) 70%,#fff 12%);border-bottom:3px solid var(--c);background:linear-gradient(120deg,#110e1bf2,color-mix(in srgb,var(--c) 20%,#181523) 48%,#151020f5);box-shadow:inset 0 1px 0 #ffffff35,0 10px 24px #0009,0 0 25px color-mix(in srgb,var(--c) 22%,transparent);border-radius:18px;padding:12px 21px;color:#fff;font-size:clamp(19px,4vmin,37px);text-shadow:0 2px 6px #000c}
+.royal-words{min-width:0;display:block;overflow-wrap:anywhere}
+.royal-event-icon{display:block;width:clamp(38px,10vmin,78px);height:clamp(38px,10vmin,78px);object-fit:contain;flex:none;filter:drop-shadow(0 4px 9px #0009);animation:royal-emblem .75s cubic-bezier(.15,.8,.3,1) both}
+.royal-gift .royal-event-icon{filter:drop-shadow(0 3px 10px #ffd05b77)}
+.royal-rays{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:visible}
+.royal-rays i{position:absolute;left:50%;top:40%;width:5px;height:10px;color:var(--shine);background:currentColor;box-shadow:0 0 12px currentColor;clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);animation:royal-spark 1.25s cubic-bezier(.15,.7,.2,1) both;animation-delay:calc(var(--i)*31ms)}
+.royal-gift .royal-rays i{width:8px;height:15px;color:#ffe4a1}
+@keyframes royal-turn{to{transform:rotate(360deg)}}
+@keyframes royal-halo{0%{transform:scale(.85);opacity:.8}85%,100%{transform:scale(1.16);opacity:0}}
+@keyframes royal-emblem{0%{transform:translateY(15px) scale(.55);opacity:0}65%{transform:translateY(-2px) scale(1.06);opacity:1}100%{transform:none;opacity:1}}
+@keyframes royal-spark{0%{opacity:0;transform:rotate(var(--angle)) translateX(35px) scale(.4)}22%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateX(clamp(75px,27vmin,160px)) scale(.3)}}
+body[data-motion=light] .royal-alert .royal-rays,body[data-motion=light] .royal-alert .stage:before{display:none}
+body[data-motion=light] :is(.royal-alert .ring,.royal-alert .rays,.royal-event-icon,.avw img.crown){animation:none}
+@media(prefers-reduced-motion:reduce){
+  .royal-alert .royal-rays,.royal-alert .stage:before{display:none}
+  .royal-alert .ring,.royal-alert .rays,.royal-event-icon,.avw img.crown{animation:none!important}
+}
+#alertas.on:has(.royal-alert .crown){padding-top:max(5vh,54px)}
+.table img.royal-medal{width:34px;height:38px;border-radius:0;background:none}

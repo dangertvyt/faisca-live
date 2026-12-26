@@ -52,8 +52,11 @@ const ICONS = {
   overlays: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
+const royalArt={tts:'voz-do-chat',pontos:'trofeu-ranking',curtidas:'curtida-coracao'};
+function royalIcon(name,cls='royal-icon'){return `<img class="${cls}" src="/img/premium-icons/${name}.png" alt="">`;}
+function royalMedal(i){const names=['top1-medalha-ouro','top2-medalha-prata','top3-medalha-bronze'];return i<3?`<img class="royal-medal" src="/img/premium-icons/${names[i]}.png" alt="${i+1}º lugar">`:i+1;}
 const TABS = [['inicio', 'Início'], ['regras', 'Ações e eventos'], ['teclas', 'Simular teclas'], ['sons', 'Sons e vídeos'], ['tts', 'Texto-para-fala'], ['metas', 'Metas'], ['timer', 'Timer'], ['roleta', 'Roleta'], ['pontos', 'Pontos'], ['curtidas', 'Top curtidas'], ['moedas', 'Top moedas'], ['batalha', 'Batalha'], ['jogos', 'Jogos'], ['premium', '⭐ Premium'], ['afiliados', 'Afiliados'], ['overlays', 'Overlays'], ['aplicativo', 'Aplicativo Windows'], ['config', 'Configurações']];
-$('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${label}</button>`).join('');
+$('#nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}">${royalArt[id]?royalIcon(royalArt[id]):`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>`}${label}</button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 function showTab(id) {
   if (id === 'afiliados') loadAffiliate().catch(() => {});
@@ -138,7 +141,7 @@ function giftPrice(n) {
 }
 function renderStats(s) {
   const items = [['👀', s.viewers, 'assistindo'], ['❤️', s.likes, 'curtidas'], ['coin', s.diamonds, 'moedas'], ['🎁', s.gifts, 'presentes'], ['➕', s.follows, 'seguidores'], ['🔁', s.shares, 'compartilhamentos'], ['💬', s.messages, 'mensagens']];
-  $('#stats').innerHTML = items.map(([e, v, l]) => `<div class="stat"><b>${fmt(v)}</b><span>${e === 'coin' ? '<i class="coin-icon" aria-hidden="true"></i>' : e} ${l}</span></div>`).join('');
+  $('#stats').innerHTML = items.map(([e, v, l]) => `<div class="stat"><b>${fmt(v)}</b><span>${e === 'coin' ? '<i class="coin-icon" aria-hidden="true"></i>' : l==='curtidas'?royalIcon('curtida-coracao'):l==='presentes'?royalIcon('presente'):l==='seguidores'?royalIcon('novo-seguidor'):e} ${l}</span></div>`).join('');
   lastStats = s;
   renderGoalProgress();
 }
@@ -317,7 +320,7 @@ function renderRules() {
     if (r.webhook) chips.push('🔗 webhook');
     if (r.cooldown) chips.push(`⏳ ${r.cooldown}s`);
     return `<div class="rule ${r.enabled ? '' : 'off'}">
-      <div class="ico" style="background:${esc(r.overlay?.color || '#262033')}22">${TRIGGER_ICON[r.trigger.type] || '⚡'}</div>
+      <div class="ico" style="background:${esc(r.overlay?.color || '#262033')}22">${r.trigger.type==='follow'?royalIcon('novo-seguidor'):r.trigger.type==='gift'?royalIcon('presente'):r.trigger.type==='likes'?royalIcon('curtida-coracao'):TRIGGER_ICON[r.trigger.type] || '⚡'}</div>
       <div class="info"><b>${esc(r.name)}</b><small class="muted">${esc((TRIGGER_LABEL[r.trigger.type] || (() => r.trigger.type))(r.trigger))}</small><div class="chips">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div></div>
       <div class="acts">
         <label class="switch" title="Ligar/desligar"><input type="checkbox" ${r.enabled ? 'checked' : ''} data-toggle="${r.id}"></label>
@@ -587,9 +590,9 @@ const WIDGETS = [
   ['emojis', '✨ Chuva de emojis', 'Emojis do chat e corações das curtidas.'],
   ['ranking', '🥇 Ranking da live', 'Quem mais mandou presentes só nesta live.'],
   ['pontos', '🏆 Ranking de pontos', 'Os espectadores com mais pontos.'],
-  ['topcurtidas', '❤️ Top curtidas', 'Quem mais curtiu, salvo entre as lives.'],
+  ['topcurtidas', '❤️ Top curtidas', 'Quem mais curtiu nesta live.'],
   ['batalha', '⚔️ Batalha de presentes', 'Dois presentes disputam; o primeiro a chegar na meta vence.'],
-  ['topmoedas', 'Top moedas', 'Quem mais mandou moedas em presentes, salvo entre as lives.'],
+  ['topmoedas', 'Top moedas', 'Quem mais mandou moedas nesta live.'],
   ['arena', '🥊 Arena (jogo de boxe)', 'O ringue com a luta. Configure na aba Jogos.'],
   ['ultimoapoio', '🎁 Último apoiador', 'Destaque quem enviou o presente mais recente e seu valor em moedas.'],
   ['contador', '📊 Contadores', 'Espectadores, curtidas e moedas.'],
@@ -878,7 +881,7 @@ function renderRankTables() {
     document.querySelector(`[data-rank-total="${k}"]`).textContent = fmt(r.total);
     const since = document.querySelector(`[data-rank-since="${k}"]`);
     if (since && r.since) since.textContent = 'Contando desde ' + new Date(r.since).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    tb.innerHTML = `<tr><th>#</th><th>Pessoa</th><th>${RANK_UNIT[k][0].toUpperCase() + RANK_UNIT[k].slice(1)}</th></tr>` + (r.top.map((v, i) => `<tr><td>${i === 0 ? '👑' : i + 1}</td><td><img src="${esc(v.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(v.nickname)} <span class="dim">@${esc(v.uniqueId || '')}</span></td><td${k === 'coins' ? ' class="coin-value"' : ''}>${fmt(v.value)}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">Ninguém ainda. Quando alguém ${k === 'likes' ? 'curtir' : 'mandar presente'} na sua live, aparece aqui.</td></tr>`);
+    tb.innerHTML = `<tr><th>#</th><th>Pessoa</th><th>${RANK_UNIT[k][0].toUpperCase() + RANK_UNIT[k].slice(1)}</th></tr>` + (r.top.map((v, i) => `<tr><td>${royalMedal(i)}</td><td><img src="${esc(v.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(v.nickname)} <span class="dim">@${esc(v.uniqueId || '')}</span></td><td${k === 'coins' ? ' class="coin-value"' : ''}>${fmt(v.value)}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">Ninguém ainda. Quando alguém ${k === 'likes' ? 'curtir' : 'mandar presente'} na sua live, aparece aqui.</td></tr>`);
   }
 }
 async function resetRank(k) {
@@ -995,7 +998,7 @@ function renderArenaLive() {
   const PH = { idle: 'Ringue vazio', waiting: 'Esperando um desafiante', intro: 'Apresentando os lutadores', fight: `Lutando, round ${s.round} de ${s.rounds}`, break: 'Intervalo entre rounds', ko: 'Nocaute!', result: 'Fim da luta' };
   const f = s.f.map((x, i) => x ? `<b style="color:${i ? '#3D8BFF' : '#FF3D5A'}">${esc(x.nickname)}</b> <span class="muted">${x.hp} de vida</span>` : '<span class="muted">vazio</span>');
   $('#ar-live').innerHTML = `<div style="font-weight:700;margin-bottom:6px">${PH[s.phase] || s.phase}</div><div>${f[0]} &nbsp;×&nbsp; ${f[1]}</div><div class="muted" style="margin-top:6px">Na fila: ${s.queueSize}${s.queue.length ? ' (' + s.queue.map(q => esc(q.nickname)).join(', ') + ')' : ''} · Torcida: ${s.votes[0]} × ${s.votes[1]}</div>`;
-  $('#ar-champs').innerHTML = `<tr><th>#</th><th>Lutador</th><th>Vitórias</th><th>Melhor sequência</th></tr>` + (s.champions.map((c, i) => `<tr><td>${i === 0 ? '👑' : i + 1}</td><td><img src="${esc(c.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(c.nickname)}</td><td>${c.wins}</td><td>${c.best || 0}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém venceu ainda.</td></tr>');
+  $('#ar-champs').innerHTML = `<tr><th>#</th><th>Lutador</th><th>Vitórias</th><th>Melhor sequência</th></tr>` + (s.champions.map((c, i) => `<tr><td>${royalMedal(i)}</td><td><img src="${esc(c.avatar || '/img/avatar.svg')}" alt="" referrerpolicy="no-referrer" onerror="this.src='/img/avatar.svg'">${esc(c.nickname)}</td><td>${c.wins}</td><td>${c.best || 0}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém venceu ainda.</td></tr>');
 }
 function arena(action, body = {}) { FaiscaAudio.unlock(); return api('/api/arena/' + action, body); }
 document.addEventListener('click', e => {

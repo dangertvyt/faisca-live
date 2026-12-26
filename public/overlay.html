@@ -244,7 +244,7 @@
 <link rel="stylesheet" href="/css/overlay-pro.css">
 <link rel="stylesheet" href="/css/coin.css?v=1">
 <link rel="stylesheet" href="/css/edits.css">
-<link rel="stylesheet" href="/css/glass.css?v=6.13"></head>
+<link rel="stylesheet" href="/css/glass.css?v=6.13"><link rel="stylesheet" href="/css/royal-icons.css?v=6.15"></head>
 <body data-theme="cinema" data-motion="normal">
 <div class="offline" id="offline">Faísca Live: sem conexão com o servidor</div>
 
@@ -255,10 +255,10 @@
 <div class="w" id="timer"><div class="t-title shadow" id="t-title"></div><div class="t-box" id="t-box"><div class="t-digits" id="t-digits">00:00:00</div></div><div class="t-reason shadow" id="t-reason"></div></div>
 <div class="w" id="roleta"><div class="w-title shadow" id="w-title"></div><div class="wheel-wrap" id="wheel-wrap"><div class="rim"></div><div class="pointer" id="pointer"></div><canvas id="wheel" width="920" height="920"></canvas></div><div class="w-result" id="w-result"></div></div>
 <div class="w" id="emojis"></div>
-<div class="w" id="ranking"><div class="rank"><h4><span class="ic">👑</span> Top presentes</h4><div id="rank-gifts"></div></div></div>
-<div class="w" id="pontos"><div class="rank"><h4><span class="ic">🏆</span> Top pontos</h4><div id="rank-points"></div></div></div>
+<div class="w" id="ranking"><div class="rank"><h4><img class="ic royal-icon" src="/img/premium-icons/trofeu-ranking.png" alt=""> Top presentes</h4><div id="rank-gifts"></div></div></div>
+<div class="w" id="pontos"><div class="rank"><h4><img class="ic royal-icon" src="/img/premium-icons/trofeu-ranking.png" alt=""> Top pontos</h4><div id="rank-points"></div></div></div>
 <div class="w" id="topcurtidas"><div class="board" data-board="topcurtidas"><div class="board-in">
-  <div class="board-head"><span class="ic heart">❤️</span><h4 data-b="title">Top curtidas</h4></div>
+  <div class="board-head"><img class="ic heart royal-icon" src="/img/premium-icons/curtida-coracao.png" alt=""><h4 data-b="title">Top curtidas</h4></div>
   <div class="board-total" data-b="totalrow"><span class="n" data-b="n">0</span><small>curtidas</small></div>
   <div class="rank"><div data-b="list"></div></div>
   <div class="board-last" data-b="last"></div>
@@ -272,9 +272,9 @@
 <div class="w" id="batalha"><div class="bt" id="bt">
   <div class="bt-title" id="bt-title">Batalha de presentes</div>
   <div class="bt-row">
-    <div class="bt-side a" id="bt-a"><span class="crown">👑</span><div class="gimg" id="bt-ia"></div><div class="nm" id="bt-na"></div><div class="ct" id="bt-ca">0</div><div class="bar"><b id="bt-ba"></b></div></div>
+    <div class="bt-side a" id="bt-a"><img class="crown" src="/img/premium-icons/coroa-top1.png" alt="Top 1"><div class="gimg" id="bt-ia"></div><div class="nm" id="bt-na"></div><div class="ct" id="bt-ca">0</div><div class="bar"><b id="bt-ba"></b></div></div>
     <div class="bt-mid"><div class="bt-vs">VS</div><div class="bt-goal" id="bt-goal">Meta 500</div><div class="bt-score" id="bt-score">0 × 0</div></div>
-    <div class="bt-side b" id="bt-b"><span class="crown">👑</span><div class="gimg" id="bt-ib"></div><div class="nm" id="bt-nb"></div><div class="ct" id="bt-cb">0</div><div class="bar"><b id="bt-bb"></b></div></div>
+    <div class="bt-side b" id="bt-b"><img class="crown" src="/img/premium-icons/coroa-top1.png" alt="Top 1"><div class="gimg" id="bt-ib"></div><div class="nm" id="bt-nb"></div><div class="ct" id="bt-cb">0</div><div class="bar"><b id="bt-bb"></b></div></div>
   </div>
   <div class="bt-banner" id="bt-banner"></div>
 </div></div>
@@ -332,7 +332,7 @@ function isTop(user) {
 // Foto de perfil (com coroa se for o top 1 de presentes)
 function avatarHTML(user, crowned) {
   const src = (user && user.avatar) || AV;
-  return `<span class="avw ${crowned ? 'top' : ''}"><img class="av" src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'">${crowned ? '<span class="crown">👑</span>' : ''}</span>`;
+  return `<span class="avw ${crowned ? 'top' : ''}"><img class="av" src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${AV}'">${crowned ? '<img class="crown" src="/img/premium-icons/coroa-top1.png" alt="Top 1">' : ''}</span>`;
 }
 
 // ---------- Confete ----------
@@ -410,10 +410,14 @@ async function showAlert(a) {
     const words = String(a.text || '').split(/(\s+)/).map((w, i) => /\s+/.test(w) ? w : `<span class="w1" style="animation-delay:${0.25 + i * 0.04}s">${esc(w)}</span>`).join('');
     const behind = !!a.video && a.videoBehind === true;
     const picture = a.show !== false && (!a.video || behind) ? alertPicture(a) : '';
-    box.innerHTML = `<div class="alert ${behind ? 'edit-bg ' : ''}a-${esc(a.animation || 'pop')}" style="--c:${esc(a.color || '#ff7a59')}">
-      ${a.video ? '<video class="alert-video" playsinline aria-label="Vídeo do alerta"></video>' : ''}${picture}${a.show !== false && a.text ? `<div class="txt shadow">${words}</div>` : ''}</div>`;
+    const kind=a.eventType==='follow'?'follow':(a.eventType==='gift'||a.gift?'gift':'');
+    const styled=kind && a.show !== false && !a.video && !!(picture || a.text);
+    const emblem=styled?`<img class="royal-event-icon" src="/img/premium-icons/${kind==='follow'?'novo-seguidor':'presente'}.png" alt="">`:'';
+    const celebration=styled?`<div class="royal-rays" aria-hidden="true">${Array.from({length:kind==='gift'?14:8},(_,i)=>`<i style="--i:${i};--angle:${i*(kind==='gift'?360/14:45)}deg"></i>`).join('')}</div>`:'';
+    box.innerHTML = `<div class="alert ${styled?'royal-alert royal-'+kind+' ':''}${behind ? 'edit-bg ' : ''}a-${esc(a.animation || 'pop')}" style="--c:${esc(a.color || '#ff7a59')}">
+      ${a.video ? '<video class="alert-video" playsinline aria-label="Vídeo do alerta"></video>' : ''}${celebration}${picture}${a.show !== false && a.text ? `<div class="txt shadow">${styled?`${emblem}<span class="royal-words">${words}</span>`:words}</div>` : (styled?emblem:'')}</div>`;
     const el = box.firstElementChild;
-    setTimeout(() => { if(signal.aborted)return; const st = el.querySelector('.stage, .txt'); if (st && st.isConnected) confettiFrom(st, (a.gift && a.gift.total >= 100) || a.animation === 'zoom' ? 130 : 60); }, 250);
+    setTimeout(() => { if(signal.aborted||styled)return; const st = el.querySelector('.stage, .txt'); if (st && st.isConnected) confettiFrom(st, (a.gift && a.gift.total >= 100) || a.animation === 'zoom' ? 130 : 60); }, 250);
     if (a.video) {
       const video = el.querySelector('video');
       signal.addEventListener('abort',()=>{if(video){video.pause();video.removeAttribute('src');video.load();}},{once:true});
@@ -453,7 +457,7 @@ function addChat(m) {
   const crowned = isTop(m.user);
   const d = document.createElement('div');
   d.className = 'msg' + (m.system ? ' sys' : '') + (crowned ? ' top' : '');
-  d.innerHTML = `${C.showAvatars ? avatarHTML(m.user, crowned) : (crowned ? '👑 ' : '')}
+  d.innerHTML = `${C.showAvatars ? avatarHTML(m.user, crowned) : (crowned ? '<img class="royal-icon chat-crown" src="/img/premium-icons/coroa-top1.png" alt="Top 1"> ' : '')}
     <div class="b">${C.showLevels && m.level > 1 ? `<span class="lv">Nv ${esc(m.level)}</span>` : ''}<span class="n">${esc(m.user.nickname)}</span>${esc(m.comment)} ${m.image ? `<img class="gi" src="${esc(m.image)}" alt="" referrerpolicy="no-referrer">` : ''}</div>`;
   list.append(d);
   const max = Number(C.maxMessages) || 8;
@@ -632,7 +636,12 @@ function renderRank(container, rows, { crown, empty }) {
     }
     const first = i === 0;
     el.classList.toggle('first', first);
-    el.querySelector('.pos').textContent = i + 1;
+    const medals=['top1-medalha-ouro','top2-medalha-prata','top3-medalha-bronze'];
+    const position=el.querySelector('.pos');
+    if(position.dataset.place!==String(i+1)){
+      position.dataset.place=String(i+1);
+      position.innerHTML=i<3?`<img class="royal-medal" src="/img/premium-icons/${medals[i]}.png" alt="${i+1}º lugar">`:String(i+1);
+    }
     const wantCrown = first && crown;
     const slot = el.querySelector('.slot');
     if (slot.dataset.av !== r.avatar + wantCrown) { slot.dataset.av = r.avatar + wantCrown; slot.innerHTML = avatarHTML({ avatar: r.avatar }, wantCrown); }
@@ -731,7 +740,7 @@ function battleHit(h) {
 }
 function renderPoints(list) {
   if (W !== 'pontos') return;
-  renderRank($('rank-points'), list.slice(0, 5).map(p => ({ key: p.uniqueId || p.nickname, avatar: p.avatar, name: p.nickname, sub: `Nv ${p.level}`, value: p.points })), { crown: false, empty: 'Ainda sem pontos ✨' });
+  renderRank($('rank-points'), list.slice(0, 5).map(p => ({ key: p.uniqueId || p.nickname, avatar: p.avatar, name: p.nickname, sub: `Nv ${p.level}`, value: p.points })), { crown: true, empty: 'Ainda sem pontos ✨' });
 }
 
 // ---------- Conexão ----------
@@ -778,7 +787,7 @@ function demo() {
   if (W === 'alertas') {
     let roseImg = '';
     fetch('/api/presentes').then(r => r.json()).then(l => { const g = l.find(x => x.name === 'Rose') || l[0]; if (g) roseImg = g.image; }).catch(() => {});
-    const loop = () => { showAlert({ text: 'Ana enviou 5x Rose!', avatar: AV, giftImage: roseImg, image: AV, imageKind: 'both', gift: { count: 5, total: 5 }, user: u('Ana'), color: '#ffb703', animation: 'pop', duration: 5 }); };
+    let previewFollow=false; const loop = () => { previewFollow=!previewFollow; if(previewFollow){showAlert({eventType:'follow',text:'Lucas começou a seguir!',avatar:AV,image:AV,imageKind:'avatar',show:true,user:u('Lucas'),color:'#54d8ff',animation:'pop',duration:5});return;} showAlert({ eventType:'gift', text: 'Ana enviou 5x Rose!', avatar: AV, giftImage: roseImg, image: AV, imageKind: 'both', gift: { count: 5, total: 5 }, user: u('Ana'), color: '#ffb703', animation: 'pop', duration: 5 }); };
     loop(); setInterval(loop, 6000);
   }
   if (W === 'chat') [['Ana', 'Boa noite, galera! 👋', 3], ['Lucas', 'Que live top 🔥', 1], ['Bia', 'enviou 1x Rose', 0, true], ['Pedro', 'Manda um salve pra mim!', 5]].forEach(([n, c, l, s], i) => setTimeout(() => addChat({ user: u(n), comment: c, level: l, system: s }), i * 350));
