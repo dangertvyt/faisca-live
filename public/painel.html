@@ -310,7 +310,7 @@
     <!-- ===================== TOP CURTIDAS ===================== -->
     <section class="tab" id="tab-curtidas">
       <div class="row" style="align-items:center;margin-bottom:14px">
-        <div style="flex:3"><h2>Top curtidas</h2><p class="muted" style="margin:0">Quem mais curtiu sua live. O ranking fica salvo de uma live pra outra até você zerar.</p></div>
+        <div style="flex:3"><h2>Top curtidas</h2><p class="muted" style="margin:0">Quem mais curtiu sua live. O ranking começa do zero automaticamente a cada nova live. Reconexões na mesma live preservam os valores.</p></div>
         <div style="flex:0 0 auto" class="row tight"><button class="btn" onclick="sim('like',{count:50})">🧪 Simular curtidas</button><button class="btn danger" onclick="resetRank('likes')">Zerar ranking</button></div>
       </div>
       <div class="grid2">
@@ -344,7 +344,7 @@
     <!-- ===================== TOP MOEDAS ===================== -->
     <section class="tab" id="tab-moedas">
       <div class="row" style="align-items:center;margin-bottom:14px">
-        <div style="flex:3"><h2>Top moedas</h2><p class="muted" style="margin:0">Quem mais mandou moedas em presentes. Cada presente conta pelo valor dele em moedas (uma Rosa vale 1, um Leão vale 29.999). Fica salvo até você zerar.</p></div>
+        <div style="flex:3"><h2>Top moedas</h2><p class="muted" style="margin:0">Quem mais mandou moedas nesta live. O ranking zera na próxima transmissão. Cada presente conta pelo valor dele em moedas (uma Rosa vale 1, um Leão vale 29.999). Fica salvo até você zerar.</p></div>
         <div style="flex:0 0 auto" class="row tight"><button class="btn" onclick="sim('gift',{giftName:'Doughnut',count:2})">🧪 Simular presente</button><button class="btn danger" onclick="resetRank('coins')">Zerar ranking</button></div>
       </div>
       <div class="grid2">

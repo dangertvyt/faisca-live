@@ -363,10 +363,11 @@ function countTo(el, to, dur = 900) {
   to = Math.floor(Number(to) || 0);
   const from = Number(el.dataset.v || 0);
   el.dataset.v = to;
-  if (from === to) { el.textContent = fmt(to); return; }
+  if (from === to || to === 0) { el.textContent = fmt(to); return; }
   if (to > from) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   const t0 = performance.now();
   const step = now => {
+    if (Number(el.dataset.v) !== to) return;
     const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
     el.textContent = fmt(from + (to - from) * e);
     if (p < 1 && Number(el.dataset.v) === to) requestAnimationFrame(step);
@@ -576,7 +577,8 @@ async function pumpWheel() {
     let lastSlice = 0;
     await new Promise(done => {
       const step = now => {
-        const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 4), rot = end * e;
+        if (Number(el.dataset.v) !== to) return;
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 4), rot = end * e;
         drawWheel(s.items, rot);
         const slice = Math.floor(-rot / arc);
         if (slice !== lastSlice) { lastSlice = slice; ptr.classList.remove('tick'); void ptr.offsetWidth; ptr.classList.add('tick'); }
@@ -676,7 +678,7 @@ function renderBoard() {
     const top1 = r.top[0] && (r.top[0].uniqueId || r.top[0].nickname) === (r.last.uniqueId || r.last.nickname);
     last.innerHTML = `<span class="lbl">${B.word}:</span><span class="who">${avatarHTML(r.last, top1)}${esc(r.last.nickname)} <span class="plus${B.k === 'coins' ? ' coin-value' : ''}">+${fmt(r.last.value)}</span></span>`;
     if (isNew && !PREVIEW && B.k === 'coins') confettiFrom(last, 30);
-  } else if (!r.last) last.innerHTML = `<span class="lbl">${B.word}: ninguém ainda</span>`;
+  } else if (!r.last) { boardLastT = 0; last.innerHTML = `<span class="lbl">${B.word}: ninguém ainda</span>`; }
 }
 // ---------- Batalha de presentes ----------
 let battle = null, btDoneShown = false, btCountdown = null;

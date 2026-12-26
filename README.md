@@ -1,3 +1,19 @@
+# Faísca Live V6.15 — Visual dos rankings e alertas
+
+- Inclui as nove artes PNG do pacote enviado pelo criador, com coroa dourada no Top 1, medalhas de ouro/prata/bronze, troféu, ícones de curtida, presente, seguidor e voz do chat.
+- Alertas comuns de seguidores e presentes têm animações próprias com raios, anéis de luz e ícones metálicos. Respeitam cores, duração, foto/nome e a opção de movimento leve. Edits em vídeo permanecem sem os novos efeitos para não encobrir o conteúdo.
+- O baú e sua overlay não foram adicionados nesta versão: aguardando a imagem e as instruções do criador. A voz do chat continua em desenvolvimento.
+- Publique apenas o site no Railway. Preserve domínio, volume e variáveis. Atualize o painel e recarregue as fontes existentes do OBS. Não é necessário reinstalar o aplicativo. Testes de lógica e renderização simulada passaram; aparência final deve ser conferida no OBS.
+
+# Faísca Live V6.14 — Rankings por transmissão
+
+Publique a pasta faisca-live no Railway, preservando domínio, variáveis e volume de dados. Não é necessário reinstalar o aplicativo Windows V1.5. Recarregue o painel e as fontes antigas do OBS sem trocar os links.
+
+- Ao identificar uma nova sala TikTok LIVE (roomId), o servidor zera Top Curtidas, Top Moedas, ranking de presentes, contadores da live, último apoiador e o Top Pontos da overlay. O reset é publicado para todas as fontes.
+- Se cair e reconectar à mesma sala, os valores continuam. Se o servidor reiniciar, a identidade e os dados da transmissão são restaurados do volume persistente.
+- Os pontos de fidelidade (saldo, níveis e comandos), jogos e metas configuradas continuam independentes. O Top Pontos da overlay mostra apenas os pontos ganhos nesta transmissão; a tabela de gestão de fidelidade continua acumulada.
+- Na primeira conexão após a atualização, o ranking antigo será zerado, pois não há ID de sessão registrado nas versões anteriores. De preferência atualize entre lives. O teste real depende da identificação da sala fornecida pelo TikTok.
+
 # Faísca Live V6.13 • Windows V1.5 beta
 
 1. Publique a pasta faisca-live no Railway, preservando o domínio, volume de dados e variáveis.

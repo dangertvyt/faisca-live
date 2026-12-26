@@ -388,6 +388,8 @@ class Channel {
     this.config.v = 6;
     delete acc.keyBridgeHash;
     this.points = acc.points || {};
+    this.liveSession = acc.liveSession || null;
+    this.livePoints = acc.livePoints || {};
     // Rankings salvos: quem mais curtiu e quem mais mandou moedas (em presentes)
     this.ranks = acc.ranks && typeof acc.ranks === 'object' ? acc.ranks : {};
     for (const k of ['likes', 'coins']) this.ranks[k] ||= { total: 0, people: {}, last: null, since: Date.now() };
@@ -403,7 +405,7 @@ class Channel {
     this.gifts = Array.isArray(acc.gifts) ? acc.gifts : [];
     this.conn = { status: 'desconectado', message: '', username: '' };
     this.log = [];
-    this.stats = this.emptyStats();
+    this.stats = this.liveSession && acc.liveStats ? {...this.emptyStats(), ...acc.liveStats, viewers:0} : this.emptyStats();
     this.likeCounters = new Map();
     this.ruleCooldowns = new Map();
     this.ttsCooldowns = new Map();
@@ -595,6 +597,9 @@ class Channel {
     this.acc.config = this.config;
     this.acc.points = this.points;
     this.acc.ranks = this.ranks;
+    this.acc.liveSession = this.liveSession;
+    this.acc.liveStats = this.stats;
+    this.acc.livePoints = this.livePoints;
     this.acc.battle = this.battle;
     this.acc.arena = this.arena.save();
     saveJson(accFile(this.id), this.acc);
@@ -623,6 +628,43 @@ class Channel {
     this.reconnectTimer = setTimeout(() => this.connectLive(), seconds * 1000);
   }
 
+  // O roomId identifica uma transmissão, não uma conexão WebSocket.
+  syncLiveSession(username, rawRoomId, connected = false) {
+    username = String(username || '').toLowerCase();
+    const roomId = rawRoomId == null ? '' : String(rawRoomId).trim();
+    const previous = this.liveSession;
+    if (!roomId && !connected) return false;
+    if (previous && previous.username === username) {
+      if (roomId && previous.roomId === roomId) return !previous.ended;
+      // Se o conector só informou o ID depois do primeiro evento, adote-o
+      // sem apagar os eventos que já chegaram nessa transmissão.
+      if (!previous.ended && (!roomId || !previous.roomId)) {
+        if (roomId) { previous.roomId = roomId; this.save(); }
+        return true;
+      }
+    }
+    this.liveSession = {username, roomId, ended:false, since:Date.now()};
+    this.stats = this.emptyStats();
+    for (const k of ['likes','coins']) this.ranks[k] = {total:0, people:{}, last:null, since:this.liveSession.since};
+    this.livePoints = {};
+    this.likeCounters.clear();
+    this.ruleCooldowns.clear();
+    this.ttsCooldowns.clear();
+    this.dirty = true;
+    this.save();
+    this.emit('stats', this.publicStats());
+    this.emit('pointsTop', []);
+    this.addLog('sistema', 'Nova transmissão: rankings e contadores zerados.');
+    return true;
+  }
+  endLiveSession() {
+    if (!this.liveSession || this.liveSession.ended) return;
+    this.liveSession.ended = true;
+    this.stats.viewers = 0;
+    this.save();
+    this.emit('stats', this.publicStats());
+  }
+
   async connectLive() {
     this.clearReconnect();
     const username = (this.config.username || '').trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?tiktok\.com\/@?/, '').replace(/\/.*$/, '');
@@ -642,8 +684,15 @@ class Channel {
     this.bindLiveEvents(conn);
 
     try {
-      await conn.connect();
+      const state = await conn.connect();
       if (this.connection !== conn) return;
+      conn.faiscaRoomId = conn.roomId || state?.roomId || '';
+      conn.faiscaConnected = true;
+      if (!this.syncLiveSession(username, conn.faiscaRoomId, true)) {
+        this.scheduleReconnect(30, 'Aguardando uma nova transmissão.');
+        await this.dropConnection();
+        return;
+      }
       this.setConn('conectado', `Conectado na live de @${username}!`);
       fetchTikTokGiftList(conn).catch(e => console.error('[presentes]', e?.message || e));
     } catch (err) {
@@ -672,7 +721,13 @@ class Channel {
   }
 
   bindLiveEvents(conn) {
-    const on = (ev, fn) => conn.on(ev, d => { if (this.connection === conn) { try { fn(d || {}); } catch (e) { console.error(e); } } });
+    const on = (ev, fn, liveData = true) => conn.on(ev, d => {
+      if (this.connection !== conn) return;
+      try {
+        if (liveData && !this.syncLiveSession(this.conn.username, conn.roomId || conn.faiscaRoomId, !!conn.faiscaConnected)) return;
+        fn(d || {});
+      } catch (e) { console.error(e); }
+    });
     on(WebcastEvent.CHAT, d => this.handleEvent({ type: 'chat', user: normUser(d.user), comment: d.comment || d.content || '' }));
     on(WebcastEvent.GIFT, d => {
       const g = d.giftDetails || d.gift || {};
@@ -707,10 +762,10 @@ class Channel {
     on(WebcastEvent.MEMBER, d => this.handleEvent({ type: 'join', user: normUser(d.user) }));
     on(WebcastEvent.LIKE, d => this.handleEvent({ type: 'like', user: normUser(d.user), likes: { count: Number(d.likeCount ?? d.count ?? 1), total: Number(d.totalLikeCount ?? d.total ?? 0) } }));
     if (WebcastEvent.SUBSCRIBE) on(WebcastEvent.SUBSCRIBE, d => this.handleEvent({ type: 'subscribe', user: normUser(d.user) }));
-    on(WebcastEvent.ROOM_USER, d => { const v = Number(d.viewerCount ?? d.total ?? 0); if (v) { this.stats.viewers = v; this.emit('stats', this.publicStats()); } });
-    on(WebcastEvent.STREAM_END, () => { this.addLog('sistema', 'A live terminou.'); this.scheduleReconnect(30, 'A live terminou.'); });
-    on(ControlEvent.DISCONNECTED, () => { if (this.wantConnected) this.scheduleReconnect(10, 'A conexão caiu.'); });
-    on(ControlEvent.ERROR, e => this.addLog('erro', String(e?.info || e?.message || e).slice(0, 200)));
+    on(WebcastEvent.ROOM_USER, d => { const v = Number(d.viewerCount ?? d.total ?? 0); if (v) { this.stats.viewers = v; this.dirty = true; this.emit('stats', this.publicStats()); } });
+    on(WebcastEvent.STREAM_END, () => { this.endLiveSession(); this.addLog('sistema', 'A live terminou.'); this.scheduleReconnect(30, 'A live terminou.'); }, false);
+    on(ControlEvent.DISCONNECTED, () => { if (this.wantConnected) this.scheduleReconnect(10, 'A conexão caiu.'); }, false);
+    on(ControlEvent.ERROR, e => this.addLog('erro', String(e?.info || e?.message || e).slice(0, 200)), false);
   }
 
   // ---------------- Pontos ----------------
@@ -721,12 +776,15 @@ class Channel {
     const before = this.levelOf(p.p);
     p.p += amount; p.n = user.nickname || p.n; p.a = user.avatar || p.a;
     this.points[user.uniqueId] = p;
+    const live = this.livePoints[user.uniqueId] || {n:p.n,a:p.a,p:0};
+    live.p += amount; live.n=p.n; live.a=p.a;
+    this.livePoints[user.uniqueId]=live;
     this.dirty = true;
     const after = this.levelOf(p.p);
     if (after > before && after > 1) this.emit('levelup', { user, level: after });
   }
-  topPoints(n = 10) {
-    return Object.entries(this.points)
+  topPoints(n = 10, sessionOnly = false) {
+    return Object.entries(sessionOnly ? this.livePoints : this.points)
       .map(([uniqueId, p]) => ({ uniqueId, nickname: p.n, avatar: p.a, points: Math.floor(p.p), level: this.levelOf(p.p) }))
       .sort((a, b) => b.points - a.points).slice(0, n);
   }
@@ -753,6 +811,7 @@ class Channel {
     ev.t = Date.now();
     const u = ev.user, P = this.config.points, T = this.config.timer, S = this.stats;
     this.lastActivity = Date.now();
+    this.dirty = true;
 
     switch (ev.type) {
       case 'chat': S.messages++; this.addPoints(u, P.perChat); if (this.isPremium()) this.arena.onChat(u, ev.comment); break;
@@ -898,7 +957,7 @@ class Channel {
     const alert = {
       screen: Number.isInteger(o.screen) && o.screen >= 1 && o.screen <= 100 ? o.screen : 1,
       videoBehind: o.videoBehind === true,
-      id: uid(), rule: r.name, show: !!o.show, text: this.fill(template, ev), image: image || '',
+      id: uid(), rule: r.name, eventType: ev.type, show: !!o.show, text: this.fill(template, ev), image: image || '',
       imageKind, avatar, giftImage, gift: ev.gift ? { name: ev.gift.name, count: ev.gift.count, total: ev.gift.total } : null,
       user: ev.user ? { uniqueId: ev.user.uniqueId, nickname: ev.user.nickname } : null,
       duration: Number(o.duration) || 5, color: o.color || '#ff4d6d', animation: o.animation || 'pop',
@@ -1028,7 +1087,7 @@ setInterval(() => { for (const ch of channels.values()) ch.tick(); }, 500);
 setInterval(() => {
   for (const ch of channels.values()) {
     if (ch.dirty) ch.save();
-    ch.emit('pointsTop', ch.topPoints(10));
+    ch.emit('pointsTop', ch.topPoints(10, true));
     const listeners = (io.sockets.adapter.rooms.get(ch.room)?.size || 0) + (io.sockets.adapter.rooms.get(ch.room + ':edits')?.size || 0);
     if (listeners) ch.lastActivity = Date.now();
     if (!listeners && Date.now() - ch.lastActivity > IDLE_DISCONNECT_MIN * 60000) {
@@ -1311,7 +1370,7 @@ app.get('/api/presentes', (req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
+  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10, true), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
 });
 app.post('/api/screens', auth, (req,res)=>{
   const ch=req.ch, names=ch.config.alertScreens;
@@ -1425,7 +1484,7 @@ app.post('/api/ranks/:kind/reset', auth, (req, res) => {
   ch.dirty = true; ch.emit('stats', ch.publicStats());
   res.json({ ok: true });
 });
-app.post('/api/points/reset', auth, (req, res) => { req.ch.points = {}; req.ch.dirty = true; req.ch.emit('pointsTop', []); res.json({ ok: true }); });
+app.post('/api/points/reset', auth, (req, res) => { req.ch.points = {}; req.ch.livePoints = {}; req.ch.dirty = true; req.ch.emit('pointsTop', []); res.json({ ok: true }); });
 app.post('/api/points/set', auth, (req, res) => {
   const { uniqueId, points } = req.body || {};
   const p = req.ch.points[uniqueId];
@@ -1809,7 +1868,7 @@ io.on('connection', socket => {
   socket.emit('config', socket.data.admin ? ch.config : ch.overlayConfig());
   socket.emit('stats', ch.publicStats());
   socket.emit('timer', ch.timerState());
-  socket.emit('pointsTop', ch.topPoints(10));
+  socket.emit('pointsTop', ch.topPoints(10, true));
   socket.emit('battle', ch.battleState());
   socket.emit('arena', ch.arena.state());
   socket.emit('premiumState', { active: ch.isPremium() });
