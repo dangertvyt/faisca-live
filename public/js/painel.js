@@ -271,9 +271,30 @@ function manualMediaAlert() {
 }
 
 // ---------- Vozes ----------
-function renderVoices() {}
-function testVoice() { toast('Narração temporariamente desativada.'); }
-function speakLive() { toast('Narração temporariamente desativada.'); }
+function renderVoices() {
+  if(!me||!cfg)return;
+  const select=$('#voice-select'),voices=me.fish?.voices||[{id:'',name:'Voz padrão do Fish Audio'}];
+  select.innerHTML=voices.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.name)+'</option>').join('');
+  select.value=cfg.tts.fishVoice||'';
+  $('#fish-link').value=overlayUrl('fish-voice');
+  $('#fish-status').textContent=me.fish?.ready?'Disponível · saldo de limite diário: '+fmt(me.fish.remaining)+' caracteres (não é saldo financeiro).':'Aguardando configuração do administrador.';
+}
+let fishTesting=false;
+async function fishAction(preview){
+  if(fishTesting)return;
+  fishTesting=true;
+  try{
+    FaiscaAudio.unlock();
+    clearTimeout(saveTimer);await api('/api/config',cfg);
+    const r=await api('/api/speak',{text:$('#tts-test').value,preview});
+    if(preview)FaiscaAudio.playFish(r);else toast('Fala enviada ao OBS.');
+  }catch{}finally{
+    try{me.fish=await api('/api/fish/status');renderVoices();}catch{}
+    fishTesting=false;
+  }
+}
+function testVoice(){fishAction(true);}
+function speakLive(){fishAction(false);}
 
 // ---------- Regras ----------
 const TRIGGER_LABEL = {
@@ -293,7 +314,7 @@ function ruleSpeechChanged() {
   R('tts').disabled = !enabled;
   R('tts-status').textContent = !enabled
     ? 'Desativado nesta regra. O texto escrito permanece salvo.'
-    : 'Texto salvo para uma futura integração. A narração está pausada.';
+    : 'A fala usa Fish Audio quando habilitado na conta e a fonte de voz estiver aberta.';
 }
 function canAddRule(){
   if(cfg.rules.length>=100){toast('Limite de 100 regras atingido.');return false;}
@@ -313,7 +334,7 @@ function renderRules() {
     if (r.sound?.src) chips.push('🔊 ' + soundName(r.sound.src));
     if (r.video?.file) chips.push('🎬 ' + r.video.file);
     if (r.overlay?.show) chips.push('🖼 alerta');
-    if (ruleSpeechEnabled(r)) chips.push('🗣 Fala pausada');
+    if (ruleSpeechEnabled(r)) chips.push('🗣 Fala Fish Audio');
     if (r.keyAction?.enabled !== false && r.keyAction?.keys?.length) chips.push('⌨ '+r.keyAction.keys.map(keyLabel).join(' + '));
     if (r.wheel) chips.push('🎡 roleta');
     if (Number(r.timerAdd)) chips.push(`⏱ ${r.timerAdd > 0 ? '+' : ''}${r.timerAdd}s`);
@@ -583,6 +604,7 @@ function overlayUrl(w, extra = {}) {
   return `${location.origin}/${/^arena/.test(w) ? 'arena' : 'overlay'}?${q}`;
 }
 const WIDGETS = [
+  ['fish-voice', 'Voz Fish Audio', 'Fonte exclusiva de voz para chat e regras. Adicione uma única vez ao OBS; não reproduz os sons e vídeos das telas.'],
   ['baus', 'Baús para abrir', 'Mostra quem enviou e quantos baús detectados aguardam abertura. Teste no simulador; copie o link para o OBS.'],
   ['edits', '🎬 Presentes com edit', 'Mostra os presentes das regras ativas com vídeo. Copie este link como uma segunda fonte. A lista muda ao salvar as regras.'],
   ['chat', '💬 Chat', 'As mensagens do chat na tela.'],
@@ -669,7 +691,7 @@ function renderOverlays() {
     const url = overlayUrl(w);
     return `<div class="card"><h3>${w==='baus'?royalIcon('bau-tesouro'):w==='topmoedas'?royalIcon('diamante-moedas'):''} ${title}</h3><p class="muted" style="font-size:.9rem">${desc}</p>
       <div class="overlay-link" style="margin-bottom:10px"><input type="text" readonly value="${esc(url)}"><button class="btn sm" data-copy>Copiar</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a></div>
-      ${w !== 'audio' ? `<div class="wpreview"><iframe loading="lazy" data-preview="${w}" title="Prévia ${esc(title)}"></iframe></div>` : ''}</div>`;
+      ${!['audio','fish-voice'].includes(w) ? `<div class="wpreview"><iframe loading="lazy" data-preview="${w}" title="Prévia ${esc(title)}"></iframe></div>` : ''}</div>`;
   }).join('');
   refreshPreviews();
 }

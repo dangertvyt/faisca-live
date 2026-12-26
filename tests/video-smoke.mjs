@@ -75,9 +75,9 @@ assert.equal(await audio.playVideo({file:'video.webm',volume:1,maxSeconds:1}),tr
 assert.equal(audioVideos[0].removed,true);
 const panel=read('public/painel.html'), overlay=read('public/overlay.html'), panelJs=read('public/js/painel.js');
 for(const id of ['video-upload','video-uploads','manual-video','r-video','r-video-max','r-video-volume','google-voice-status']) assert.ok(panel.includes('id="'+id+'"'));
-assert.match(panel, /id="voice-select" disabled/);
+assert.match(panel, /id="voice-select" data-bind="tts.fishVoice"/);
 assert.match(panelJs,/normalize|video: R\('video'\)/);
 assert.match(overlay,/a\.show !== false \|\| a\.video/);
 assert.match(overlay,/playVideo\(a.video, video, !PLAY_AUDIO/);assert.doesNotMatch(panelJs,/FaiscaAudio.alert\(/);
 assert.match(server,/alert\.show \|\| alert\.sound \|\| alert\.tts \|\| alert\.video/);
-console.log('OK: formatos, upload isolado, duplicatas, limites, reprodução simulada e narração pausada.');
+console.log('OK: formatos, upload isolado, duplicatas, limites, reprodução simulada e voz legada desativada.');

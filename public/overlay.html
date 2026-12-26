@@ -285,14 +285,14 @@
 
 <script src="/js/edit-board.js"></script>
 <script src="/socket.io/socket.io.js"></script>
-<script src="/js/audio.js?v=6.12"></script>
+<script src="/js/audio.js?v=6.17"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const KEY = q.get('k') || '';
 const W = q.get('w') || 'alertas';
 const ALERT_SCREEN = /^(?:[1-9][0-9]?|100)$/.test(q.get('screen') || '') ? Number(q.get('screen')) : 1;
 const PREVIEW = q.has('preview');
-const PLAY_AUDIO = (W === 'audio' || (W === 'alertas' ? q.get('audio') !== '0' : q.get('audio') === '1')) && !PREVIEW;
+const PLAY_AUDIO = (W === 'audio' || W === 'fish-voice' || (W === 'alertas' ? q.get('audio') !== '0' : q.get('audio') === '1')) && !PREVIEW;
 const GOAL_ID = q.get('g');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
@@ -755,7 +755,7 @@ function renderChests(c) {
   $('chest-senders').textContent=c.senders?.length?'Enviado por '+c.senders.join(', '):c.last?'Último: '+c.last:'Nenhum baú detectado';
   $('chest-note').textContent=testOnly?'SIMULAÇÃO':c.unknown?'Horário de abertura não informado pelo TikTok': 'Baús detectados nesta live';
 }
-const socket = io({ auth: { overlay: KEY, widget: W, screen: ALERT_SCREEN } });
+const socket = io({ auth: { overlay: KEY, widget: W, screen: ALERT_SCREEN, preview: PREVIEW } });
 if (W === 'edits') setupEditBoard(socket, $('edits'), PREVIEW);
 socket.on('chests', c=>{if(!PREVIEW||c.pending||c.unknown||c.test)renderChests(c)});
 socket.on('connect', () => $('offline').style.display = 'none');
@@ -771,6 +771,7 @@ socket.on('alert', a => {
   } else if(W==='audio' && PLAY_AUDIO) FaiscaAudio.alert(a);
 });
 document.addEventListener('pointerdown',()=>{if(PLAY_AUDIO)FaiscaAudio.unlock()});
+socket.on('fishSpeech', packet=>{if(W==='fish-voice'&&PLAY_AUDIO)FaiscaAudio.playFish(packet)});
 socket.on('speak', s => { if (PLAY_AUDIO) FaiscaAudio.say(s.text); });
 socket.on('chat', addChat);
 socket.on('emojis', e => rain(e.emojis));

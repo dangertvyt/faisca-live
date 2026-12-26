@@ -168,6 +168,11 @@
     setVideoBase: b => { videoBase = b; },
     setTts: () => {},
     voices, playSound, playVideo, speak, enqueue, clear, skip,
+    playFish: packet => {
+      if(typeof packet?.audio!=='string'||packet.audio.length>1400000||!/^[A-Za-z0-9+/=]+$/.test(packet.audio))return;
+      if(queue.length>=8)queue.shift();
+      enqueue(()=>playUrl('data:audio/mpeg;base64,'+packet.audio,Math.max(0,Math.min(1,Number(packet.volume??1)))));
+    },
     queueLength: () => queue.length + (busy ? 1 : 0),
     // Toca um alerta (som e depois fala)
     alert: (a, options = {}) => enqueue(async () => {

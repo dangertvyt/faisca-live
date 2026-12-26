@@ -14,6 +14,7 @@ import { TikTokLiveConnection, WebcastEvent, ControlEvent, fetchRoomGiftsFromEul
 import { Arena, arenaDefaults, ARENA_EFFECTS, ARENA_PRESETS } from './arena.js';
 import { parseDesktopGoogle, desktopRedirect, DesktopGoogleCodes } from './desktop-google.js';
 import { normalizeKeyAction } from './key-actions.js';
+import { FishSpeech } from './fish-speech.js';
 import { ChestTracker, normalizeChest } from './chests.js';
 import { editGifts } from './edits.js';
 import { TTS_VOICE, safeVideoName, validVideoName, validVideoHeader, normalizeVideoAction } from './video.js';
@@ -52,6 +53,7 @@ const mpClient = MP_TOKEN ? new MercadoPagoConfig({ accessToken: MP_TOKEN, optio
 fs.mkdirSync(CHANNELS_DIR, { recursive: true });
 fs.mkdirSync(SOUNDS_ROOT, { recursive: true });
 fs.mkdirSync(VIDEOS_ROOT, { recursive: true });
+const fishSpeech = new FishSpeech({file:path.join(DATA_DIR,'fish-usage.json')});
 
 const uid = (n = 8) => crypto.randomBytes(n).toString('base64url').slice(0, n + 2);
 const noEmoji = s => String(s || '').replace(/\p{Extended_Pictographic}/gu, '').trim();
@@ -67,7 +69,7 @@ function defaultConfig() {
     username: '',
     signApiKey: '',
     tts: {
-      enabled: true, mode: 'all', prefix: '!', template: '{nome} disse: {mensagem}',
+      fishEnabled: false, fishVoice: '', enabled: true, mode: 'all', prefix: '!', template: '{nome} disse: {mensagem}',
       voice: TTS_VOICE, rate: 1, pitch: 1, volume: 1, maxLength: 150, readName: true,
       skipLinks: true, skipCommands: true, minPoints: 0, cooldownPerUser: 0,
       blockedWords: [], blockedUsers: [], readEvents: true, onlyFollowers: false
@@ -578,10 +580,23 @@ class Channel {
   }
   overlayConfig() { const { signApiKey, obs, ...rest } = this.config; return { ...rest, rules: (rest.rules || []).map(({ keyAction, ...rule }) => rule) }; }
 
-  // Pausa global: inclusive overlays antigos não recebem texto para narrar.
+  // A voz tem uma fonte única: nunca é duplicada nas telas de alertas.
+  voiceSocket() {
+    return io.sockets.adapter.rooms.get(this.room + ':fish-voice')?.values().next().value;
+  }
+  async queueFish(text, manual=false) {
+    if(this.config.tts.fishEnabled!==true)throw new Error('Ative a voz Fish Audio em Texto-para-fala.');
+    if(!this.voiceSocket())throw new Error('Adicione a fonte Voz Fish Audio ao OBS primeiro.');
+    const audio=await fishSpeech.synthesize(this.id,text,this.config.tts);
+    const target=this.voiceSocket();
+    if(target && this.config.tts.fishEnabled===true)io.to(target).emit('fishSpeech',audio);
+    else if(manual)throw new Error('A fonte de voz foi desconectada.');
+  }
+  // Fluxo legado não retorna texto narrável a overlays antigos.
   emit(ev, data) {
-    if (ev === 'speak') return;
+    if (ev === 'speak') { this.queueFish?.(data?.text).catch(()=>{}); return; }
     if (ev === 'alert' && data?.tts) {
+      this.queueFish?.(data.tts).catch(()=>{});
       data = { ...data, tts: '' };
       if (!data.show && !data.sound && !data.video) return;
     }
@@ -1397,7 +1412,7 @@ app.get('/api/presentes', (req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   const ch = req.ch;
-  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10, true), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY });
+  res.json({ referredBy: ch.acc.referredBy || '', affiliateOpen: site.affiliate.enabled || !!ch.acc.affiliate, account: { hasPassword: !!ch.acc.hash, google: ch.acc.google ? { email: ch.acc.google.email } : null, googleReady }, premium: ch.premiumInfo(), plans: PLANS, paymentsReady: !!mpClient, login: ch.acc.login, overlayKey: ch.acc.overlayKey, config: ch.config, conn: ch.conn, stats: ch.publicStats(), timer: ch.timerState(), log: ch.log.slice(-80), gifts: ch.giftList(), giftFetch: ch.isAdmin() ? giftFetchInfo() : null, pointsTop: ch.topPoints(10, true), battle: ch.battleState(), arena: ch.arena.state(), arenaEffects: ARENA_EFFECTS, arenaPresets: ARENA_PRESETS, sounds: ch.listSounds(), videos: ch.listVideos(), videoMaxMb: MAX_VIDEO_MB, videoLimit: MAX_VIDEOS, siteKey: !!SITE_EULER_KEY, fish: fishSpeech.status(ch.id) });
 });
 app.post('/api/screens', auth, (req,res)=>{
   const ch=req.ch, names=ch.config.alertScreens;
@@ -1461,8 +1476,19 @@ app.post('/api/rule/test', auth, (req, res) => {
 app.post('/api/stats/reset', auth, (req, res) => { const ch = req.ch; ch.stats = ch.emptyStats(); ch.likeCounters.clear(); ch.emit('stats', ch.publicStats()); res.json({ ok: true }); });
 app.post('/api/timer/:action', auth, (req, res) => { req.ch.timerAction(req.params.action, Number(req.body?.seconds) || 0); res.json(req.ch.timerState()); });
 app.post('/api/wheel/spin', auth, (req, res) => { req.ch.spinWheel(null); res.json({ ok: true }); });
-app.post('/api/speak', auth, (req, res) => {
-  res.status(503).json({ error: 'Narração temporariamente desativada.' });
+app.get('/api/fish/status',auth,(req,res)=>res.json(fishSpeech.status(req.ch.id)));
+app.post('/api/speak', auth, async (req, res) => {
+  const text=req.body?.text;
+  if(typeof text!=='string'||!text.trim())return res.status(400).json({error:'Escreva um texto.'});
+  try {
+    if(req.ch.config.tts.fishEnabled!==true)throw new Error('Ative a voz Fish Audio primeiro.');
+    if(req.body?.preview===true){
+      res.set('Cache-Control','no-store');
+      return res.json({ok:true,...await fishSpeech.synthesize(req.ch.id,text,req.ch.config.tts)});
+    }
+    await req.ch.queueFish(text,true);
+    res.json({ok:true});
+  }catch(e){res.status(409).json({error:e.message});}
 });
 app.post('/api/alert', auth, (req, res) => {
   const b = req.body || {};
@@ -1884,7 +1910,8 @@ io.on('connection', socket => {
   }
   if (!socket.data.admin) {
     const {widget, screen} = socket.handshake.auth;
-    if (widget === 'audio') socket.join(ch.room + ':audio');
+    if (widget === 'fish-voice' && socket.handshake.auth.preview!==true) socket.join(ch.room + ':fish-voice');
+    else if (widget === 'audio') socket.join(ch.room + ':audio');
     else if (!widget || widget === 'alertas') {
       const n = Number.isInteger(screen) && screen >= 1 && screen <= 100 ? screen : 1;
       socket.join(ch.room + ':screen:' + n);

@@ -1,3 +1,21 @@
+# Faísca Live V6.17 — Voz Fish Audio (integração compartilhada)
+
+A chave e os créditos da API são do proprietário do Faísca. Não há chave no painel, na fonte do OBS ou no código publicado.
+
+## Configurar no Railway
+Na aba Variables, configure FISH_API_KEY com uma chave de API válida gerada no Fish Audio (não cole no chat nem no GitHub). Configure FISH_DAILY_CHARS (limite global diário de caracteres) e FISH_USER_DAILY_CHARS (limite diário por conta). Sem chave ou sem os dois limites positivos, a função permanece indisponível. Nenhuma política de cobrança ou Premium foi alterada. Escolha os limites de acordo com seu orçamento; o controle não equivale ao saldo financeiro do Fish Audio. Configure também o limite de gastos da chave diretamente no provedor, se disponível. Preserve o volume DATA_DIR e execute uma única instância de servidor para manter a contabilidade persistente. O limite reinicia à meia-noite UTC e inclui reservas antes de solicitações, inclusive solicitações com erro de retorno. Não há nova tentativa automática.
+
+Opcional: FISH_AUDIO_VOICES, lista de vozes autorizadas no formato Nome:ID,Nome:ID (IDs de 32 hexadecimais). Cadastre vozes disponíveis e autorizadas para a sua conta; sem IDs a API usa a voz padrão, sem garantia de timbre específico. O motor usa s3-pro, MP3. Não há clonagem automática de vozes. Documentação: https://docs.fish.audio/features/text-to-speech
+
+## Usar
+1. Publique os arquivos mantendo a estrutura e os dados existentes.
+2. Abra Texto-para-fala, habilite Fish Audio explicitamente, escolha voz, filtros, velocidade e volume.
+3. Copie o link Voz Fish Audio para UMA fonte de navegador do OBS. Ative Controlar áudio pelo OBS. Mantenha essa fonte ativa nas cenas; não abra o mesmo link em outros navegadores durante a live. O servidor envia uma cópia para o primeiro cliente ativo. A fala do chat e de regras sai nessa fonte exclusiva, enquanto sons e vídeos permanecem nas suas telas anteriores. O botão Testar gera voz no painel e consome créditos.
+4. Em Ações e eventos, marque Ativar fala nesta regra e personalize o texto. Baús, seguidores e presentes usam os gatilhos existentes. Ajuste leitura do chat ou prefixos conforme necessário. Mensagens em excesso são descartadas durante a saturação; não são geradas automaticamente se não houver cliente OBS de voz. Há espaçamento de 3 segundos por conta, máximo de 2 requisições simultâneas no servidor, e fila de reprodução de até 8 falas pendentes. Os textos selecionados para narração são enviados ao provedor.
+
+## Validação
+Testes locais simularam a API e comprovaram o envio único à fonte OBS, ausência de chave no status, limites diários, persistência, controle de concorrência, falhas conservadoras, configuração sem adesão inicial e preservação dos recursos anteriores. Não foram feitas chamadas reais ou pagas ao Fish Audio nem a validação no OBS do usuário. A voz precisa de créditos de API (distintos de créditos de criação no site). Não precisa reinstalar o aplicativo Windows.
+
 # Faísca Live V6.16 — Baús e animações
 
 - Nova overlay independente: Overlays → Baús para abrir. Copie o link para uma fonte de navegador no OBS. Mostra o número de baús detectados aguardando o horário de abertura e o remetente; não exibe cronômetro. Recebimento, deduplicação, atualização do contador e restauração na mesma live ficam no servidor.
