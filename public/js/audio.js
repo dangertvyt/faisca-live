@@ -159,6 +159,19 @@
   }
   function clear() { queue.length = 0; skip(); }
 
+  // Fila exclusiva para voz: links curtos expiram, jamais acumulam falas antigas.
+  const fishQueue=[];let fishBusy=false,fishCancel=null;
+  async function pumpFish(){
+    if(fishBusy)return;fishBusy=true;
+    try{
+      while(fishQueue.length){
+        const task=fishQueue.shift();if(task.expires<Date.now())continue;
+        fishCancel=new AbortController();
+        await playUrl(task.url,task.volume,fishCancel.signal);
+      }
+    }finally{fishCancel=null;fishBusy=false;}
+  }
+  function clearFish(){fishQueue.length=0;fishCancel?.abort();}
   window.FaiscaAudio = {
     PRESETS,
     unlock: () => { getCtx(); },
@@ -168,10 +181,16 @@
     setVideoBase: b => { videoBase = b; },
     setTts: () => {},
     voices, playSound, playVideo, speak, enqueue, clear, skip,
+    clearFish,
     playFish: packet => {
+      const volume=Math.max(0,Math.min(1,Number(packet?.volume??1)));
+      if(typeof packet?.url==='string'&&/^\/api\/fish\/stream\/[a-f0-9]{48}$/.test(packet.url)){
+        if(fishQueue.length>=2)fishQueue.shift();
+        fishQueue.push({url:packet.url,volume,expires:Date.now()+12000});pumpFish().catch(console.warn);return;
+      }
       if(typeof packet?.audio!=='string'||packet.audio.length>1400000||!/^[A-Za-z0-9+/=]+$/.test(packet.audio))return;
-      if(queue.length>=8)queue.shift();
-      enqueue(()=>playUrl('data:audio/mpeg;base64,'+packet.audio,Math.max(0,Math.min(1,Number(packet.volume??1)))));
+      if(fishQueue.length>=2)fishQueue.shift();
+      fishQueue.push({url:'data:audio/mpeg;base64,'+packet.audio,volume,expires:Date.now()+12000});pumpFish().catch(console.warn);
     },
     queueLength: () => queue.length + (busy ? 1 : 0),
     // Toca um alerta (som e depois fala)

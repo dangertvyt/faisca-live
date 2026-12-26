@@ -587,6 +587,13 @@ class Channel {
   async queueFish(text, manual=false) {
     if(this.config.tts.fishEnabled!==true)throw new Error('Ative a voz Fish Audio em Texto-para-fala.');
     if(!this.voiceSocket())throw new Error('Adicione a fonte Voz Fish Audio ao OBS primeiro.');
+    const initial=this.voiceSocket();
+    const client=io.sockets.sockets?.get(initial);
+    if(client?.handshake.auth?.fishStream===true){
+      const packet=fishSpeech.issueStream(this.id,text,this.config.tts,()=>this.config.tts.fishEnabled===true&&this.voiceSocket()===initial);
+      io.to(initial).emit('fishSpeech',packet);return;
+    }
+    // Compatibilidade com overlays antigos até recarregarem.
     const audio=await fishSpeech.synthesize(this.id,text,this.config.tts);
     const target=this.voiceSocket();
     if(target && this.config.tts.fishEnabled===true)io.to(target).emit('fishSpeech',audio);
@@ -1481,6 +1488,32 @@ app.post('/api/wheel/spin', auth, (req, res) => { req.ch.spinWheel(null); res.js
 app.get('/api/fish/voices',auth,async(req,res)=>{
   try{res.set('Cache-Control','no-store');res.json(await fishSpeech.listVoices({q:req.query.q,language:req.query.language,page:req.query.page}));}
   catch{res.status(503).json({error:'Biblioteca Fish Audio indisponível. Confira a chave e tente novamente em instantes.'});}
+});
+// Link temporário e de uso único; a chave do provedor jamais sai do servidor.
+app.get('/api/fish/stream/:token',async(req,res)=>{
+  if(req.method!=='GET')return res.status(405).end();
+  const ticket=fishSpeech.takeStream(req.params.token);
+  if(!ticket)return res.status(404).end();
+  const abort=new AbortController();
+  res.on('close',()=>abort.abort());
+  res.set({'Cache-Control':'private, no-store','Content-Type':'audio/mpeg','Accept-Ranges':'none','X-Accel-Buffering':'no','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
+  try{
+    await fishSpeech.synthesize(ticket.id,ticket.text,ticket.settings,{signal:abort.signal,onChunk:chunk=>{
+      if(abort.signal.aborted||!ticket.allowed())throw new Error('cancelado');
+      if(res.write(chunk))return;
+      return new Promise((resolve,reject)=>{
+        const cleanup=()=>{res.off('drain',drained);abort.signal.removeEventListener('abort',closed);};
+        const drained=()=>{cleanup();resolve();};
+        const closed=()=>{cleanup();reject(new Error('cancelado'));};
+        res.once('drain',drained);abort.signal.addEventListener('abort',closed,{once:true});
+        if(abort.signal.aborted)closed();
+      });
+    }});
+    if(!res.destroyed)res.end();
+  }catch(e){
+    if(!res.headersSent&&!res.destroyed)res.status(409).type('text/plain').end(e.message);
+    else if(!res.destroyed)res.destroy();
+  }
 });
 app.get('/api/fish/status',auth,(req,res)=>res.json(fishSpeech.status(req.ch.id)));
 app.post('/api/speak', auth, async (req, res) => {

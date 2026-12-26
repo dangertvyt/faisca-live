@@ -285,7 +285,7 @@
 
 <script src="/js/edit-board.js"></script>
 <script src="/socket.io/socket.io.js"></script>
-<script src="/js/audio.js?v=6.17"></script>
+<script src="/js/audio.js?v=6.20"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const KEY = q.get('k') || '';
@@ -755,13 +755,13 @@ function renderChests(c) {
   $('chest-senders').textContent=c.senders?.length?'Enviado por '+c.senders.join(', '):c.last?'Último: '+c.last:'Nenhum baú detectado';
   $('chest-note').textContent=testOnly?'SIMULAÇÃO':c.unknown?'Horário de abertura não informado pelo TikTok': 'Baús detectados nesta live';
 }
-const socket = io({ auth: { overlay: KEY, widget: W, screen: ALERT_SCREEN, preview: PREVIEW } });
+const socket = io({ auth: { overlay: KEY, widget: W, screen: ALERT_SCREEN, preview: PREVIEW, fishStream: W==='fish-voice' } });
 if (W === 'edits') setupEditBoard(socket, $('edits'), PREVIEW);
 socket.on('chests', c=>{if(!PREVIEW||c.pending||c.unknown||c.test)renderChests(c)});
 socket.on('connect', () => $('offline').style.display = 'none');
-socket.on('disconnect', () => { const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
+socket.on('disconnect', () => { if(W==='fish-voice')FaiscaAudio.clearFish(); const o = $('offline'); if (o && !PREVIEW) o.style.display = 'block'; });
 socket.on('authError', () => { document.body.innerHTML = '<div style="padding:20px;font:16px sans-serif;background:#000a">Este link de overlay não vale mais. Copie o link novo no painel.</div>'; });
-socket.on('config', c => { cfg = c; applyVisual(); FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
+socket.on('config', c => { cfg = c; if(W==='fish-voice'&&c.tts?.fishEnabled!==true)FaiscaAudio.clearFish(); applyVisual(); FaiscaAudio.setTts(c.tts); renderGoals(); renderBoard(); renderBattle(); if (PREVIEW) demo(); });
 socket.on('stats', s => { if (PREVIEW && W === 'ultimoapoio' && !s.ranks?.coins?.last) return; if (PREVIEW && demoStats) { const B = BOARDS[W]; if ((B && s.ranks && s.ranks[B.k] && s.ranks[B.k].total) || (W === 'ultimoapoio' && s.ranks?.coins?.last)) demoStats = false; else return; } stats = s; renderGoals(); renderRanking(); renderBoard(); renderSupport(); });
 socket.on('timer', t => { timerLocal = { running: t.running, remaining: PREVIEW && !t.remaining ? 4530000 : t.remaining, at: Date.now() }; $('t-title').textContent = t.title || ''; });
 socket.on('timerAdded', timerAdded);

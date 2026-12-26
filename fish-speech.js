@@ -1,5 +1,6 @@
 // Shared Fish Audio integration. Secrets and metering stay on the server.
 import fs from 'node:fs';
+import {randomBytes} from 'node:crypto';
 const MODEL='s3-pro-free';
 const validLimit=v=>Number.isSafeInteger(Number(v))&&Number(v)>0?Number(v):0;
 const bounded=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):fallback;
@@ -14,7 +15,7 @@ export class FishSpeech {
       const id=entry.slice(i+1).trim(),name=entry.slice(0,i).trim();
       if(name&&/^[a-f0-9]{32}$/i.test(id)&&!this.voices.some(v=>v.id===id))this.voices.push({id,name:name.slice(0,60)});
     }
-    this.file=file;this.fetcher=fetcher;this.now=now;this.inFlight=new Set();this.last=new Map();this.ledger=null;this.catalog=new Map();this.catalogPages=new Map();this.catalogInFlight=0;this.catalogTimes=[];
+    this.file=file;this.fetcher=fetcher;this.now=now;this.inFlight=new Set();this.last=new Map();this.ledger=null;this.catalog=new Map();this.catalogPages=new Map();this.catalogInFlight=0;this.catalogTimes=[];this.audioCache=new Map();this.cacheBytes=0;this.tickets=new Map();
     if(file)try{this.ledger=JSON.parse(fs.readFileSync(file,'utf8'))}catch(e){if(e.code!=='ENOENT')this.ledgerBroken=true;}
     if(this.ledger&&(!this.ledger.users||!Number.isSafeInteger(this.ledger.total)||this.ledger.total<0||typeof this.ledger.day!=='string'))this.ledgerBroken=true;
     if(this.ledger&&Object.values(this.ledger.users||{}).some(n=>!Number.isSafeInteger(n)||n<0))this.ledgerBroken=true;
@@ -77,24 +78,65 @@ export class FishSpeech {
     try{const tmp=this.file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(next),{mode:0o600});fs.renameSync(tmp,this.file);this.ledger=next;}
     catch{this.ledgerBroken=true;throw new Error('Controle de consumo indisponível.');}
   }
-  async synthesize(id,text,settings={}){
+  cleanText(text){return typeof text==='string'?[...text.trim()].slice(0,240).join(''):'';}
+  issueStream(id,text,settings={},allowed=()=>true){
     if(!this.ready)throw new Error('Fish Audio ainda não configurado pelo administrador.');
-    text=typeof text==='string'?[...text.trim()].slice(0,240).join(''):'';
+    text=this.cleanText(text);if(!text)throw new Error('Escreva um texto para falar.');
+    const now=this.now();
+    for(const [token,t] of this.tickets)if(t.expires<=now)this.tickets.delete(token);
+    if(this.tickets.size>=100||[...this.tickets.values()].filter(t=>t.id===id).length>=3)throw new Error('Fila de voz ocupada.');
+    const token=randomBytes(24).toString('hex');
+    this.tickets.set(token,{id,text,settings:{fishVoice:settings.fishVoice,volume:settings.volume},allowed,expires:now+15000});
+    return {url:'/api/fish/stream/'+token,volume:bounded(settings.volume,0,1,1),expiresIn:15000};
+  }
+  takeStream(token){
+    if(typeof token!=='string'||!/^[a-f0-9]{48}$/.test(token))return null;
+    const t=this.tickets.get(token);this.tickets.delete(token);
+    return t&&t.expires>this.now()&&t.allowed()?t:null;
+  }
+  cacheGet(key){
+    const item=this.audioCache.get(key);
+    if(!item)return null;
+    if(item.expires<=this.now()){this.audioCache.delete(key);this.cacheBytes-=item.audio.length;return null;}
+    return item.audio;
+  }
+  cachePut(key,audio){
+    const prev=this.audioCache.get(key);
+    if(prev){this.cacheBytes-=prev.audio.length;this.audioCache.delete(key);}
+    while(this.audioCache.size>=100||this.cacheBytes+audio.length>8*1024*1024){
+      const first=this.audioCache.keys().next().value;if(first===undefined)return;
+      this.cacheBytes-=this.audioCache.get(first).audio.length;this.audioCache.delete(first);
+    }
+    this.audioCache.set(key,{audio,expires:this.now()+300000});this.cacheBytes+=audio.length;
+  }
+  async synthesize(id,text,settings={},stream={}){
+    if(!this.ready)throw new Error('Fish Audio ainda não configurado pelo administrador.');
+    text=this.cleanText(text);
     if(!text)throw new Error('Escreva um texto para falar.');
     if(this.inFlight.has(id)||this.inFlight.size>=2||this.now()-(this.last.get(id)??-Infinity)<3000)throw new Error('Fila ocupada. Aguarde alguns segundos.');
-    this.reserve(id,[...text].length); // reserva antes do envio; falhas não são repetidas automaticamente
     this.inFlight.add(id);this.last.set(id,this.now());
-    let providerStatus=0,voiceResolved=false;
+    let providerStatus=0,voiceResolved=false,localLimitError=null;
     try{
       const reference=await this.resolveVoice(settings.fishVoice);voiceResolved=true;
-      const r=await this.fetcher('https://api.fish.audio/v1/tts',{method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+this.key,'Content-Type':'application/json',model:MODEL},body:JSON.stringify({text,format:'mp3',mp3_bitrate:64,...(reference?{reference_id:reference}:{})})});
+      if(stream.signal?.aborted)throw new Error('cancelado');
+      const cacheKey=JSON.stringify([id,MODEL,reference,text]);
+      const cached=this.cacheGet(cacheKey);
+      if(cached){
+        if(stream.onChunk)await stream.onChunk(cached);
+        return {audio:stream.onChunk?undefined:cached.toString('base64'),volume:bounded(settings.volume,0,1,1)};
+      }
+      try{this.reserve(id,[...text].length);}catch(e){localLimitError=e;throw e;} // reserva antes da chamada real
+      const signal=stream.signal?AbortSignal.any([stream.signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000);
+      const r=await this.fetcher('https://api.fish.audio/v1/tts',{method:'POST',redirect:'error',signal,headers:{Authorization:'Bearer '+this.key,'Content-Type':'application/json',model:MODEL},body:JSON.stringify({text,format:'mp3',mp3_bitrate:64,...(reference?{reference_id:reference}:{})})});
       if(!r.ok){providerStatus=r.status;throw new Error('provedor');}
       if(!/^audio\//i.test(r.headers.get('content-type')||'')&&!/^application\/octet-stream/i.test(r.headers.get('content-type')||''))throw new Error('formato');
       const reader=r.body.getReader(),chunks=[];let size=0;
-      try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1024*1024)throw new Error('limite');chunks.push(Buffer.from(value));}}finally{await reader.cancel().catch(()=>{});}
+      try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1024*1024)throw new Error('limite');const chunk=Buffer.from(value);chunks.push(chunk);if(stream.onChunk)await stream.onChunk(chunk);}}finally{await reader.cancel().catch(()=>{});}
       if(!size)throw new Error('vazio');
-      return {audio:Buffer.concat(chunks).toString('base64'),volume:bounded(settings.volume,0,1,1)};
+      const audio=Buffer.concat(chunks);this.cachePut(cacheKey,audio);
+      return {audio:stream.onChunk?undefined:audio.toString('base64'),volume:bounded(settings.volume,0,1,1)};
     }catch{
+      if(localLimitError)throw localLimitError;
       if(!voiceResolved)throw new Error('Não foi possível usar a voz selecionada. Escolha outra voz pública ou a padrão.');
       if(providerStatus===429)throw new Error('Limite do teste gratuito Fish Audio atingido. Aguarde e tente novamente.');
       if(providerStatus===402)throw new Error('Fish Audio não liberou a geração gratuita para esta chave. Nenhum modelo pago foi solicitado.');

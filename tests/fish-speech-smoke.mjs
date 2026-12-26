@@ -77,6 +77,41 @@ try{
   await assert.rejects(restarted.synthesize('b','oi',{fishVoice:privateId}),/voz selecionada/);
   assert(catalogCalls.at(-1)[0].endsWith('/model/'+privateId));
   for(const [url,opt] of catalogCalls.filter(([url])=>url.endsWith('/v1/tts')))assert.equal(opt.headers.model,'s3-pro-free');
+  // Streaming progressivo, token descartável e cache por conta/voz/texto completo.
+  const chunks=[],calls=[];
+  let release,started;
+  const firstChunk=new Promise(resolve=>{started=resolve;});
+  const gate=new Promise(resolve=>{release=resolve;});
+  const streamOpts={...opts,env:{...env,FISH_DAILY_CHARS:'2000',FISH_USER_DAILY_CHARS:'500'},file:path.join(dir,'stream-usage.json'),fetcher:async(url,opt)=>{
+    calls.push(JSON.parse(opt.body));
+    return new Response(new ReadableStream({async start(controller){
+      controller.enqueue(Uint8Array.of(73,68,51));await gate;
+      controller.enqueue(Uint8Array.of(1,2,3));controller.close();
+    }}),{headers:{'content-type':'audio/mpeg'}});
+  }};
+  const streaming=new FishSpeech(streamOpts);
+  const token=streaming.issueStream('conta1','Obrigado, Pedro!',{fishVoice:id},()=>true);
+  const ticket=streaming.takeStream(token.url.split('/').at(-1));
+  assert(ticket);assert.equal(streaming.takeStream(token.url.split('/').at(-1)),null);
+  let complete=false;
+  const playing=streaming.synthesize(ticket.id,ticket.text,ticket.settings,{onChunk:bytes=>{chunks.push(bytes);started();}}).then(()=>{complete=true;});
+  await firstChunk;assert.equal(complete,false);assert.equal(chunks.length,1);
+  release();await playing;assert.equal(chunks.length,2);assert.equal(calls.length,1);
+  const remaining=streaming.status('conta1').remaining;
+  clock+=4000;
+  await streaming.synthesize('conta1','Obrigado, Pedro!',{fishVoice:id},{onChunk:()=>{}});
+  assert.equal(calls.length,1);assert.equal(streaming.status('conta1').remaining,remaining);
+  clock+=4000;
+  await streaming.synthesize('conta1','Obrigado, Maria!',{fishVoice:id});
+  assert.equal(calls.length,2);assert.equal(calls[1].text,'Obrigado, Maria!');
+  await streaming.synthesize('conta2','Obrigado, Pedro!',{fishVoice:id});
+  assert.equal(calls.length,3);
+  assert(calls.every(x=>!Object.hasOwn(x,'prosody')));
+  const denied=streaming.issueStream('conta1','teste',{},()=>false);
+  assert.equal(streaming.takeStream(denied.url.split('/').at(-1)),null);
+  const expired=streaming.issueStream('conta1','teste',{});
+  clock+=16000;
+  assert.equal(streaming.takeStream(expired.url.split('/').at(-1)),null);
   // Trava no caso de arquivo contábil ilegível, não zera o orçamento.
   fs.writeFileSync(file,'{');
   assert(!new FishSpeech(opts).ready);
@@ -91,8 +126,30 @@ try{
   context.io.sockets.adapter.rooms.set(ch.room+':fish-voice',new Set(['obs-1','obs-2']));
   await ch.queueFish('teste');assert.equal(generated,1);assert.equal(delivered[0].target,'obs-1');
   assert.equal(delivered[0].event,'fishSpeech');
+  context.io.sockets.sockets=new Map([['obs-1',{handshake:{auth:{fishStream:true}}}]]);
+  context.fishSpeech.issueStream=(id,text,settings,allowed)=>{assert.equal(text,'Pedro');assert(allowed());return {url:'/api/fish/stream/'+'a'.repeat(48)};};
+  await ch.queueFish('Pedro');assert.equal(generated,1);assert(delivered.at(-1).data.url);
   ch.config.tts.fishEnabled=false;
   await assert.rejects(ch.queueFish('teste'),/Ative/);assert.equal(generated,1);
   assert.match(server,/widget === 'fish-voice' && socket.handshake.auth.preview!==true/);
+  // Cliente: reprodução serial, URL exclusivamente local, descarte de filas e cancelamento.
+  const played=[];
+  class FakeAudio{
+    constructor(url){this.url=url;played.push(this);}
+    play(){return Promise.resolve();}
+    pause(){this.paused=true;}
+    removeAttribute(){}
+    load(){}
+  }
+  const windows={};
+  vm.runInNewContext(fs.readFileSync(new URL('../public/js/audio.js',import.meta.url),'utf8'),{window:windows,Audio:FakeAudio,AbortController,setTimeout,clearTimeout,console});
+  const engine=windows.FaiscaAudio;
+  const link=n=>({url:'/api/fish/stream/'+n.repeat(48)});
+  engine.playFish(link('a'));engine.playFish(link('b'));engine.playFish(link('c'));engine.playFish(link('d'));
+  engine.playFish({url:'https://foreign.invalid/secret'});
+  assert.equal(played.length,1);played[0].onended();
+  await new Promise(resolve=>setImmediate(resolve));assert.equal(played[1].url,link('c').url);
+  engine.clearFish();await new Promise(resolve=>setImmediate(resolve));
+  assert(played[1].paused);assert.equal(played.length,2);
   console.log('OK: Fish simulado, chave privada, orçamento persistente global/individual, limite de chamadas e fonte única OBS.');
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
